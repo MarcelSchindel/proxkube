@@ -1,0 +1,50 @@
+name: Dependabot Auto-Merge
+
+# Go-Updates von Dependabot (u. a. client-go) mergen, sobald alle Checks auf dem PR grün sind (Test baut
+# die Engine auch für Windows; Desktop läuft bei Go-Updates nicht mehr – das spart den doppelt zählenden Windows-Lauf),
+# und danach die Releases anstoßen – so kommt die neue Engine per App-Update beim Nutzer an.
+on:
+  workflow_run:
+    workflows: [Test, Desktop]
+    types: [completed]
+
+# Test und Desktop enden fast gleichzeitig – nur ein Lauf je PR-Branch auf einmal
+concurrency:
+  group: dependabot-merge-${{ github.event.workflow_run.head_branch }}
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/go_modules/')
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Mergen, wenn alle Checks grün sind
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number,headRefOid \
+                 --jq ".[] | select(.headRefOid == \"$SHA\") | .number")
+          if [ -z "$pr" ]; then echo "kein offener PR für $SHA"; exit 0; fi
+          # Der zweite Workflow kann noch laufen – dann erledigt das sein eigener workflow_run-Lauf.
+          open=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" --paginate \
+                   --jq '[.check_runs[] | select(.status != "completed" or ((.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") | not))] | length' \
+                 | awk '{s+=$1} END {print s+0}')
+          if [ "$open" != 0 ]; then echo "$open Check(s) noch offen oder rot – warte"; exit 0; fi
+          gh pr merge "$pr" -R "$REPO" --squash --delete-branch
+          # Merges mit GITHUB_TOKEN lösen kein push-Ereignis aus
+          gh workflow run desktop.yml -R "$REPO" --ref main
+          gh workflow run release.yml -R "$REPO" --ref main

@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>proxkube.dev — Kubernetes on Proxmox, fully automated</title>
+  <meta name="description" content="Kubernetes on Proxmox, fully automated – with a Windows desktop app, multi-host high availability, 28 add-ons and a one-click app catalog." />
+  <meta name="robots" content="index, follow" />
+  <meta name="keywords" content="proxmox, kubernetes, k8s, gitops, argocd, gitea, homelab, cilium, cert-manager, authentik, vault, golang, bubbletea, tui, desktop app, winui, high availability, helm, jellyfin, immich, nextcloud" />
+  <meta name="author" content="Marcel Schindel" />
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://proxkube.dev/" />
+  <meta property="og:title" content="proxkube.dev — Kubernetes on Proxmox, fully automated" />
+  <meta property="og:description" content="Windows desktop app + single Go binary. 28 add-ons, app catalog, multi-host HA, full GitOps. From bare Proxmox to production K8s in minutes." />
+  <meta property="og:image" content="https://proxkube.dev/favicon.svg" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://proxkube.dev/" />
+  <meta name="twitter:title" content="proxkube.dev — Kubernetes on Proxmox, fully automated" />
+  <meta name="twitter:description" content="Windows desktop app + single Go binary. 28 add-ons, app catalog, multi-host HA, full GitOps. From bare Proxmox to production K8s in minutes." />
+  <meta name="twitter:image" content="https://proxkube.dev/favicon.svg" />
+
+  <link rel="canonical" href="https://proxkube.dev/" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0e1a;
+      --bg2:       #0f1525;
+      --bg3:       #151c30;
+      --border:    #1e2a45;
+      --accent:    #6366f1;
+      --accent2:   #818cf8;
+      --green:     #22c55e;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --card-bg:   #111827;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem; height: 60px;
+      background: rgba(10, 14, 26, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 500;
+      font-size: 1.1rem;
+      color: var(--text);
+      text-decoration: none;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .nav-logo .dot { color: var(--accent); }
+
+    .nav-links { display: flex; align-items: center; gap: 1.5rem; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 0.9rem;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    .btn-github {
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.4rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text) !important;
+      font-size: 0.875rem;
+      transition: border-color 0.2s, background 0.2s !important;
+    }
+    .btn-github:hover { border-color: var(--accent) !important; background: rgba(99,102,241,0.08) !important; }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center;
+      padding: 80px 1.5rem 4rem;
+      position: relative; overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(99,102,241,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 6vw, 4.5rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 .highlight {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: clamp(0.95rem, 2vw, 1.2rem);
+      color: var(--muted);
+      max-width: 580px;
+      margin-bottom: 2.5rem;
+    }
+
+    /* ── INSTALL BOX ── */
+    .install-box {
+      display: flex; align-items: center;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      max-width: 540px; width: 100%;
+      margin: 0 auto 2rem;
+      box-shadow: 0 0 40px rgba(99,102,241,0.08);
+    }
+
+    .install-box span {
+      flex: 1;
+      padding: 0.9rem 1.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .install-copy {
+      padding: 0.75rem 1rem;
+      background: none;
+      border: none;
+      border-left: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 0.2s, background 0.2s;
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+    }
+    .install-copy:hover { color: var(--text); background: rgba(99,102,241,0.08); }
+
+    .hero-links { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+    .btn-primary {
+      padding: 0.7rem 1.75rem;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+
+    .btn-secondary {
+      padding: 0.7rem 1.75rem;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.95rem;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .btn-secondary:hover { border-color: var(--accent); background: rgba(99,102,241,0.08); }
+
+    /* ── TERMINAL SLIDESHOW ── */
+    .terminal-wrap {
+      max-width: 860px; width: 100%;
+      margin: 4rem auto 0;
+      padding: 0 1.5rem;
+    }
+
+    /* MacBook chassis — frames the terminal as a laptop */
+    .macbook-screen {
+      position: relative;
+      padding: 22px 18px 22px;
+      background: linear-gradient(180deg, #1a1f2e 0%, #141826 100%);
+      border-radius: 14px 14px 3px 3px;
+      border: 1px solid #2a3247;
+      box-shadow:
+        0 28px 90px rgba(0,0,0,0.55),
+        0 0 0 1px rgba(99,102,241,0.08),
+        inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+    /* subtle camera dot at the top of the bezel */
+    .macbook-screen::before {
+      content: '';
+      position: absolute;
+      top: 8px; left: 50%;
+      transform: translateX(-50%);
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: #0a0d14;
+      box-shadow: inset 0 0 2px rgba(99,102,241,0.35);
+    }
+    /* hinge strip between screen and keyboard deck */
+    .macbook-hinge {
+      width: 100%;
+      height: 6px;
+      margin: 0;
+      background: linear-gradient(180deg, #2a3247 0%, #141826 55%, #070b14 100%);
+      border-left: 1px solid #2a3247;
+      border-right: 1px solid #2a3247;
+    }
+    /* keyboard deck — wider than the screen, with a trackpad notch */
+    .macbook-base {
+      position: relative;
+      width: calc(100% + 60px);
+      margin: 0 -30px 0;
+      height: 14px;
+      background: linear-gradient(180deg, #1a1f2e 0%, #0b0f19 100%);
+      border-radius: 0 0 16px 16px;
+      border: 1px solid #2a3247;
+      border-top: none;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    .macbook-base::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 50%;
+      transform: translateX(-50%);
+      width: 110px;
+      height: 5px;
+      background: linear-gradient(180deg, #070b14 0%, #0f1422 100%);
+      border-radius: 0 0 7px 7px;
+      border: 1px solid #2a3247;
+      border-top: none;
+    }
+
+    .terminal {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    /* when inside MacBook chassis, the chassis carries the drop-shadow */
+    .macbook-screen .terminal {
+      box-shadow: inset 0 0 0 1px rgba(99,102,241,0.06);
+    }
+
+    .terminal-bar {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background: var(--bg3);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .term-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .term-dot.red    { background: #ff5f57; }
+    .term-dot.yellow { background: #ffbd2e; }
+    .term-dot.green  { background: #28c840; }
+
+    .term-title {
+      flex: 1; text-align: center;
+      font-size: 0.8rem; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .slides-viewport {
+      overflow: hidden;
+      position: relative;
+    }
+
+    .slides-track {
+      display: flex;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .slide {
+      min-width: 100%;
+      padding: 1.25rem 1.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      line-height: 1.7;
+      color: #94a3b8;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      box-sizing: border-box;
+    }
+
+    .slide pre {
+      white-space: pre;
+      min-width: max-content;
+    }
+
+    /* aligned menu rows — avoids bold-glyph width drift in <pre> */
+    .menu-rows {
+      padding: 0 1.5rem 0.25rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      line-height: 1.7;
+    }
+    .menu-row {
+      display: flex; align-items: baseline;
+    }
+    .menu-row .m-cur  { width: 1.5em;  flex-shrink: 0; }
+    .menu-row .m-lbl  { width: 22ch;   flex-shrink: 0; white-space: nowrap; overflow: hidden; }
+    .menu-row .m-sep  { width: 3ch;    flex-shrink: 0; }
+    .menu-row .m-desc { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .menu-row .m-arr  { margin-left: 0.4ch; flex-shrink: 0; }
+    .menu-divider {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      padding: 0 1.5rem;
+      line-height: 1.7;
+      color: #1e2a45;
+    }
+    .menu-hint {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      padding: 0.25rem 1.5rem 1rem;
+      text-align: center;
+    }
+
+    /* ── TUI BOX SLIDES (3-5) ── */
+    .tui-box { border: 1px solid #6D28D9; border-radius: 3px; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.75; overflow: hidden; }
+    .tui-hdr, .tui-prog { display: flex; align-items: center; padding: 0.25em 0.9em; border-bottom: 1px solid #6D28D9; gap: 0; white-space: nowrap; overflow: hidden; }
+    .tui-divider { border-bottom: 1px solid #6D28D9; }
+    .tui-sec-label { padding: 0.15em 0.9em; color: #818CF8; font-weight: 700; }
+    .tui-rows { padding: 0; }
+    .tui-row  { display: flex; align-items: center; padding: 0.05em 0.9em; white-space: nowrap; }
+    .tui-st   { width: 2ch;   flex-shrink: 0; }
+    .tui-ic   { width: 2.4em; flex-shrink: 0; }
+    .tui-cur  { width: 2ch;   flex-shrink: 0; }
+    .tui-num  { width: 3.5ch; flex-shrink: 0; text-align: right; }
+    .tui-ind  { width: 2.5ch; flex-shrink: 0; }
+    .tui-nm   { width: 22ch;  flex-shrink: 0; }
+    .tui-sta  { width: 18ch;  flex-shrink: 0; }
+    .tui-cat  { flex: 1; min-width: 0; }
+    .tui-cat-sep { display: flex; align-items: center; padding: 0.1em 0.9em; gap: 0.5em; color: #4B5563; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+    .tui-cat-line { flex: 1; border-top: 1px solid #374151; }
+    .tui-arow  { display: flex; align-items: center; padding: 0.05em 0.9em; white-space: nowrap; }
+    .tui-ast   { width: 2.5ch; flex-shrink: 0; }
+    .tui-anm   { width: 24ch; flex-shrink: 0; }
+    .tui-astate{ flex: 1; }
+    .tui-footer { border-top: 1px solid #6D28D9; padding: 0.25em 0.9em; }
+    .tui-log-row { display: flex; align-items: baseline; line-height: 1.7; }
+    .tui-log-ts  { width: 11ch; flex-shrink: 0; }
+    /* GitOps / Addon Manager table */
+    .tui-tbl { padding: 0.75rem 1rem; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.75; }
+    .tui-tbl-hdr, .tui-tbl-row { display: flex; }
+    .tui-tbl-div { border-top: 1px solid #1e2a45; margin: 0.3em 0; }
+    .tc-cur   { width: 2ch;  flex-shrink: 0; }
+    .tc-name  { width: 27ch; flex-shrink: 0; }
+    .tc-sync  { width: 12ch; flex-shrink: 0; }
+    .tc-hlth  { width: 12ch; flex-shrink: 0; }
+    .tc-rev   { width: 12ch; flex-shrink: 0; }
+    .tc-age   { flex: 1; }
+    .ta-cur    { width: 2ch;  flex-shrink: 0; }
+    .ta-name   { width: 22ch; flex-shrink: 0; }
+    .ta-status { width: 13ch; flex-shrink: 0; }
+    .ta-ver    { width: 17ch; flex-shrink: 0; }
+    .ta-action { flex: 1; }
+    .menu-cfg {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      padding: 0 1.5rem 0.6rem;
+      text-align: center;
+    }
+
+
+    /* ── interaktives TUI ── */
+    .slides-track { display: block; transform: none !important; }
+    .slides-track .slide { display: none; }
+    .slides-track .slide.on { display: block; }
+    .terminal { outline: none; }
+    .terminal:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+    #tuiMenu .menu-row { cursor: pointer; border-radius: 3px; }
+    #tuiMenu .menu-row:hover { background: rgba(99,102,241,0.08); }
+    .tui-back { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .tui-back[disabled] { opacity: 0.3; cursor: default; }
+    .tui-help { font-size: 0.7rem; color: #475569; font-family: 'JetBrains Mono', monospace; }
+    #tuiMenu .menu-rows, #tuiOut { text-align: left; }
+    #tuiOut { padding: 1.25rem 2rem; }
+    .tui-out-title { color: #A78BFA; font-weight: 700; margin-bottom: 0.4em; }
+    .tui-next { color: #6366f1; margin-top: 0.6em; cursor: pointer; }
+    .slides-viewport { min-height: 420px; }
+    /* nav dots + arrows */
+    .slide-nav {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0.75rem; padding: 0.85rem 1rem;
+      background: var(--bg3);
+      border-top: 1px solid var(--border);
+    }
+
+    .slide-arrow {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 1rem; padding: 0 0.25rem;
+      transition: color 0.2s; line-height: 1;
+    }
+    .slide-arrow:hover { color: var(--text); }
+
+    .slide-dots { display: flex; gap: 0.5rem; align-items: center; }
+
+    .slide-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--border); border: none; cursor: pointer;
+      padding: 0; transition: background 0.2s, transform 0.2s;
+    }
+    .slide-dot.active { background: var(--accent); transform: scale(1.4); }
+
+    .slide-label {
+      font-size: 0.72rem; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      min-width: 140px; text-align: center;
+    }
+
+    .t-white  { color: #e2e8f0; }
+    .t-green  { color: #22c55e; }
+    .t-blue   { color: #818cf8; }
+    .t-yellow { color: #fbbf24; }
+    .t-muted  { color: #475569; }
+    .t-bar    { color: #6366f1; }
+
+    /* ── FEATURES ── */
+    section { padding: 5rem 1.5rem; }
+
+    .section-label {
+      text-align: center;
+      font-size: 0.8rem; font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 0.75rem;
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+      font-weight: 700; margin-bottom: 0.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section-sub {
+      text-align: center;
+      color: var(--muted); max-width: 540px;
+      margin: 0 auto 3rem; font-size: 1rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem; max-width: 1100px; margin: 0 auto;
+    }
+
+    .feature-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.5rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .feature-card:hover { border-color: rgba(99,102,241,0.4); transform: translateY(-2px); }
+
+    .feature-icon {
+      width: 40px; height: 40px;
+      background: rgba(99,102,241,0.12);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; margin-bottom: 1rem;
+    }
+
+    .feature-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .feature-card p  { font-size: 0.875rem; color: var(--muted); line-height: 1.6; }
+
+    /* ── ADDONS ── */
+    .addons-section { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+    .addon-categories {
+      max-width: 980px; margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem 2.5rem;
+    }
+
+    .addon-category {}
+
+    .addon-cat-label {
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.09em;
+      text-transform: uppercase; color: var(--accent);
+      margin-bottom: 0.65rem; padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .category-pills {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.45rem;
+    }
+
+    .addon-pill {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.35rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.82rem;
+      background: var(--card-bg); color: var(--text);
+      transition: border-color 0.2s, transform 0.15s;
+    }
+    .addon-pill:hover { border-color: rgba(99,102,241,0.4); transform: translateY(-1px); }
+
+    .addon-pill[data-tooltip] { position: relative; }
+    .addon-pill[data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+      background: #1e2130; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 0.45rem 0.7rem; font-size: 0.75rem; line-height: 1.4;
+      white-space: nowrap; pointer-events: none; z-index: 100;
+      opacity: 0; transition: opacity 0.15s ease;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    .addon-pill[data-tooltip]:hover::after { opacity: 1; }
+    .addon-pill img { width: 15px; height: 15px; object-fit: contain; flex-shrink: 0; }
+    .pill-letter {
+      width: 15px; height: 15px; border-radius: 3px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.58rem; font-weight: 700; flex-shrink: 0;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      text-align: center; color: var(--muted); font-size: 0.85rem;
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+
+    /* ── MOBILE ── */
+    /* ── ABOUT MODAL ── */
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      align-items: center; justify-content: center;
+      padding: 1.5rem;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 620px; width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 2rem 2.25rem 2rem;
+      position: relative;
+      animation: modalIn 0.2s ease;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .modal::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+
+    .modal-close {
+      position: absolute; top: 1.1rem; right: 1.25rem;
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 1.4rem; line-height: 1;
+      transition: color 0.2s;
+    }
+    .modal-close:hover { color: var(--text); }
+
+    .modal .page-label {
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 0.75rem;
+    }
+    .modal h1 { font-size: 1.9rem; font-weight: 700; margin-bottom: 0.4rem; }
+    .modal .subtitle { color: var(--muted); font-size: 0.95rem; margin-bottom: 2rem; }
+
+    .modal .card {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1rem;
+    }
+    .modal .card h2 {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 0.65rem;
+    }
+    .modal .card p { color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+    .modal .card a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); transition: border-color 0.2s; }
+    .modal .card a:hover { border-color: var(--accent); }
+
+    .modal .links-row { display: flex; gap: 0.65rem; flex-wrap: wrap; margin-top: 0.85rem; }
+    .modal .link-pill {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.35rem 0.85rem;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.82rem; color: var(--text);
+      text-decoration: none; transition: border-color 0.2s, transform 0.15s;
+    }
+    .modal .link-pill:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .modal .link-pill svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .modal .notice {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.8rem 1rem;
+      font-size: 0.82rem; color: var(--muted); margin-top: 0.85rem; line-height: 1.6;
+    }
+
+    /* ── HAMBURGER ── */
+    .hamburger {
+      display: none; flex-direction: column; justify-content: center; gap: 5px;
+      width: 36px; height: 36px; cursor: pointer; background: none;
+      border: none; padding: 4px;
+    }
+    .hamburger span {
+      display: block; height: 2px; border-radius: 2px;
+      background: var(--text); transition: transform 0.25s, opacity 0.2s;
+    }
+    .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .hamburger.open span:nth-child(2) { opacity: 0; }
+    .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    .mobile-menu {
+      display: none; position: fixed; top: 60px; left: 0; right: 0;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem 1.5rem; z-index: 49;
+      flex-direction: column; gap: 0.25rem;
+    }
+    .mobile-menu.open { display: flex; }
+    .mobile-menu a {
+      color: var(--muted); text-decoration: none; font-size: 1rem;
+      padding: 0.65rem 0; border-bottom: 1px solid var(--border);
+      transition: color 0.2s;
+    }
+    .mobile-menu a:last-child { border-bottom: none; }
+    .mobile-menu a:hover { color: var(--text); }
+
+    /* ── DESKTOP APP ── */
+    .desktop-section .features-grid, #features .features-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .desktop-section { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .app-window {
+      max-width: 1000px; margin: 0 auto 3rem;
+      background: #1c1c1c; border: 1px solid #2b2b2b; border-radius: 10px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(99,102,241,0.08);
+      overflow: hidden; font-size: 0.8rem; text-align: left;
+    }
+    .app-titlebar {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 34px; padding: 0 0 0 0.9rem; background: #202020; color: #cfcfcf; font-size: 0.75rem;
+    }
+    .app-titlebar .win-btns { display: flex; height: 100%; }
+    .app-titlebar .win-btns span { width: 44px; display: flex; align-items: center; justify-content: center; color: #9a9a9a; }
+    .app-body { display: grid; grid-template-columns: 190px 1fr; min-height: 380px; }
+    .app-nav { background: #202020; padding: 0.6rem 0.4rem; border-right: 1px solid #2b2b2b; }
+    .app-nav div {
+      padding: 0.45rem 0.7rem; border-radius: 5px; color: #cfcfcf; margin-bottom: 2px;
+      display: flex; align-items: center; gap: 0.6rem; position: relative;
+    }
+    .app-nav div.active { background: #2d2d2d; }
+    .app-nav div.active::before {
+      content: ''; position: absolute; left: 0; top: 25%; bottom: 25%; width: 3px; border-radius: 2px; background: var(--accent2);
+    }
+    .app-nav i { font-style: normal; width: 16px; text-align: center; opacity: 0.85; }
+    .app-main { padding: 1.1rem 1.3rem; background: #1a1a1a; }
+    .app-main h4 { font-size: 1.15rem; font-weight: 600; margin-bottom: 0.15rem; color: #f2f2f2; }
+    .app-main .app-hint { color: #9a9a9a; font-size: 0.75rem; margin-bottom: 0.9rem; }
+    .app-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-bottom: 0.9rem; }
+    .app-tile { background: #262626; border: 1px solid #303030; border-radius: 7px; padding: 0.6rem 0.75rem; }
+    .app-tile b { display: block; font-size: 1.05rem; color: #f2f2f2; }
+    .app-tile span { color: #9a9a9a; font-size: 0.7rem; }
+    .app-tile .bar { height: 4px; background: #3a3a3a; border-radius: 2px; margin-top: 0.4rem; overflow: hidden; }
+    .app-tile .bar em { display: block; height: 100%; background: var(--green); border-radius: 2px; }
+    .app-rows { display: flex; flex-direction: column; gap: 4px; }
+    .app-row {
+      display: grid; grid-template-columns: 26px 1fr auto; gap: 0.7rem; align-items: center;
+      background: #262626; border-radius: 6px; padding: 0.45rem 0.6rem;
+    }
+    .app-row img, .app-row .ph { width: 22px; height: 22px; border-radius: 5px; }
+    .app-row .ph { background: #3a3a3a; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.7rem; }
+    .app-row strong { color: #f2f2f2; font-weight: 600; margin-right: 0.45rem; }
+    .app-row small { color: var(--green); }
+    .app-row .sub { display: block; color: #8a8a8a; font-size: 0.7rem; }
+    .app-row .acts { display: flex; gap: 4px; }
+    .app-row .acts span {
+      background: #303030; border: 1px solid #3a3a3a; border-radius: 4px; padding: 0.15rem 0.5rem; color: #d6d6d6; font-size: 0.7rem;
+    }
+    .app-row .acts span.hl { border-color: var(--accent2); color: #fff; box-shadow: 0 0 0 2px rgba(129,140,248,0.25); }
+
+
+    /* ── interaktive App-Demo ── */
+    .app-window { position: relative; }
+    .app-demo-hint { color: var(--accent2); font-size: 0.7rem; }
+    .app-nav div { cursor: pointer; }
+    .app-nav div:hover { background: #292929; }
+    .app-main { height: 430px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
+    .app-card-w { background: #262626; border: 1px solid #303030; border-radius: 7px; padding: 0.7rem 0.85rem; margin-bottom: 0.6rem; }
+    .app-card-w h5 { font-size: 0.82rem; font-weight: 600; color: #f2f2f2; margin-bottom: 0.4rem; }
+    .app-tbl { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+    .app-tbl th { text-align: left; color: #8a8a8a; font-weight: 500; padding: 0.2rem 0.4rem; border-bottom: 1px solid #333; }
+    .app-tbl td { padding: 0.28rem 0.4rem; color: #d6d6d6; border-bottom: 1px solid #2c2c2c; }
+    .ok { color: var(--green); } .warn { color: #f59e0b; } .mut { color: #8a8a8a; }
+    .app-btn { display: inline-block; background: #303030; border: 1px solid #3a3a3a; border-radius: 4px; padding: 0.18rem 0.6rem; color: #e6e6e6; font-size: 0.72rem; cursor: pointer; margin: 0.1rem 0.15rem 0.1rem 0; }
+    .app-btn:hover { background: #3a3a3a; }
+    .app-btn.acc { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .app-btn.acc:hover { background: var(--accent2); }
+    .app-row .acts span { cursor: pointer; }
+    .app-row .acts span:hover { background: #3a3a3a; }
+    .app-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+    .app-adv { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid #2c2c2c; font-size: 0.75rem; color: #d6d6d6; }
+    .app-adv:last-child { border-bottom: none; }
+    .app-adv .grow { flex: 1; }
+    .arch { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; font-size: 0.72rem; }
+    .arch .lvl { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
+    .arch .bx { border: 1px solid #3a3a3a; background: #262626; border-radius: 6px; padding: 0.3rem 0.6rem; color: #e6e6e6; cursor: pointer; }
+    .arch .bx:hover { border-color: var(--accent2); }
+    .arch .bx small { display: block; color: #8a8a8a; }
+    .arch .ar { color: #6a6a6a; }
+    .app-toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(20px); background: #2d2d2d; border: 1px solid #3f3f3f; border-left: 3px solid var(--accent2);
+      color: #eee; font-size: 0.75rem; padding: 0.45rem 0.8rem; border-radius: 6px; opacity: 0; transition: all 0.25s; pointer-events: none; max-width: 90%; }
+    .app-toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .app-dialog-bg { position: absolute; inset: 34px 0 0 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; }
+    .app-dialog-bg.on { display: flex; }
+    .app-dialog { width: min(640px, 92%); background: #2b2b2b; border: 1px solid #3f3f3f; border-radius: 8px; padding: 1rem 1.1rem; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+    .app-dialog h5 { font-size: 1rem; color: #f2f2f2; margin-bottom: 0.3rem; }
+    .app-dialog .mut { font-size: 0.72rem; margin-bottom: 0.6rem; }
+    .app-tabs { display: flex; gap: 1rem; border-bottom: 1px solid #3a3a3a; margin-bottom: 0.5rem; }
+    .app-tabs span { padding: 0.3rem 0; font-size: 0.75rem; color: #aaa; cursor: pointer; border-bottom: 2px solid transparent; }
+    .app-tabs span.on { color: #fff; border-color: var(--accent2); }
+    .app-dialog textarea, .app-dialog pre { width: 100%; height: 190px; background: #1c1c1c; border: 1px solid #3a3a3a; border-radius: 4px; color: #e6e6e6;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; padding: 0.5rem; resize: none; overflow: auto; margin: 0; white-space: pre; }
+    .app-dialog .foot { display: flex; justify-content: flex-end; gap: 0.3rem; margin-top: 0.7rem; }
+    /* ── HA ── */
+    .ha-wrap { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: 2.5rem; align-items: center; }
+    .ha-diagram { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; }
+    .ha-vip {
+      text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+      border: 1px dashed var(--accent2); color: var(--accent2); border-radius: 8px; padding: 0.4rem; margin-bottom: 0.9rem;
+    }
+    .ha-hosts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .ha-host { border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem; background: var(--bg3); }
+    .ha-host p { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin-bottom: 0.4rem; }
+    .ha-vm { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; border-radius: 5px; padding: 0.2rem 0.4rem; margin-bottom: 0.25rem; }
+    .ha-vm.cp { background: rgba(99,102,241,0.18); color: #c7cbff; }
+    .ha-vm.wk { background: rgba(34,197,94,0.14); color: #a7f3c0; }
+    .ha-vm.lb { background: rgba(245,158,11,0.15); color: #fcd9a0; }
+    .ha-qd { margin-top: 0.7rem; text-align: center; font-size: 0.72rem; color: var(--muted); }
+    .ha-list { list-style: none; display: flex; flex-direction: column; gap: 0.85rem; }
+    .ha-list li { display: grid; grid-template-columns: 28px 1fr; gap: 0.6rem; font-size: 0.9rem; color: var(--muted); }
+    .ha-list li b { color: var(--text); font-weight: 600; }
+    .ha-list .ic { width: 28px; height: 28px; border-radius: 7px; background: rgba(99,102,241,0.12); display: flex; align-items: center; justify-content: center; }
+
+    /* ── APPS ── */
+    .apps-grid { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0.9rem; }
+    .app-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem; display: flex; gap: 0.8rem; align-items: flex-start; }
+    .app-card img, .app-card .pill-letter { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; }
+    .app-card h3 { font-size: 0.95rem; font-weight: 600; }
+    .app-card p { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+    .bundles { max-width: 1000px; margin: 1.75rem auto 0; display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+    .bundle { border: 1px solid var(--border); border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.8rem; color: var(--muted); background: var(--bg3); }
+    .bundle b { color: var(--text); font-weight: 600; }
+
+    @media (max-width: 900px) {
+      .ha-wrap { grid-template-columns: 1fr; }
+      .app-body { grid-template-columns: 1fr; }
+      .app-nav { display: flex; overflow-x: auto; gap: 2px; border-right: none; border-bottom: 1px solid #2b2b2b; scrollbar-width: none; }
+      .app-nav div { white-space: nowrap; margin: 0; }
+      .app-nav div.active::before { left: 20%; right: 20%; top: auto; bottom: 0; width: auto; height: 3px; }
+      .app-demo-hint { display: none; }
+      .app-grid2 { grid-template-columns: 1fr; }
+      .app-main { height: 460px; }
+      .app-tiles { grid-template-columns: repeat(2, 1fr); }
+      .app-row .acts span:not(.hl) { display: none; }
+      .app-row .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .app-row > div:nth-child(2) { min-width: 0; }
+    }
+
+    @media (max-width: 768px) {
+      nav { padding: 0 1rem; }
+      .nav-links { display: none; }
+      .hamburger { display: flex; }
+
+      .hero { padding: 72px 1.25rem 3rem; }
+
+      .install-box { max-width: 100%; }
+      .install-box span { font-size: 0.85rem; }
+
+      .hero-links { flex-direction: column; align-items: center; }
+      .btn-primary, .btn-secondary { width: 100%; max-width: 300px; text-align: center; }
+
+      /* Scale terminal down on mobile — horizontal scroll inside the box */
+      .terminal-wrap { padding: 0 0.75rem; }
+      .slide { font-size: 0.62rem; }
+      /* shrink MacBook chassis on mobile */
+      .macbook-screen { padding: 14px 8px 14px; border-radius: 10px 10px 3px 3px; }
+      .macbook-screen::before { top: 5px; width: 4px; height: 4px; }
+      .macbook-base { width: calc(100% + 24px); margin: 0 -12px 0; height: 10px; border-radius: 0 0 10px 10px; }
+      .macbook-base::before { width: 70px; height: 4px; }
+      .macbook-hinge { height: 4px; }
+
+      section { padding: 3.5rem 1rem; }
+      .features-grid { grid-template-columns: 1fr; }
+      .addon-categories { grid-template-columns: 1fr; gap: 1.5rem; }
+      .addon-pill { font-size: 0.8rem; padding: 0.3rem 0.65rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="nav-logo">proxkube<span class="dot">.dev</span></a>
+  <div class="nav-links">
+    <a href="#desktop">Desktop App</a>
+    <a href="#features">Features</a>
+    <a href="#ha">High Availability</a>
+    <a href="#apps">Apps</a>
+    <a href="#addons">Add-ons</a>
+    <a href="#" onclick="openAbout();return false;">About</a>
+    <a href="https://github.com/MarcelSchindel/proxkube" class="btn-github" target="_blank">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+      GitHub
+    </a>
+  </div>
+  <button class="hamburger" id="hamburger" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<!-- MOBILE MENU -->
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#desktop" onclick="closeMenu()">Desktop App</a>
+  <a href="#features" onclick="closeMenu()">Features</a>
+  <a href="#ha" onclick="closeMenu()">High Availability</a>
+  <a href="#apps" onclick="closeMenu()">Apps</a>
+  <a href="#addons" onclick="closeMenu()">Add-ons</a>
+  <a href="#" onclick="closeMenu();openAbout();return false;">About</a>
+  <a href="https://github.com/MarcelSchindel/proxkube" target="_blank">GitHub</a>
+</div>
+
+<script>
+  const btn = document.getElementById('hamburger');
+  const menu = document.getElementById('mobileMenu');
+  btn.addEventListener('click', () => {
+    btn.classList.toggle('open');
+    menu.classList.toggle('open');
+  });
+  function closeMenu() {
+    btn.classList.remove('open');
+    menu.classList.remove('open');
+  }
+
+</script>
+
+<!-- HERO -->
+<section class="hero">
+  <h1>
+    Kubernetes on Proxmox.<br />
+    <span class="highlight">Fully automated.</span>
+  </h1>
+
+  <p class="hero-sub">
+    From bare Proxmox to production-ready Kubernetes — fully automated.
+    Drive it from a Windows desktop app, an interactive TUI or a single CLI binary.
+  </p>
+
+  <div class="install-box">
+    <span id="installCmd">proxkube --config homelab.env install</span>
+  </div>
+
+  <div class="hero-links">
+    <a href="#desktop" class="btn-primary">Desktop App</a>
+    <a href="#features" class="btn-secondary">All Features</a>
+  </div>
+
+  <!-- TERMINAL SLIDESHOW — desktop only (framed in a MacBook) -->
+  <div class="terminal-wrap">
+   <div class="macbook-screen">
+    <div class="terminal" id="tuiTerm" tabindex="0" aria-label="Interactive proxkube TUI demo">
+      <div class="terminal-bar">
+        <span class="term-dot red"></span>
+        <span class="term-dot yellow"></span>
+        <span class="term-dot green"></span>
+        <span class="term-title" id="termTitle">proxkube — Main Menu</span>
+      </div>
+
+      <div class="slides-viewport">
+        <div class="slides-track" id="slidesTrack">
+
+          <!-- Menüs werden per JS erzeugt (echte Struktur aus cmd/proxkube/menu_ui.go) -->
+          <div class="slide on" id="tuiMenu"></div>
+          <div class="slide" id="tuiOut"></div>
+
+          <!-- Slide 3: HomeLab — Phase 1 Cluster Install -->
+          <div class="slide" data-screen="homelab-1" style="padding:0.75rem 1rem">
+            <div class="tui-box">
+              <div class="tui-hdr">
+                <span style="color:#A78BFA;font-weight:700">⎈&nbsp;&nbsp;proxkube HomeLab</span><span style="color:#9CA3AF">&nbsp;&nbsp;cluster:&nbsp;</span><span style="color:#60A5FA;font-weight:700">k8s-hetzner</span><span style="color:#9CA3AF">&nbsp;&nbsp;</span><span style="color:#FBBF24">Phase 1/2</span>
+              </div>
+              <div class="tui-prog">
+                <span style="color:#34D399">████████████</span><span style="color:#4B5563">░░░░░░░░░░░░░░░░</span><span style="color:#F3F4F6;font-weight:700">&nbsp;43%</span><span style="color:#9CA3AF">&nbsp;(6/14)</span><span style="color:#FBBF24">&nbsp;&nbsp;›&nbsp;Install Kubernetes</span>
+              </div>
+              <div class="tui-divider"></div>
+              <div class="tui-sec-label">STEPS</div>
+              <div class="tui-rows">
+                <div class="tui-row"><span class="tui-st" style="color:#34D399">✓</span><span class="tui-ic">🔍</span><span style="color:#6B7280">Preflight Check</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#34D399">✓</span><span class="tui-ic">📦</span><span style="color:#6B7280">Template exists</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#34D399">✓</span><span class="tui-ic">🖥</span><span style="color:#6B7280">Clone VMs</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#34D399">✓</span><span class="tui-ic">▶</span><span style="color:#6B7280">Start VMs + SSH</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#34D399">✓</span><span class="tui-ic">🔌</span><span style="color:#6B7280">Wait for SSH</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#34D399">✓</span><span class="tui-ic">⚖</span><span style="color:#6B7280">Setup load balancer (HAProxy + keepalived)</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#FBBF24">⟳</span><span class="tui-ic">☸</span><span style="color:#F3F4F6;font-weight:700">Install Kubernetes packages</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#4B5563">○</span><span class="tui-ic">🏗</span><span style="color:#4B5563">Init Control Plane</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#4B5563">○</span><span class="tui-ic">🔗</span><span style="color:#4B5563">Install CNI Plugin</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#4B5563">○</span><span class="tui-ic">🔄</span><span style="color:#4B5563">Join CPs (HA)</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#4B5563">○</span><span class="tui-ic">👷</span><span style="color:#4B5563">Join Workers</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#4B5563">○</span><span class="tui-ic">🏷</span><span style="color:#4B5563">Node labels + taints</span></div>
+                <div class="tui-row"><span class="tui-st" style="color:#4B5563">○</span><span class="tui-ic">🔑</span><span style="color:#4B5563">Fetch kubeconfig</span></div>
+              </div>
+              <div class="tui-footer">
+                <div class="tui-log-row"><span class="tui-log-ts" style="color:#4B5563">[11:12:04]</span><span style="color:#9CA3AF">&nbsp;Cloned k8s-cp-1, k8s-cp-2, k8s-cp-3, k8s-worker-1, k8s-worker-2</span></div>
+                <div class="tui-log-row"><span class="tui-log-ts" style="color:#4B5563">[11:12:31]</span><span style="color:#9CA3AF">&nbsp;All VMs online — SSH reachable on all 5 nodes</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 4: HomeLab — Addon Plan -->
+          <div class="slide" data-screen="homelab-plan" style="padding:0.75rem 1rem">
+            <div class="tui-box">
+              <div class="tui-hdr">
+                <span style="color:#A78BFA;font-weight:700">⎈&nbsp;&nbsp;proxkube HomeLab</span><span style="color:#9CA3AF">&nbsp;&nbsp;mode: NodePort</span>
+              </div>
+              <div class="tui-divider"></div>
+              <div class="tui-sec-label">ADDONS</div>
+              <div class="tui-rows">
+                <div class="tui-row" style="background:rgba(99,102,241,0.08)">
+                  <span class="tui-cur" style="color:#A78BFA">▶</span><span class="tui-num" style="color:#818CF8">1</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;traefik</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">Infrastructure</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#818CF8">2</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;cert-manager</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">Infrastructure</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#818CF8">3</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;external-dns</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">Infrastructure</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#6B7280">4</span><span class="tui-ind" style="color:#6B7280">&nbsp;●</span><span class="tui-nm" style="color:#6B7280">&nbsp;longhorn</span><span class="tui-sta" style="color:#6B7280">already installed</span><span class="tui-cat" style="color:#4B5563">Storage</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#818CF8">5</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;monitoring</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">Observability</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#818CF8">6</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;argocd</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">GitOps &amp; Dev</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#818CF8">7</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;authentik</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">Security</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#4B5563">8</span><span class="tui-ind" style="color:#4B5563">&nbsp;○</span><span class="tui-nm" style="color:#4B5563">&nbsp;vault</span><span class="tui-sta" style="color:#4B5563">skipped</span><span class="tui-cat" style="color:#4B5563">Security</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#4B5563">9</span><span class="tui-ind" style="color:#4B5563">&nbsp;○</span><span class="tui-nm" style="color:#4B5563">&nbsp;headlamp</span><span class="tui-sta" style="color:#4B5563">skipped</span><span class="tui-cat" style="color:#4B5563">Security</span>
+                </div>
+                <div class="tui-row">
+                  <span class="tui-cur"></span><span class="tui-num" style="color:#818CF8">10</span><span class="tui-ind" style="color:#34D399">&nbsp;→</span><span class="tui-nm" style="color:#818CF8">&nbsp;gitea</span><span class="tui-sta" style="color:#34D399">will install</span><span class="tui-cat" style="color:#4B5563">GitOps &amp; Dev</span>
+                </div>
+              </div>
+              <div class="tui-divider"></div>
+              <div class="tui-footer">
+                <div style="color:#818CF8;font-weight:700;padding-bottom:0.1em">Install 7 addon(s)&nbsp;&nbsp;→&nbsp;&nbsp;press enter</div>
+                <div><span style="color:#4B5563">↑↓</span><span style="color:#9CA3AF">&nbsp;navigate&nbsp;&nbsp;</span><span style="color:#4B5563">space</span><span style="color:#9CA3AF">&nbsp;toggle&nbsp;&nbsp;</span><span style="color:#4B5563">a/n</span><span style="color:#9CA3AF">&nbsp;all/none&nbsp;&nbsp;</span><span style="color:#4B5563">enter</span><span style="color:#9CA3AF">&nbsp;start&nbsp;&nbsp;</span><span style="color:#4B5563">q</span><span style="color:#9CA3AF">&nbsp;cancel</span><span style="float:right;color:#4B5563">proxkube</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 5: HomeLab — Phase 2 Addon Running -->
+          <div class="slide" data-screen="homelab-2" style="padding:0.75rem 1rem">
+            <div class="tui-box">
+              <div class="tui-hdr">
+                <span style="color:#A78BFA;font-weight:700">⎈&nbsp;&nbsp;proxkube HomeLab</span><span style="color:#9CA3AF">&nbsp;&nbsp;cluster:&nbsp;</span><span style="color:#60A5FA;font-weight:700">k8s-hetzner</span><span style="color:#9CA3AF">&nbsp;&nbsp;</span><span style="color:#FBBF24">Phase 2/2</span>
+              </div>
+              <div class="tui-prog">
+                <span style="color:#34D399">████████████████████</span><span style="color:#4B5563">░░░░░░░░</span><span style="color:#F3F4F6;font-weight:700">&nbsp;71%</span><span style="color:#9CA3AF">&nbsp;(5/7)</span><span style="color:#FBBF24">&nbsp;&nbsp;›&nbsp;authentik</span>
+              </div>
+              <div class="tui-divider"></div>
+              <div class="tui-sec-label">ADDONS</div>
+              <div class="tui-rows">
+                <div class="tui-cat-sep"><span>— Infrastructure</span><span class="tui-cat-line"></span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#34D399">✓</span><span class="tui-anm" style="color:#6B7280">traefik</span><span class="tui-astate" style="color:#6B7280">done</span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#34D399">✓</span><span class="tui-anm" style="color:#6B7280">cert-manager</span><span class="tui-astate" style="color:#6B7280">done</span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#34D399">✓</span><span class="tui-anm" style="color:#6B7280">external-dns</span><span class="tui-astate" style="color:#6B7280">done</span></div>
+                <div class="tui-cat-sep"><span>— GitOps &amp; Dev</span><span class="tui-cat-line"></span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#34D399">✓</span><span class="tui-anm" style="color:#6B7280">gitea</span><span class="tui-astate" style="color:#6B7280">done</span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#34D399">✓</span><span class="tui-anm" style="color:#6B7280">argocd</span><span class="tui-astate" style="color:#6B7280">done</span></div>
+                <div class="tui-cat-sep"><span>— Security</span><span class="tui-cat-line"></span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#FBBF24">⟳</span><span class="tui-anm" style="color:#F3F4F6;font-weight:700">authentik</span><span class="tui-astate" style="color:#F3F4F6;font-weight:700">installing...</span></div>
+                <div class="tui-arow"><span class="tui-ast" style="color:#4B5563">○</span><span class="tui-anm" style="color:#4B5563">monitoring</span><span class="tui-astate" style="color:#4B5563">waiting</span></div>
+              </div>
+              <div class="tui-footer">
+                <div class="tui-log-row"><span class="tui-log-ts" style="color:#4B5563">[11:18:22]</span><span style="color:#9CA3AF">&nbsp;cert-manager deployed. TLS will be active within ~60s</span></div>
+                <div class="tui-log-row"><span class="tui-log-ts" style="color:#4B5563">[11:19:01]</span><span style="color:#9CA3AF">&nbsp;argocd deployed → https://argocd.k8s-hetzner.example.com</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 6: GitOps Status -->
+          <div class="slide" data-screen="gitops-status" style="padding:0.75rem 1rem">
+            <div class="tui-box">
+            <div class="tui-tbl">
+              <div style="margin-bottom:0.6em"><span style="color:#e2e8f0">GitOps Status</span><span style="color:#475569">&nbsp;&nbsp;·&nbsp;&nbsp;k8s-hetzner&nbsp;&nbsp;·&nbsp;&nbsp;16 managed&nbsp;&nbsp;·&nbsp;&nbsp;0 unmanaged</span></div>
+              <div class="tui-tbl-hdr">
+                <span class="tc-cur"></span><span class="tc-name" style="color:#475569">ADDON</span><span class="tc-sync" style="color:#475569">SYNC</span><span class="tc-hlth" style="color:#475569">HEALTH</span><span class="tc-rev" style="color:#475569">REVISION</span><span class="tc-age" style="color:#475569">AGE</span>
+              </div>
+              <div class="tui-tbl-div"></div>
+              <div class="tui-tbl-row"><span class="tc-cur" style="color:#A78BFA">▶</span><span class="tc-name" style="color:#A78BFA">argocd</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">a1b2c3d4</span><span class="tc-age" style="color:#475569">2d</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">cert-manager</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">e5f6g7h8</span><span class="tc-age" style="color:#475569">2d</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">traefik</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">b9c0d1e2</span><span class="tc-age" style="color:#475569">1d</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">authentik</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">f3g4h5i6</span><span class="tc-age" style="color:#475569">1d</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">external-dns</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">j7k8l9m0</span><span class="tc-age" style="color:#475569">1d</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">longhorn</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">n1o2p3q4</span><span class="tc-age" style="color:#475569">1d</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">monitoring</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">r5s6t7u8</span><span class="tc-age" style="color:#475569">23h</span></div>
+              <div class="tui-tbl-row"><span class="tc-cur"></span><span class="tc-name" style="color:#94a3b8">vault</span><span class="tc-sync" style="color:#22c55e">Synced</span><span class="tc-hlth" style="color:#22c55e">Healthy</span><span class="tc-rev" style="color:#475569">v9w0x1y2</span><span class="tc-age" style="color:#475569">23h</span></div>
+              <div style="margin-top:0.75em;color:#475569">s&nbsp;&nbsp;sync app&nbsp;&nbsp;&nbsp;&nbsp;S&nbsp;&nbsp;sync all&nbsp;&nbsp;&nbsp;&nbsp;h&nbsp;&nbsp;history&nbsp;&nbsp;&nbsp;&nbsp;e&nbsp;&nbsp;edit values&nbsp;&nbsp;&nbsp;&nbsp;esc&nbsp;&nbsp;back</div>
+            </div>
+            </div>
+          </div>
+
+          <!-- Slide 7: Addon Manager -->
+          <div class="slide" data-screen="addon-manager" style="padding:0.75rem 1rem">
+            <div class="tui-box">
+            <div class="tui-tbl">
+              <div style="margin-bottom:0.6em"><span style="color:#e2e8f0">Addon Manager</span><span style="color:#475569">&nbsp;&nbsp;·&nbsp;&nbsp;k8s-hetzner&nbsp;&nbsp;·&nbsp;&nbsp;12 installed&nbsp;&nbsp;·&nbsp;&nbsp;24 available</span></div>
+              <div class="tui-tbl-hdr">
+                <span class="ta-cur"></span><span class="ta-name" style="color:#475569">ADDON</span><span class="ta-status" style="color:#475569">STATUS</span><span class="ta-ver" style="color:#475569">VERSION</span><span class="ta-action" style="color:#475569">ACTION</span>
+              </div>
+              <div class="tui-tbl-div"></div>
+              <div class="tui-tbl-row"><span class="ta-cur" style="color:#A78BFA">▶</span><span class="ta-name" style="color:#A78BFA">traefik</span><span class="ta-status" style="color:#22c55e">installed</span><span class="ta-ver" style="color:#e2e8f0">v32.1.0</span><span class="ta-action" style="color:#fbbf24">upgrade available</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">cert-manager</span><span class="ta-status" style="color:#22c55e">installed</span><span class="ta-ver" style="color:#e2e8f0">v1.16.2</span><span class="ta-action" style="color:#475569">up to date</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">argocd</span><span class="ta-status" style="color:#22c55e">installed</span><span class="ta-ver" style="color:#e2e8f0">v7.7.14</span><span class="ta-action" style="color:#fbbf24">upgrade available</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">authentik</span><span class="ta-status" style="color:#22c55e">installed</span><span class="ta-ver" style="color:#e2e8f0">v2024.12.3</span><span class="ta-action" style="color:#475569">up to date</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">longhorn</span><span class="ta-status" style="color:#22c55e">installed</span><span class="ta-ver" style="color:#e2e8f0">v1.7.2</span><span class="ta-action" style="color:#475569">up to date</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">vault</span><span class="ta-status" style="color:#22c55e">installed</span><span class="ta-ver" style="color:#e2e8f0">v0.29.1</span><span class="ta-action" style="color:#475569">up to date</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">harbor</span><span class="ta-status" style="color:#475569">—</span><span class="ta-ver" style="color:#475569">v1.16.0</span><span class="ta-action" style="color:#6366f1">install</span></div>
+              <div class="tui-tbl-row"><span class="ta-cur"></span><span class="ta-name" style="color:#94a3b8">woodpecker</span><span class="ta-status" style="color:#475569">—</span><span class="ta-ver" style="color:#475569">v2.8.1</span><span class="ta-action" style="color:#6366f1">install</span></div>
+              <div style="margin-top:0.75em;color:#475569">enter&nbsp;&nbsp;install/upgrade&nbsp;&nbsp;&nbsp;&nbsp;d&nbsp;&nbsp;uninstall&nbsp;&nbsp;&nbsp;&nbsp;esc&nbsp;&nbsp;back</div>
+            </div>
+            </div>
+          </div>
+
+        </div><!-- /slides-track -->
+      </div><!-- /slides-viewport -->
+
+      <div class="slide-nav">
+        <button class="slide-arrow tui-back" id="tuiBack" onclick="tuiKey('Escape')" title="Back (esc)">‹ back</button>
+        <span class="slide-label" id="slideLabel">Main Menu</span>
+        <span class="tui-help">click or ↑ ↓ ⏎ esc</span>
+      </div>
+    </div>
+   </div><!-- /macbook-screen -->
+   <div class="macbook-hinge"></div>
+   <div class="macbook-base"></div>
+  </div>
+
+  <script src="demo-tui.js"></script>
+
+</section>
+
+<!-- DESKTOP APP -->
+<section id="desktop" class="desktop-section">
+  <p class="section-label">proxkube Desktop</p>
+  <h2 class="section-title">Your whole cluster in one Windows app.</h2>
+  <p class="section-sub">Everything from the first Proxmox connection to day-2 operations, without a terminal. Engine, kubectl and helm ship inside; no admin rights needed.</p>
+
+  <div class="app-window" id="appWin">
+    <div class="app-titlebar">
+      <span>proxkube Desktop · homelab</span>
+      <span class="app-demo-hint">Interactive demo — click around</span>
+      <div class="win-btns"><span>&#x2013;</span><span>&#x25A1;</span><span>&#x2715;</span></div>
+    </div>
+    <div class="app-body">
+      <div class="app-nav" id="appNav">
+        <div data-page="overview"><i>&#x2302;</i>Overview</div>
+        <div data-page="cluster"><i>&#x2B21;</i>Cluster</div>
+        <div data-page="arch"><i>&#x2637;</i>Architecture</div>
+        <div data-page="addons" class="active"><i>&#x229E;</i>Add-ons</div>
+        <div data-page="apps"><i>&#x25A6;</i>Apps</div>
+        <div data-page="gitops"><i>&#x2387;</i>GitOps</div>
+        <div data-page="access"><i>&#x26BF;</i>Access</div>
+        <div data-page="ops"><i>&#x2699;</i>Operations</div>
+        <div data-page="maint"><i>&#x23F2;</i>Maintenance</div>
+        <div data-page="diag"><i>&#x2695;</i>Diagnostics</div>
+      </div>
+      <div class="app-main" id="appMain"></div>
+    </div>
+    <div class="app-toast" id="appToast"></div>
+    <div class="app-dialog-bg" id="appDialog"></div>
+  </div>
+  <script src="demo-app.js"></script>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">🧭</div>
+      <h3>Guided Setup &amp; Live Install</h3>
+      <p>Connects to Proxmox, checks the host, creates an API token with exactly the permissions it needs and writes the config. During the install every step and VM appears live — and keeps running even when the app is closed.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🩻</div>
+      <h3>Dashboard &amp; Advisor</h3>
+      <p>Nodes, VMs per Proxmox host, CPU, RAM and storage at a glance. The advisor spots problems — offline hosts, full disks, expiring certificates — and offers the fix; a diagnostics bundle collects everything for support.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">✏️</div>
+      <h3>Own Helm Values</h3>
+      <p>See exactly what proxkube passes to every add-on chart (secrets masked) and what is deployed, then add your own values on top — saved per cluster, versioned, applied with snapshot protection.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🛟</div>
+      <h3>Safety Net</h3>
+      <p>VM snapshots before every risky action and a one-click rollback if something goes wrong. Every earlier version of your cluster config stays in the history.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🧰</div>
+      <h3>Day-2 Operations</h3>
+      <p>Resize VMs, add workers, rotate certificates, test backups, scan images with Trivy, watch disk space — and a maintenance window for unattended updates.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔔</div>
+      <h3>Runs Quietly, Stays Current</h3>
+      <p>Lives in the system tray and notifies you when a node goes down. Updates itself together with the bundled engine. Several clusters, German or English, and a move to a new PC as one encrypted file.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <p class="section-label">Under the hood</p>
+  <h2 class="section-title">One engine. No Ansible, no Terraform.</h2>
+  <p class="section-sub">A single Go binary does the work — the desktop app, the TUI and the CLI all drive the same engine.</p>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">⚡</div>
+      <h3>Automated &amp; Resumable</h3>
+      <p>Cloud-init template, network and storage detection, preflight doctor for VMIDs, IPs and DNS. If setup aborts, <code>resume</code> continues exactly where it left off — no VM is recreated.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔒</div>
+      <h3>Hardened by Default</h3>
+      <p>Secrets encryption at rest, audit logging, nftables firewall, Pod Security Standards and kubelet TLS. Optional default-deny NetworkPolicies and Kyverno policies on top.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔐</div>
+      <h3>One Login, One Secret Store</h3>
+      <p>Authentik covers <code>kubectl</code> and every web UI via OIDC or ForwardAuth — apps, roles and admin groups wired up automatically. Vault is initialized, unsealed and fed with the add-on credentials.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🛡️</div>
+      <h3>Tailnet-only Admin UIs</h3>
+      <p>Switch any UI between public and tailnet-only under the same URL via Tailscale MagicDNS. Bonus: one-tap cluster import into Nautik on iPhone, iPad and Mac.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⚙️</div>
+      <h3>Modern Networking</h3>
+      <p>Cilium or Calico with optional eBPF dataplane (no kube-proxy), Gateway API next to classic Ingress, and Hubble for live network flows.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">💾</div>
+      <h3>Backups &amp; Safe Upgrades</h3>
+      <p>Scheduled etcd and VM snapshots with retention, Velero for volumes, one-shot etcd restore. Upgrade preflight checks removed APIs and version skew; certificate rotation without downtime.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🐙</div>
+      <h3>GitOps Built In</h3>
+      <p>Bootstrap Gitea and ArgoCD as app-of-apps, see the sync status per add-on, trigger syncs and roll back to any history entry.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🖥️</div>
+      <h3>TUI &amp; CLI</h3>
+      <p>A full Bubbletea TUI for servers and SSH sessions, and a CLI whose status commands speak JSON. The config can be encrypted with <code>age</code> — plaintext never touches disk.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🌐</div>
+      <h3>Hetzner Dedicated</h3>
+      <p>A special mode for Proxmox on Hetzner root servers: private NAT network, port forwarding and persistent iptables rules.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HIGH AVAILABILITY -->
+<section id="ha">
+  <p class="section-label">High Availability</p>
+  <h2 class="section-title">Survive a whole Proxmox host going down.</h2>
+  <p class="section-sub">proxkube spreads the cluster across your Proxmox hosts — and proves it with a failover test.</p>
+
+  <div class="ha-wrap">
+    <div class="ha-diagram" aria-hidden="true">
+      <div class="ha-vip">VIP 10.0.0.10 · keepalived · HAProxy</div>
+      <div class="ha-hosts">
+        <div class="ha-host"><p>pve1</p><div class="ha-vm lb">lb-1</div><div class="ha-vm cp">cp-1</div><div class="ha-vm wk">worker-1</div></div>
+        <div class="ha-host"><p>pve2</p><div class="ha-vm lb">lb-2</div><div class="ha-vm cp">cp-2</div><div class="ha-vm wk">worker-2</div></div>
+        <div class="ha-host"><p>pve3</p><div class="ha-vm cp">cp-3</div><div class="ha-vm wk">worker-3</div></div>
+      </div>
+      <div class="ha-qd">+ optional QDevice for two-host Proxmox clusters</div>
+    </div>
+    <ul class="ha-list">
+      <li><span class="ic">🧩</span><span><b>Placement across hosts.</b> <code>proxkube ha discover</code> and <code>suggest</code> read your Proxmox cluster and plan where control planes, workers and load balancers go — no host holds an etcd majority, the two load balancers sit on different hosts, workers follow free memory.</span></li>
+      <li><span class="ic">⚖️</span><span><b>Load-balancer pair.</b> Two HAProxy VMs share a virtual IP via keepalived — the API stays reachable while either one is down.</span></li>
+      <li><span class="ic">🗳️</span><span><b>Quorum built in.</b> A QDevice keeps a two-host Proxmox cluster quorate; <code>ha check</code> tells you whether the cluster survives the loss of each host.</span></li>
+      <li><span class="ic">🧪</span><span><b>Failover test.</b> <code>proxkube ha test --node pve2</code> powers off the cluster VMs on that host like a power cut, checks the API and nodes, then starts them again. The desktop app has an HA assistant for all of it.</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- APPS -->
+<section id="apps" class="addons-section">
+  <p class="section-label">App Catalog</p>
+  <h2 class="section-title">Homelab apps, one click each.</h2>
+  <p class="section-sub">Ready-made apps with storage, ingress and TLS — the desktop app checks the RAM first. Bundles combine them with matching add-ons, or bring your own <code>docker-compose.yml</code>.</p>
+
+  <div class="apps-grid">
+    <div class="app-card"><img src="https://cdn.simpleicons.org/jellyfin/00A4DC" alt="Jellyfin"><div><h3>Jellyfin</h3><p>Media server for movies, series and music.</p></div></div>
+    <div class="app-card"><img src="https://cdn.simpleicons.org/immich/4250AF" alt="Immich"><div><h3>Immich</h3><p>Photo and video backup from your phone.</p></div></div>
+    <div class="app-card"><img src="https://cdn.simpleicons.org/paperlessngx/17541F" alt="Paperless-ngx"><div><h3>Paperless-ngx</h3><p>Scan, OCR and search all your documents.</p></div></div>
+    <div class="app-card"><img src="https://cdn.simpleicons.org/nextcloud/0082C9" alt="Nextcloud"><div><h3>Nextcloud</h3><p>Files, calendar and contacts — your own cloud.</p></div></div>
+    <div class="app-card"><span class="pill-letter" style="background:#E58325;color:#fff;">M</span><div><h3>Mealie</h3><p>Recipes, meal plans and shopping lists.</p></div></div>
+    <div class="app-card"><img src="https://cdn.simpleicons.org/adguard/68BC71" alt="AdGuard Home"><div><h3>AdGuard Home</h3><p>Network-wide ad and tracker blocking.</p></div></div>
+  </div>
+  <div class="bundles">
+    <span class="bundle"><b>Homelab basics</b> · Homepage, Uptime Kuma, Vaultwarden</span>
+    <span class="bundle"><b>Media</b> · Jellyfin, Immich</span>
+    <span class="bundle"><b>Household</b> · Paperless-ngx, Mealie, Nextcloud</span>
+    <span class="bundle"><b>Network</b> · AdGuard Home, Uptime Kuma</span>
+    <span class="bundle"><b>Developer</b> · Gitea, Woodpecker, Harbor</span>
+  </div>
+</section>
+
+<!-- ADDONS -->
+<section id="addons">
+  <p class="section-label">Ecosystem</p>
+  <h2 class="section-title">Add-ons at the flip of a switch</h2>
+  <p class="section-sub">One click in the app or <code>true</code> in the config — ingress, DNS, TLS and login happen automatically.</p>
+
+  <div class="addon-categories">
+
+    <!-- Networking & Ingress -->
+    <div class="addon-category">
+      <p class="addon-cat-label">Networking &amp; Ingress</p>
+      <div class="category-pills">
+        <div class="addon-pill" data-tooltip="Reverse proxy & ingress controller — routes HTTP/S traffic to your services"><img src="https://cdn.simpleicons.org/traefikproxy/89ddff" alt="Traefik"> Traefik</div>
+        <div class="addon-pill" data-tooltip="LoadBalancer IPs for bare-metal — assigns real IPs to Kubernetes services"><span class="pill-letter" style="background:#5b47d6;color:#fff;">M</span> MetalLB</div>
+        <div class="addon-pill" data-tooltip="Modern alternative to Ingress — HTTPRoute & Gateway resources (v1.7.1)"><span class="pill-letter" style="background:#0ea5e9;color:#fff;">GW</span> Gateway API</div>
+        <div class="addon-pill" data-tooltip="Automatic TLS certificates from Let's Encrypt via DNS-01 challenge"><img src="https://cdn.simpleicons.org/letsencrypt/003A70" alt="cert-manager"> cert-manager</div>
+        <div class="addon-pill" data-tooltip="Auto-creates DNS records in Cloudflare for all addon subdomains"><img src="https://cdn.simpleicons.org/cloudflare/F6821F" alt="Cloudflare"> Cloudflare DNS</div>
+      </div>
+    </div>
+
+    <!-- Observability -->
+    <div class="addon-category">
+      <p class="addon-cat-label">Observability</p>
+      <div class="category-pills">
+        <div class="addon-pill" data-tooltip="Log aggregation — collects and stores logs from all pods"><span class="pill-letter" style="background:#F5A800;color:#000;">L</span> Loki</div>
+        <div class="addon-pill" data-tooltip="eBPF-based runtime security — detects unexpected syscalls and behavior"><img src="https://cdn.simpleicons.org/falco/00AEC7" alt="Falco"> Falco</div>
+        <div class="addon-pill" data-tooltip="Native iOS & macOS K8s app — node stats, pod management, Prometheus metrics"><span class="pill-letter" style="background:#0a84ff;color:#fff;">N</span> Nautik</div>
+        <div class="addon-pill" data-tooltip="Dashboards & visualization — Authentik OIDC login (k8s-admins → GrafanaAdmin, others → Viewer); pre-built Kubernetes and node dashboards included"><img src="https://cdn.simpleicons.org/grafana/F46800" alt="Grafana"> Grafana</div>
+        <div class="addon-pill" data-tooltip="Real-time network flow UI — pod-to-pod traffic, DNS queries, policy drops"><img src="https://cdn.simpleicons.org/cilium/F8C517" alt="Hubble"> Hubble UI</div>
+        <div class="addon-pill" data-tooltip="Metrics collection & alerting — scrapes all cluster components automatically"><img src="https://cdn.simpleicons.org/prometheus/E6522C" alt="Prometheus"> Prometheus</div>
+        <div class="addon-pill" data-tooltip="Status page & uptime monitoring — public-facing service health at status.<domain>"><span class="pill-letter" style="background:#5cb85c;color:#fff;">U</span> Uptime Kuma</div>
+        <div class="addon-pill" data-tooltip="Alert routing to Discord, Slack or Email — Watchdog heartbeat pre-configured"><img src="https://cdn.simpleicons.org/prometheus/E6522C" alt="Alertmanager"> Alertmanager</div>
+        <div class="addon-pill" data-tooltip="Resource usage API — powers kubectl top and HPA autoscaling"><img src="https://cdn.simpleicons.org/kubernetes/326CE5" alt="metrics-server"> metrics-server</div>
+      </div>
+    </div>
+
+    <!-- Security & Access -->
+    <div class="addon-category">
+      <p class="addon-cat-label">Security &amp; Access</p>
+      <div class="category-pills">
+        <div class="addon-pill" data-tooltip="Secret management — KV store, OIDC login via Authentik (k8s-admins only), auto-syncs addon credentials on install"><img src="https://cdn.simpleicons.org/vault/FFEC6E" alt="Vault"> Vault</div>
+        <div class="addon-pill" data-tooltip="Policy engine — blocks :latest tags, audits resource limits & privileged containers"><span class="pill-letter" style="background:#1a7f37;color:#fff;">K</span> Kyverno</div>
+        <div class="addon-pill" data-tooltip="Kubernetes Web UI — OIDC login via Authentik (k8s-admins only), successor to kubernetes-dashboard"><span class="pill-letter" style="background:#1a6baa;color:#fff;">H</span> Headlamp</div>
+        <div class="addon-pill" data-tooltip="Self-hosted SSO/IdP — OIDC for kubectl, Vault, Headlamp, Grafana, ArgoCD, Gitea, Woodpecker and Harbor; ForwardAuth for Traefik-protected UIs"><img src="https://cdn.simpleicons.org/authentik/FD4B2D" alt="Authentik"> Authentik</div>
+        <div class="addon-pill" data-tooltip="Mesh VPN — nodes join your tailnet, K8s API reachable via Tailscale IP"><img src="https://cdn.simpleicons.org/tailscale/5452EE" alt="Tailscale"> Tailscale</div>
+        <div class="addon-pill" data-tooltip="Self-hosted password manager — Bitwarden-compatible, browser extension support"><img src="https://cdn.simpleicons.org/bitwarden/175DDC" alt="Vaultwarden"> Vaultwarden</div>
+        <div class="addon-pill" data-tooltip="Sync secrets from Vault into native Kubernetes Secrets automatically"><span class="pill-letter" style="background:#6b21a8;color:#fff;">ES</span> External Secrets</div>
+      </div>
+    </div>
+
+    <!-- Storage & Backup -->
+    <div class="addon-category">
+      <p class="addon-cat-label">Storage &amp; Backup</p>
+      <div class="category-pills">
+        <div class="addon-pill" data-tooltip="Backup PVCs and workloads to S3 — scheduled or on-demand snapshots"><img src="https://cdn.simpleicons.org/vmware/607078" alt="Velero"> Velero</div>
+        <div class="addon-pill" data-tooltip="Private container registry — Authentik OIDC login (k8s-admins → admin, others auto-onboarded), store/scan/manage images on-cluster"><span class="pill-letter" style="background:#0e4c8a;color:#fff;">H</span> Harbor</div>
+        <div class="addon-pill" data-tooltip="Distributed block storage — volumes replicated across workers, web UI included"><img src="https://cdn.simpleicons.org/longhorn/EF4223" alt="Longhorn"> Longhorn</div>
+      </div>
+    </div>
+
+    <!-- GitOps & CI/CD -->
+    <div class="addon-category">
+      <p class="addon-cat-label">GitOps &amp; CI/CD</p>
+      <div class="category-pills">
+        <div class="addon-pill" data-tooltip="Self-hosted Git — Authentik OIDC login (k8s-admins → admin + Owners team), repos/PRs/packages, OAuth2 provider for Woodpecker"><img src="https://cdn.simpleicons.org/gitea/609926" alt="Gitea"> Gitea</div>
+        <div class="addon-pill" data-tooltip="GitOps CD — Authentik OIDC login (k8s-admins → role:admin, others → readonly), syncs cluster state from Git, visual app health dashboard"><img src="https://cdn.simpleicons.org/argo/EF7B4D" alt="ArgoCD"> ArgoCD</div>
+        <div class="addon-pill" data-tooltip="GitOps operator — reconciles cluster state from Git, Helm releases, OCI artifacts"><img src="https://avatars.githubusercontent.com/u/52158677?s=32" alt="Flux"> Flux CD</div>
+        <div class="addon-pill" data-tooltip="Lightweight CI/CD — GitHub Actions-compatible syntax, auto-registers with Gitea (login flows through Gitea → Authentik OIDC)"><span class="pill-letter" style="background:#4a4a4a;color:#fff;">W</span> Woodpecker CI</div>
+        <div class="addon-pill" data-tooltip="Automated dependency updates — opens PRs in Gitea for outdated Helm charts and images"><img src="https://avatars.githubusercontent.com/u/38207761?s=32" alt="Renovate"> Renovate</div>
+      </div>
+    </div>
+
+    <!-- Cluster Tools -->
+    <div class="addon-category">
+      <p class="addon-cat-label">Cluster Tools</p>
+      <div class="category-pills">
+        <div class="addon-pill" data-tooltip="Kubernetes package manager — required for all addon installs, auto-configured"><img src="https://cdn.simpleicons.org/helm/277A9F" alt="Helm"> Helm</div>
+        <div class="addon-pill" data-tooltip="Start page with all services, their status and widgets — tailnet-only by default"><span class="pill-letter" style="background:#334155;color:#fff;">⌂</span> Homepage</div>
+        <div class="addon-pill" data-tooltip="Simple node-local volumes — the default StorageClass when Longhorn is not installed"><span class="pill-letter" style="background:#475569;color:#fff;">LP</span> local-path</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ABOUT MODAL -->
+<div class="modal-backdrop" id="aboutModal" onclick="closeAbout(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeAbout()">&times;</button>
+    <p class="page-label">About</p>
+    <h1>Marcel Schindel</h1>
+    <p class="subtitle">IT Engineer — building proxkube as an open-source homelab project.</p>
+
+    <div class="card">
+      <h2>Contact</h2>
+      <p>Feel free to reach out for questions, feedback, or collaboration.<br />
+        <a href="mailto:mail@marcelschindel.de">mail@marcelschindel.de</a>
+      </p>
+      <div class="links-row">
+        <a href="https://www.linkedin.com/in/marcel-s-2a9093184/" target="_blank" class="link-pill">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+          LinkedIn
+        </a>
+        <a href="https://github.com/MarcelSchindel" target="_blank" class="link-pill">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>The Project</h2>
+      <p>proxkube deploys a production-ready Kubernetes cluster on Proxmox VE — from VM creation to TLS, ingress, monitoring and GitOps, fully automated. A Go engine with CLI and TUI, plus a Windows desktop app on top.</p>
+      <div class="links-row">
+        <a href="https://github.com/MarcelSchindel/proxkube" target="_blank" class="link-pill">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Legal Notice</h2>
+      <p>This website is a private, non-commercial open-source project.<br />A postal address is provided upon request by email.</p>
+      <div class="notice">
+        The content of this site has been compiled with reasonable care. No warranty is given for its accuracy, completeness, or currency.<br /><br />
+        The proxkube source code is published under the
+        <a href="https://github.com/MarcelSchindel/proxkube/blob/main/LICENSE" target="_blank">MIT License</a>.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openAbout() {
+    document.getElementById('aboutModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeAbout(e) {
+    if (e && e.target !== document.getElementById('aboutModal')) return;
+    document.getElementById('aboutModal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeAbout();
+  });
+</script>
+
+<!-- FOOTER -->
+<footer>
+  <p>
+    proxkube.dev — MIT License ·
+    <a href="https://github.com/MarcelSchindel/proxkube" target="_blank">GitHub</a> ·
+    <a href="#" onclick="openAbout();return false;">Legal Notice</a>
+  </p>
+</footer>
+
+</body>
+</html>

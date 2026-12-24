@@ -1,0 +1,7 @@
+# Known false positives (fake test values, variable and service names) – checked 2026-12
+cmd/proxkube/config_schema.go:generic-api-key:326
+internal/install/init_cp_test.go:generic-api-key:95
+internal/install/init_cp_test.go:generic-api-key:100
+internal/install/redact_test.go:generic-api-key:9
+internal/install/redact_test.go:generic-api-key:12
+internal/nautik/nautik.go:generic-api-key:41

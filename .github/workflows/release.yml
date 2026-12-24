@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    # die Desktop-App hat ihren eigenen Workflow (desktop.yml)
+    paths-ignore:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+      - '**.md'
+      - 'docs/**'
+      - 'scripts/runner-vm/**'
+      - 'landing/**'
+    tags:
+      - "v*"
+  # Merges durch dependabot-merge.yml lösen kein push-Ereignis aus (GITHUB_TOKEN) – die starten den Lauf hiermit
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# mehrere Merges kurz hintereinander: nur der letzte Stand wird veröffentlicht
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  # ein Job ohne Artefakte: der Artefakt-Speicher ist begrenzt (siehe desktop.yml)
+  build:
+    name: Build (linux/amd64)
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: |
+          VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo "dev")
+          build() { go build -ldflags="-s -w -X main.version=${VERSION}" -o proxkube-linux-amd64 ./cmd/proxkube; }
+          # Der Build-Cache des eigenen Runners bleibt zwischen Läufen liegen – ist er beschädigt
+          # („can't find export data“), einmal leeren und neu bauen
+          build || { echo "::warning::Build fehlgeschlagen – Go-Build-Cache wird geleert"; go clean -cache; build; }
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest
+          name: "Latest build"
+          prerelease: true
+          files: proxkube-linux-*
+          body: |
+            Automatischer Build vom letzten Commit auf `main`.
+            Version: ${{ github.sha }}

@@ -1,0 +1,85 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - errorlint
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - misspell
+    - unconvert
+    - bodyclose
+    - nilerr
+    - nakedret
+    - prealloc
+    - gocritic
+    - revive
+    - gocognit
+  settings:
+    errorlint:
+      errorf: true       # flag fmt.Errorf using %v for errors — must use %w to preserve wrapping
+      asserts: false     # don't require errors.As for type assertions (too noisy for now)
+      comparison: false  # don't require errors.Is for comparisons (too noisy for now)
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (net/http.ResponseWriter).Write
+        - os.Remove
+        - os.RemoveAll
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Print
+        - fmt.Printf
+        - fmt.Println
+    staticcheck:
+      checks:
+        - "all"
+        - "-ST1000"
+        - "-ST1003"
+        - "-ST1020"
+        - "-ST1021"
+        - "-ST1022"
+        - "-QF1001"
+        - "-QF1002"
+        - "-QF1003"
+        - "-QF1012"
+        - "-S1000"
+        - "-S1021"
+    gocognit:
+      min-complexity: 20
+    gocritic: {}
+    revive:
+      rules:
+        - name: redefines-builtin-id
+        - name: indent-error-flow
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - unparam
+          - errcheck
+      - linters:
+          - errcheck
+        text: "Error return value of .(gzip|tar).*.Close"
+      - linters:
+          - errcheck
+        text: "Error return value of .*Close"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

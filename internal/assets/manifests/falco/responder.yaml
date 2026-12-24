@@ -1,0 +1,130 @@
+# Falco Responder — opt-in automated incident response.
+# Consumes Kubernetes Events produced by falcosidekick's kubernetesevents output
+# and annotates or deletes the involved pod. Deployed only when
+# FALCO_RESPONSE_MODE != "off". Default mode is "annotate" to prevent a
+# false-positive from taking down workloads in a single-admin homelab.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: falco-responder
+  namespace: falco
+  labels:
+    app.kubernetes.io/part-of: proxkube
+    app.kubernetes.io/component: security
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: falco-responder
+rules:
+- apiGroups: [""]
+  resources: [events]
+  verbs: [get, list, watch]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: falco-responder
+subjects:
+- kind: ServiceAccount
+  name: falco-responder
+  namespace: falco
+roleRef:
+  kind: ClusterRole
+  name: falco-responder
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: falco-responder
+  namespace: falco
+  labels:
+    app.kubernetes.io/part-of: proxkube
+    app.kubernetes.io/component: security
+spec:
+  schedule: "*/3 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/part-of: proxkube
+            app.kubernetes.io/component: security
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: falco-responder
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: responder
+            image: bitnami/kubectl:1.33
+            imagePullPolicy: IfNotPresent
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            env:
+            - name: RESPONSE_MODE
+              value: "{{.ResponseMode}}"
+            - name: SKIP_NAMESPACES
+              value: "kube-system,kube-public,kube-node-lease,cilium,calico-system,calico-apiserver,tigera-operator,kube-flannel,metallb-system,longhorn-system,monitoring,loki,falco,tailscale,hubble-ui,cert-manager,argocd,external-secrets,vault,sealed-secrets,kyverno"
+            command: [/bin/sh, -c]
+            args:
+            - |
+              set -eu
+              # Only act on Falco events younger than 4 minutes (we run every 3m).
+              NOW=$(date -u +%s)
+              WINDOW=240
+              SKIP="${SKIP_NAMESPACES}"
+              # Falcosidekick kubernetesevents output writes Events with reason=Falco:*
+              # into the falco namespace. We join pod + namespace from the source
+              # fields that falcosidekick copies into the event.
+              kubectl get events -n falco -o jsonpath='{range .items[?(@.reason)]}{.lastTimestamp}{"|"}{.reason}{"|"}{.message}{"\n"}{end}' \
+                | while IFS='|' read -r TS REASON MSG; do
+                    case "$REASON" in
+                      Falco*) ;;
+                      *) continue ;;
+                    esac
+                    [ -z "$TS" ] && continue
+                    EVT=$(date -u -d "$TS" +%s 2>/dev/null || echo 0)
+                    [ $((NOW - EVT)) -gt $WINDOW ] && continue
+                    # Extract k8s.ns.name and k8s.pod.name from the falco message body.
+                    NS=$(printf '%s\n' "$MSG" | sed -n 's/.*k8s\.ns\.name=\([^ ,]*\).*/\1/p' | head -1)
+                    POD=$(printf '%s\n' "$MSG" | sed -n 's/.*k8s\.pod\.name=\([^ ,]*\).*/\1/p' | head -1)
+                    [ -z "$NS" ] || [ -z "$POD" ] && continue
+                    case ",$SKIP," in
+                      *",$NS,"*) continue ;;
+                    esac
+                    case "$RESPONSE_MODE" in
+                      annotate)
+                        echo "[responder] annotating $NS/$POD"
+                        kubectl annotate pod "$POD" -n "$NS" \
+                          "security.proxkube.io/falco-alert=$(echo "$REASON" | tr ' /:' '___')@$TS" \
+                          --overwrite >/dev/null 2>&1 || true
+                        ;;
+                      kill)
+                        echo "[responder] deleting $NS/$POD (mode=kill)"
+                        kubectl delete pod "$POD" -n "$NS" --grace-period=0 >/dev/null 2>&1 || true
+                        ;;
+                    esac
+                  done
+            resources:
+              requests:
+                cpu: 25m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 128Mi

@@ -1,0 +1,224 @@
+# Baut proxkube Desktop (WinUI 3, eigenständig, mit proxkube.exe/kubectl.exe/helm.exe im Ordner Engine) und veröffentlicht es auf main als Release "desktop-v<version>.<run>".
+# Die App sucht sich darüber selbst Updates (Seite Updates / Hinweis oben im Fenster).
+# In Pull Requests wird nur gebaut (Artefakt zum Testen), und nur wenn sich die App selbst ändert. Pushes auf andere Branches bauen nicht –
+# das spart Actions-Minuten; bei Bedarf manuell starten.
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'configs/proxkube.env.example'
+      - '.github/workflows/desktop.yml'
+  # PRs nur bei Änderungen an der App selbst: Engine-Änderungen prüft test.yml (inkl. Windows-Cross-Compile)
+  # in Sekunden auf Linux – ein Windows-Lauf kostet ~15 min und zählt doppelt
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'configs/proxkube.env.example'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (win-x64)
+    # eigene Runner-VM (scripts/runner-vm), sobald die Repo-Variable WINDOWS_RUNNER gesetzt ist – sonst GitHub
+    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-latest' }}
+    timeout-minutes: 40
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      # Eine dauerhafte VM behält, was frühere Läufe hinterlassen haben – die Tests unten erwarten ein frisches System
+      - name: Reste früherer Läufe entfernen (eigener Runner)
+        if: runner.environment == 'self-hosted'
+        shell: pwsh
+        run: |
+          Get-Process ProxkubeDesktop -ErrorAction SilentlyContinue | Stop-Process -Force
+          $un = Join-Path $env:LOCALAPPDATA "Programs\proxkube Desktop\unins000.exe"
+          if (Test-Path $un) { Start-Process $un -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait }
+          Remove-Item (Join-Path $env:APPDATA "ProxkubeDesktop"), (Join-Path $env:LOCALAPPDATA "Programs\proxkube Desktop") -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name 'proxkube Desktop' -ErrorAction SilentlyContinue
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0   # Release-Notes brauchen die Tags
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # NuGet-Pakete (Windows App SDK ~ mehrere hundert MB) nicht bei jedem Lauf neu laden
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('desktop/ProxkubeDesktop/ProxkubeDesktop.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - id: v
+        shell: bash
+        run: echo "version=$(tr -d '[:space:]' < desktop/version.txt).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Engine (proxkube.exe, kubectl.exe, helm.exe)
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: desktop/fetch-engine.ps1 -Version "desktop-${{ steps.v.outputs.version }}"
+
+      - name: proxkube Desktop bauen
+        shell: pwsh
+        run: |
+          dotnet publish desktop/ProxkubeDesktop/ProxkubeDesktop.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true `
+            -p:Version=${{ steps.v.outputs.version }} -o out/ProxkubeDesktop
+          if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
+          foreach ($f in 'ProxkubeDesktop.exe', 'Assets/ProxkubeDesktop.ico', 'Assets/proxkube.env.example', 'Assets/en.json', 'Assets/AppIcons/immich.png', 'Engine/proxkube.exe', 'Engine/kubectl.exe', 'Engine/helm.exe') {
+            if (-not (Test-Path "out/ProxkubeDesktop/$f")) { throw "$f fehlt im Build" }
+          }
+          Compress-Archive -Path out/ProxkubeDesktop/* -DestinationPath out/ProxkubeDesktop.zip
+
+      - name: Starttest (App muss 25 s laufen)
+        shell: pwsh
+        run: |
+          $start = Get-Date
+          $p = Start-Process -FilePath out/ProxkubeDesktop/ProxkubeDesktop.exe -PassThru
+          Start-Sleep -Seconds 25
+          $log = Join-Path $env:APPDATA "ProxkubeDesktop/fehler.log"
+          if (Test-Path $log) { Write-Host "== fehler.log"; Get-Content $log }
+          if ($p.HasExited) {
+            Write-Host "== App beendet, Exitcode $($p.ExitCode)"
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $start } -ErrorAction SilentlyContinue |
+              Where-Object { $_.LevelDisplayName -in 'Error', 'Fehler' -or $_.ProviderName -in '.NET Runtime', 'Application Error' } |
+              Select-Object -First 8 | ForEach-Object { Write-Host "--- $($_.ProviderName)"; Write-Host $_.Message }
+            throw "ProxkubeDesktop.exe ist nach dem Start abgestürzt"
+          }
+          Write-Host "App läuft nach 25 s – ok"
+          Stop-Process -Id $p.Id -Force
+
+      - name: Selbsttest (jede Seite einmal öffnen)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out/ProxkubeDesktop/ProxkubeDesktop.exe -ArgumentList '--selftest' -PassThru
+          if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw "Selbsttest hängt" }
+          $res = Join-Path $env:APPDATA "ProxkubeDesktop/selftest.txt"
+          $log = Join-Path $env:APPDATA "ProxkubeDesktop/fehler.log"
+          if (Test-Path $res) { Get-Content $res }
+          if (Test-Path $log) { Write-Host "== fehler.log"; Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Selbsttest: Exitcode $($p.ExitCode)" }
+          if (-not (Test-Path $res)) { throw "Selbsttest: kein Ergebnis" }
+          if ((Get-Content $res) -match '^FEHLER') { throw "Selbsttest: Seite mit Fehler" }
+          if ((Test-Path $log) -and (Get-Content $log)) { throw "Selbsttest: fehler.log nicht leer" }
+
+      - name: Setup bauen (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Null }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup (ISCC.exe) nicht gefunden" }
+          & $iscc /Qp "/DAppVersion=${{ steps.v.outputs.version }}" "/DSourceDir=$PWD\out\ProxkubeDesktop" "/DOutputDir=$PWD\out" desktop/installer/ProxkubeDesktop.iss
+          if ($LASTEXITCODE -ne 0) { throw "Setup-Build fehlgeschlagen" }
+          Get-Item out/ProxkubeDesktop-Setup.exe | Format-List Name, Length
+
+      - name: Setup testen (still installieren, Autostart, deinstallieren)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\proxkube Desktop"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          $p = Start-Process out/ProxkubeDesktop-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=autostart' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Setup: Exitcode $($p.ExitCode)" }
+          foreach ($f in 'ProxkubeDesktop.exe', 'Engine/proxkube.exe', 'Assets/AppIcons/jellyfin.png', 'unins000.exe') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "$f fehlt nach der Installation" }
+          }
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\proxkube Desktop.lnk"
+          if (-not (Test-Path $lnk)) { throw "Startmenü-Eintrag fehlt" }
+          $v = (Get-ItemProperty $run -Name 'proxkube Desktop' -ErrorAction SilentlyContinue).'proxkube Desktop'
+          if ($v -notlike '*--tray*') { throw "Autostart-Eintrag fehlt: $v" }
+          $u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+          if ($u.ExitCode -ne 0) { throw "Deinstallation: Exitcode $($u.ExitCode)" }
+          # unins000.exe startet eine Kopie aus %TEMP% – bis zu 60 s auf das Aufräumen warten
+          for ($i = 0; $i -lt 30 -and (Test-Path (Join-Path $dir 'ProxkubeDesktop.exe')); $i++) { Start-Sleep -Seconds 2 }
+          if (Test-Path (Join-Path $dir 'ProxkubeDesktop.exe')) { throw "App nach der Deinstallation noch vorhanden" }
+          if ((Get-ItemProperty $run -ErrorAction SilentlyContinue).'proxkube Desktop') { throw "Autostart-Eintrag nach der Deinstallation noch vorhanden" }
+          Write-Host "Setup: Installation, Startmenü, Autostart und Deinstallation ok"
+
+      # Artefakte nur für PRs (zum Ausprobieren) – der Artefakt-Speicher ist begrenzt, und auf main
+      # veröffentlicht dieser Job das Release direkt (Release-Dateien zählen nicht zum Artefakt-Speicher)
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: ProxkubeDesktop
+          path: |
+            out/ProxkubeDesktop.zip
+            out/ProxkubeDesktop-Setup.exe
+          retention-days: 3
+
+      - name: Release-Notes
+        if: env.PUBLISH == 'true'
+        shell: bash
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'desktop-v*' HEAD^ 2>/dev/null || true)
+          {
+            echo "## proxkube Desktop ${{ steps.v.outputs.version }}"
+            echo
+            if [ -n "$prev" ]; then
+              changes=$(git log --no-merges --pretty='- %s' "$prev..HEAD" -- desktop configs/proxkube.env.example cmd internal)
+              echo "${changes:-- Keine Änderungen an App oder Engine (nur Build/Wartung)}"
+              echo
+              echo "_seit ${prev}_"
+            else
+              git log -1 --pretty='- %s'
+            fi
+            echo
+            echo "**ProxkubeDesktop-Setup.exe** installiert die App ohne Admin-Rechte (Startmenü, optional Autostart und Desktop-Symbol)."
+            echo "Alternativ ProxkubeDesktop.zip entpacken und ProxkubeDesktop.exe starten (Windows 10/11 x64)."
+            echo "Updates holt sich die App in beiden Fällen selbst (Seite Updates)."
+          } > out/notes.md
+          cat out/notes.md
+
+      # winget-Manifeste (für einen PR an microsoft/winget-pkgs – setzt ein öffentlich herunterladbares Setup voraus)
+      - name: winget-Manifeste
+        if: env.PUBLISH == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: desktop/installer/winget.sh out/ProxkubeDesktop-Setup.exe out/winget
+
+      - name: winget-Manifeste packen
+        if: env.PUBLISH == 'true'
+        shell: pwsh
+        run: Compress-Archive -Path out/winget/manifests -DestinationPath out/winget-manifests.zip -Force
+
+      - name: Release veröffentlichen
+        if: env.PUBLISH == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: desktop-v${{ steps.v.outputs.version }}
+          name: proxkube Desktop ${{ steps.v.outputs.version }}
+          body_path: out/notes.md
+          # das Release "latest" (proxkube-Binary) bleibt unberührt
+          make_latest: false
+          files: |
+            out/ProxkubeDesktop.zip
+            out/ProxkubeDesktop-Setup.exe
+            out/winget-manifests.zip

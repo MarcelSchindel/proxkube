@@ -1,0 +1,43 @@
+# Kyverno ValidatingPolicy — Restrict Privileged Namespaces.
+# Flags creation of any namespace carrying pod-security.kubernetes.io/enforce=privileged
+# that is NOT on the proxkube-known privileged allowlist. Runs in Audit mode so a
+# single-admin homelab is not surprised by sudden Deny decisions.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-privileged-namespaces
+  annotations:
+    policies.kyverno.io/title: Restrict Privileged Namespaces
+    policies.kyverno.io/description: >-
+      Privileged PSA tier gives host access and bypasses pod security. Only the
+      known set of CNI/storage/security namespaces should run as privileged.
+      Mode: Audit — violations logged to PolicyReports, not blocked. Switch to
+      Deny via KYVERNO_RESTRICT_PRIVILEGED_NS_ENFORCE=true after reviewing the
+      audit results.
+spec:
+  validationActions: [Audit]
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      resources: [namespaces]
+      operations: [CREATE, UPDATE]
+  validations:
+  - expression: >-
+      !has(object.metadata.labels) ||
+      !('pod-security.kubernetes.io/enforce' in object.metadata.labels) ||
+      object.metadata.labels['pod-security.kubernetes.io/enforce'] != 'privileged' ||
+      object.metadata.name in [
+        'kube-system','kube-public','kube-node-lease','kube-flannel',
+        'calico-system','calico-apiserver','tigera-operator',
+        'cilium','hubble-ui',
+        'longhorn-system','metallb-system',
+        'monitoring','loki',
+        'falco','tailscale',
+        'kyverno'
+      ]
+    message: >-
+      Namespace uses pod-security.kubernetes.io/enforce=privileged but is not on
+      the proxkube privileged allowlist. Either pick baseline/restricted or
+      extend the allowlist in restrict-privileged-namespaces.yaml.

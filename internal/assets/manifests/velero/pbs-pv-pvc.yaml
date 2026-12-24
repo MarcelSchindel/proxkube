@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: velero-pbs-pv
+spec:
+  capacity:
+    storage: {{ .Size }}
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: {{ .NFSServer }}
+    path: {{ .NFSPath }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: velero-pbs-pvc
+  namespace: velero
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: velero-pbs-pv
+  resources:
+    requests:
+      storage: {{ .Size }}

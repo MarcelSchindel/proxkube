@@ -1,0 +1,19 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: traefik-dashboard
+  namespace: traefik
+  annotations:
+{{ .EDNSAnnotation }}spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .FQDN }}`) && (PathPrefix(`/dashboard`) || PathPrefix(`/api`))
+      kind: Rule
+      middlewares:
+        - name: admin-auth
+          namespace: traefik
+      services:
+        - name: api@internal
+          kind: TraefikService
+  tls: {}

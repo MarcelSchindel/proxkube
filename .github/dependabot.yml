@@ -1,0 +1,49 @@
+# Abhängigkeiten aktuell halten. Go-Module kommen wöchentlich; die Kubernetes-Bibliotheken
+# (k8s.io/*, sigs.k8s.io/*) als eine Gruppe, damit client-go, api und apimachinery immer
+# gemeinsam springen. dependabot-merge.yml mergt Go-Updates, sobald alle Checks grün sind.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      kubernetes:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
+      go-deps:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
+        update-types:
+          - minor
+          - patch
+
+  # Desktop-App (Windows App SDK u. a.) – nur PRs, kein Auto-Merge: größere SDK-Sprünge brauchen einen Blick
+  - package-ecosystem: nuget
+    directory: /desktop/ProxkubeDesktop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      desktop:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"

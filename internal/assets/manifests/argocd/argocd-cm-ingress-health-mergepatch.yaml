@@ -1,0 +1,15 @@
+# Merge-patch fragment for ConfigMap argocd-cm (namespace argocd).
+# Argo CD default Ingress health expects status.loadBalancer.ingress to be set;
+# Traefik often leaves it empty → Applications stay Progressing while Synced.
+# Applied after upstream install.yaml from addons/argocd.sh
+data:
+  resource.customizations.health.networking.k8s.io_Ingress: |
+    hs = {}
+    if obj.spec ~= nil and obj.spec.rules ~= nil and #obj.spec.rules > 0 then
+      hs.status = "Healthy"
+      hs.message = "Ingress has rules (Traefik may omit status.loadBalancer)"
+      return hs
+    end
+    hs.status = "Progressing"
+    hs.message = "Waiting for ingress rules"
+    return hs

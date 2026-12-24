@@ -1,0 +1,64 @@
+name: Test
+
+# Nur bei Änderungen an Go-Code/CI – reine App-, Doku- oder Runner-Skript-Änderungen kosten keine Minuten
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'desktop/**'
+      - '**.md'
+      - 'docs/**'
+      - 'scripts/runner-vm/**'
+      - 'landing/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'desktop/**'
+      - '**.md'
+      - 'docs/**'
+      - 'scripts/runner-vm/**'
+      - 'landing/**'
+      - '.github/workflows/desktop.yml'
+
+# ein neuer Push auf denselben PR/Branch bricht den alten Lauf ab
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  test:
+    name: Lint + Unit tests
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: go vet
+        run: go vet ./...
+
+      # Die Desktop-App bündelt proxkube.exe – hier für ein paar Sekunden statt eines Windows-Laufs
+      # (der zählt doppelt) sicherstellen, dass die Engine auch für Windows baut
+      - name: go build (windows/amd64)
+        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o /dev/null ./cmd/proxkube
+
+      - name: go test
+        run: go test -race -count=1 ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version: v2.16.0

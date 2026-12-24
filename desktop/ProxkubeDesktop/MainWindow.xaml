@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ProxkubeDesktop.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="proxkube Desktop">
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Eigene Titelleiste -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="16,0,140,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Width="26" Height="26" CornerRadius="7" VerticalAlignment="Center" Background="#0F1525"
+                    BorderBrush="{StaticResource IndigoBrush}" BorderThickness="1.5">
+                <TextBlock Text="pk" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" />
+            </Border>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="8">
+                <TextBlock Text="proxkube Desktop" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                <TextBlock x:Name="TxtVersion" Text="v1.0" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </StackPanel>
+
+            <!-- Verbindungs-Pille -->
+            <Border Grid.Column="3" CornerRadius="13" Padding="12,4,14,4" VerticalAlignment="Center"
+                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Ellipse x:Name="ConnDot" Width="9" Height="9" VerticalAlignment="Center" Fill="{StaticResource MutedBrush}" />
+                    <TextBlock x:Name="ConnText" Text="Nicht verbunden" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ConnHost" Text="" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <NavigationView x:Name="Nav" Grid.Row="1"
+                        PaneDisplayMode="Left"
+                        IsBackButtonVisible="Collapsed"
+                        IsSettingsVisible="True"
+                        IsPaneToggleButtonVisible="True"
+                        OpenPaneLength="220"
+                        SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Übersicht" Tag="dash" x:Name="NavDash">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE80F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Cluster" Tag="cluster" x:Name="NavCluster">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE968;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Architektur" Tag="arch" x:Name="NavArch">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D2;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Add-ons" Tag="addons" x:Name="NavAddons">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE71D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Apps" Tag="apps" x:Name="NavApps">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE71E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="GitOps" Tag="gitops" x:Name="NavGitops">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8AB;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Zugänge" Tag="access" x:Name="NavAccess">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8D7;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Betrieb" Tag="ops" x:Name="NavOps">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9F5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Wartung" Tag="maint" x:Name="NavMaint">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE90F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Diagnose" Tag="diag" x:Name="NavDiag">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE95E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Logs" Tag="logs" x:Name="NavLogs">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Einrichtung" Tag="setup" x:Name="NavSetup">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE82D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Hochverfügbarkeit" Tag="ha" x:Name="NavHa">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8F1;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Konfiguration" Tag="config" x:Name="NavConfig">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE70F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Updates" Tag="update" x:Name="NavUpdate">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE896;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <!-- Selbst-Update aus GitHub -->
+                <InfoBar x:Name="UpdateBar" IsOpen="False" IsClosable="True" Severity="Success" Margin="36,12,36,0"
+                         Title="Neue Version verfügbar">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="BtnSelfUpdate" Content="Jetzt aktualisieren" Style="{StaticResource AccentButtonStyle}" Click="BtnSelfUpdate_Click" />
+                    </InfoBar.ActionButton>
+                    <InfoBar.Content>
+                        <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="1" Visibility="Collapsed" Margin="0,0,0,8" />
+                    </InfoBar.Content>
+                </InfoBar>
+                <ContentControl Grid.Row="1" x:Name="ContentHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+                <!-- Benachrichtigung unten rechts -->
+                <InfoBar Grid.Row="1" x:Name="Toast" IsOpen="False" IsClosable="True"
+                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                         Margin="0,0,24,24" MaxWidth="520" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About — proxkube.dev</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0e1a; --bg2: #0d1220; --bg3: #151c30; --border: #1e2a45;
+      --accent: #6366f1; --text: #e2e8f0; --muted: #64748b;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; line-height: 1.7; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem; height: 60px;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: var(--bg); z-index: 50;
+    }
+    .nav-logo { font-family: monospace; font-size: 1.1rem; text-decoration: none; color: var(--text); }
+    .nav-logo .dot { color: var(--accent); }
+    .nav-back { color: var(--muted); text-decoration: none; font-size: 0.9rem; transition: color 0.2s; }
+    .nav-back:hover { color: var(--text); }
+
+    main { max-width: 680px; margin: 5rem auto; padding: 0 1.5rem 4rem; }
+
+    .page-label {
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 0.75rem;
+    }
+    h1 { font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .subtitle { color: var(--muted); font-size: 1rem; margin-bottom: 3rem; }
+
+    .card {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.5rem 1.75rem; margin-bottom: 1.25rem;
+    }
+    .card h2 {
+      font-size: 0.78rem; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 0.75rem;
+    }
+    .card p { color: var(--muted); font-size: 0.95rem; }
+    .card a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); transition: border-color 0.2s; }
+    .card a:hover { border-color: var(--accent); }
+
+    .links-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.25rem; }
+    .link-pill {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.4rem 0.9rem;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.85rem; color: var(--text);
+      text-decoration: none; transition: border-color 0.2s, transform 0.15s;
+    }
+    .link-pill:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .link-pill svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    .notice {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.9rem 1.1rem;
+      font-size: 0.85rem; color: var(--muted); margin-top: 1rem;
+      line-height: 1.6;
+    }
+
+    footer {
+      text-align: center; padding: 2rem; color: var(--muted);
+      font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 4rem;
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">proxkube<span class="dot">.dev</span></a>
+  <a href="/" class="nav-back">← Back</a>
+</nav>
+
+<main>
+  <p class="page-label">About</p>
+  <h1>Marcel Schindel</h1>
+  <p class="subtitle">IT Engineer — building proxkube as an open-source homelab project.</p>
+
+  <div class="card">
+    <h2>Contact</h2>
+    <p>
+      Feel free to reach out for questions, feedback, or collaboration.<br />
+      <a href="mailto:mail@marcelschindel.de">mail@marcelschindel.de</a>
+    </p>
+    <div class="links-row" style="margin-top: 1rem;">
+      <a href="https://www.linkedin.com/in/marcel-s-2a9093184/" target="_blank" class="link-pill">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+        LinkedIn
+      </a>
+      <a href="https://github.com/MarcelSchindel" target="_blank" class="link-pill">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>The Project</h2>
+    <p>
+      proxkube is an open-source Go binary that deploys a production-ready Kubernetes cluster
+      on Proxmox VE in under 5 minutes — from VM creation to TLS, ingress, monitoring and GitOps,
+      fully automated. A single statically-linked binary, no shell dependencies required.
+    </p>
+    <div class="links-row" style="margin-top: 1rem;">
+      <a href="https://github.com/MarcelSchindel/proxkube" target="_blank" class="link-pill">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+        View on GitHub
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Legal Notice</h2>
+    <p>
+      This website is a private, non-commercial open-source project.<br />
+      A postal address is provided upon request by email.
+    </p>
+    <div class="notice">
+      The content of this site has been compiled with reasonable care.
+      No warranty is given for its accuracy, completeness, or currency.<br /><br />
+      The proxkube source code is published under the
+      <a href="https://github.com/MarcelSchindel/proxkube/blob/main/LICENSE" target="_blank">MIT License</a>.
+    </div>
+  </div>
+</main>
+
+<footer>
+  <a href="/">proxkube.dev</a> · <a href="mailto:mail@marcelschindel.de">mail@marcelschindel.de</a>
+</footer>
+
+</body>
+</html>

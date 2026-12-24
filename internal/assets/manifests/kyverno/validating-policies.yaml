@@ -1,0 +1,119 @@
+# Kyverno ValidatingPolicy resources (API policies.kyverno.io/v1, Kyverno 1.17+).
+# Namespace exclusions: system / CNI / storage / security stacks where strict pod policies are impractical.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow Latest Tag
+    policies.kyverno.io/description: >-
+      Using 'latest' tag makes it impossible to determine which image version
+      is running and prevents proper rollback. Require explicit image tags.
+      Mode: Deny — pods with :latest or no tag are rejected.
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      resources: [pods]
+      operations: [CREATE, UPDATE]
+  matchConditions:
+  - name: exclude-system-namespaces
+    expression: >-
+      !(request.namespace in ['kube-system','kyverno','kube-flannel','longhorn-system','falco','cert-manager','monitoring'])
+  validations:
+  - expression: >-
+      object.spec.containers.all(c,
+        !c.image.endsWith(':latest') && c.image.contains(':'))
+    message: 'Image tag must be specified and must not be "latest". Use an explicit version tag.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-resource-limits
+  annotations:
+    policies.kyverno.io/title: Require Resource Limits
+    policies.kyverno.io/description: >-
+      Containers without resource limits can exhaust node resources.
+      Mode: Audit — violations logged, not blocked.
+spec:
+  validationActions: [Audit]
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      resources: [pods]
+      operations: [CREATE, UPDATE]
+  matchConditions:
+  - name: exclude-system-namespaces
+    expression: >-
+      !(request.namespace in ['kube-system','kyverno','kube-flannel','longhorn-system','falco','cert-manager','monitoring'])
+  validations:
+  - expression: >-
+      object.spec.containers.all(c,
+        has(c.resources) && has(c.resources.limits) &&
+        has(c.resources.limits.cpu) && has(c.resources.limits.memory))
+    message: 'CPU and memory limits are required for all containers.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privileged-containers
+  annotations:
+    policies.kyverno.io/title: Disallow Privileged Containers
+    policies.kyverno.io/description: >-
+      Privileged containers have full host access. Disallow unless explicitly needed.
+      Mode: Audit — violations logged, not blocked.
+spec:
+  validationActions: [Audit]
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      resources: [pods]
+      operations: [CREATE, UPDATE]
+  matchConditions:
+  - name: exclude-system-namespaces
+    expression: >-
+      !(request.namespace in ['kube-system','kyverno','kube-flannel','longhorn-system','falco','cert-manager','monitoring'])
+  validations:
+  - expression: >-
+      object.spec.containers.all(c,
+        !has(c.securityContext) ||
+        !has(c.securityContext.privileged) ||
+        c.securityContext.privileged == false)
+    message: 'Privileged containers are not allowed.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-non-root-user
+  annotations:
+    policies.kyverno.io/title: Require Non-Root User
+    policies.kyverno.io/description: >-
+      Running containers as root increases the attack surface.
+      Mode: Audit — violations logged, not blocked.
+spec:
+  validationActions: [Audit]
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ['']
+      apiVersions: [v1]
+      resources: [pods]
+      operations: [CREATE, UPDATE]
+  matchConditions:
+  - name: exclude-system-namespaces
+    expression: >-
+      !(request.namespace in ['kube-system','kyverno','kube-flannel','longhorn-system','falco','cert-manager','monitoring'])
+  validations:
+  - expression: >-
+      (has(object.spec.securityContext) &&
+       has(object.spec.securityContext.runAsNonRoot) &&
+       object.spec.securityContext.runAsNonRoot == true) ||
+      object.spec.containers.all(c,
+        has(c.securityContext) &&
+        has(c.securityContext.runAsNonRoot) &&
+        c.securityContext.runAsNonRoot == true)
+    message: 'Containers must not run as root (set runAsNonRoot: true).'

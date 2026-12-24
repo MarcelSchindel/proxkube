@@ -1,0 +1,21 @@
+# compiled binaries
+/proxkube
+/proxkube-go
+/cmd/proxkube/proxkube
+
+# env configs with real credentials (keep only examples)
+*.env
+!configs/*.env.example
+!configs/example.env
+
+# build artifacts
+*.test
+*.out
+/dist/
+.claude/
+
+# proxkube Desktop (Windows-App)
+/desktop/out/
+/desktop/ProxkubeDesktop/bin/
+/desktop/ProxkubeDesktop/obj/
+/desktop/ProxkubeDesktop/Engine/

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#0f1525"/>
+  <!-- Hexagon (Kubernetes nod) -->
+  <polygon points="16,4 26,9.5 26,22.5 16,28 6,22.5 6,9.5"
+           fill="none" stroke="#6366f1" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- pk letters -->
+  <text x="16" y="20.5" text-anchor="middle"
+        font-family="'JetBrains Mono','Courier New',monospace"
+        font-weight="700" font-size="10" letter-spacing="-0.5"
+        fill="#818cf8">pk</text>
+</svg>
