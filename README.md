@@ -34,8 +34,7 @@ One Go binary, plus a Windows desktop app on top.
 **Linux / CLI:**
 
 ```bash
-curl -fsSL https://github.com/MarcelSchindel/proxkube/releases/download/latest/proxkube-linux-amd64 \
-  -o /usr/local/bin/proxkube && chmod +x /usr/local/bin/proxkube
+curl -fsSL https://proxkube.dev/install.sh | sh
 
 cp configs/proxkube.env.example homelab.env   # fill in Proxmox host, token, IPs
 proxkube --config homelab.env                  # interactive TUI

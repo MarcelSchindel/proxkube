@@ -139,7 +139,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
-      max-width: 540px; width: 100%;
+      max-width: 600px; width: 100%;
       margin: 0 auto 2rem;
       box-shadow: 0 0 40px rgba(99,102,241,0.08);
     }
@@ -808,7 +808,7 @@
       .hero { padding: 72px 1.25rem 3rem; }
 
       .install-box { max-width: 100%; }
-      .install-box span { font-size: 0.85rem; }
+      .install-box span { font-size: 0.78rem; padding: 0.9rem 1rem; text-overflow: clip; overflow-x: auto; scrollbar-width: none; }
 
       .hero-links { flex-direction: column; align-items: center; }
       .btn-primary, .btn-secondary { width: 100%; max-width: 300px; text-align: center; }
@@ -890,11 +890,22 @@
   </p>
 
   <div class="install-box">
-    <span id="installCmd">proxkube --config homelab.env install</span>
+    <span id="installCmd">curl -fsSL https://proxkube.dev/install.sh | sh</span>
+    <button class="install-copy" id="installCopy" type="button" aria-label="Copy install command">copy</button>
   </div>
 
+  <script>
+    document.getElementById('installCopy').addEventListener('click', e => {
+      const b = e.currentTarget;
+      navigator.clipboard.writeText(document.getElementById('installCmd').textContent).then(() => {
+        b.textContent = 'copied ✓';
+        setTimeout(() => { b.textContent = 'copy'; }, 1800);
+      }).catch(() => {});
+    });
+  </script>
+
   <div class="hero-links">
-    <a href="#desktop" class="btn-primary">Desktop App</a>
+    <a href="https://github.com/MarcelSchindel/proxkube/releases" class="btn-primary" target="_blank" rel="noopener">Download for Windows</a>
     <a href="#features" class="btn-secondary">All Features</a>
   </div>
 
@@ -1200,7 +1211,7 @@
     <div class="feature-card">
       <div class="feature-icon">🖥️</div>
       <h3>TUI &amp; CLI</h3>
-      <p>A full Bubbletea TUI for servers and SSH sessions, and a CLI whose status commands speak JSON. The config can be encrypted with <code>age</code> — plaintext never touches disk.</p>
+      <p>A full Bubbletea TUI for servers and SSH sessions, and a CLI whose status commands speak JSON. Installed with one line: <code>curl -fsSL https://proxkube.dev/install.sh | sh</code>.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon">🌐</div>
