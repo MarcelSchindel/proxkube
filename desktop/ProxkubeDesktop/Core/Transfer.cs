@@ -31,15 +31,16 @@ namespace ProxkubeDesktop.Core
                 };
                 Text(zip, "settings.json", settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
                 if (Directory.Exists(Config.ClustersDir))
+                    // im Klartext ins (mit dem Passwort verschlüsselte) Backup: DPAPI gilt nur auf diesem PC/Konto
                     foreach (var f in Directory.GetFiles(Config.ClustersDir, "*.env"))
-                        zip.CreateEntryFromFile(f, "clusters/" + Path.GetFileName(f));
+                        Text(zip, "clusters/" + Path.GetFileName(f), EnvFile.Read(f));
                 // eigene Helm-Werte der Add-ons (clusters\<name>.addon-values\*.yaml)
                 if (Directory.Exists(Config.ClustersDir))
                     foreach (var d in Directory.GetDirectories(Config.ClustersDir, "*.addon-values"))
                         foreach (var f in Directory.GetFiles(d, "*.yaml"))
                             zip.CreateEntryFromFile(f, $"clusters/{Path.GetFileName(d)}/{Path.GetFileName(f)}");
                 if (File.Exists(c.ActiveConfig) && !Path.GetDirectoryName(c.ActiveConfig)!.Equals(Config.ClustersDir, StringComparison.OrdinalIgnoreCase))
-                    zip.CreateEntryFromFile(c.ActiveConfig, "clusters/" + Path.GetFileName(c.ActiveConfig));
+                    Text(zip, "clusters/" + Path.GetFileName(c.ActiveConfig), EnvFile.Read(c.ActiveConfig));
                 if (c.HasKey)
                 {
                     zip.CreateEntryFromFile(c.Key, "ssh/id_proxkube");
@@ -71,7 +72,7 @@ namespace ProxkubeDesktop.Core
             {
                 var dest = Path.Combine(Config.ClustersDir, Path.GetFileName(e.Name));
                 ConfigHistory.Backup(dest);
-                e.ExtractToFile(dest, true);
+                using (var r = new StreamReader(e.Open())) EnvFile.Write(dest, r.ReadToEnd());
                 clusters++;
             }
             int values = 0;

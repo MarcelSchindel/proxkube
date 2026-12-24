@@ -326,7 +326,7 @@ namespace ProxkubeDesktop.Pages
             }
             var path = Path.Combine(Config.ClustersDir, name + ".env");
             Directory.CreateDirectory(Config.ClustersDir);
-            File.WriteAllText(path, Pk.SetEnvValues(File.ReadAllText(tplFile), values), new UTF8Encoding(false));
+            EnvFile.Write(path, Pk.SetEnvValues(File.ReadAllText(tplFile), values));
             return path;
         }
 

@@ -438,7 +438,7 @@ namespace ProxkubeDesktop.Pages
             {
                 var path = AppState.Cfg.ActiveConfig;
                 ConfigHistory.Backup(path);
-                File.WriteAllText(path, Pk.SetEnvValues(File.ReadAllText(path), new Dictionary<string, string> { ["UPTIME_KUMA_VERSION"] = "2-slim" }));
+                EnvFile.Write(path, Pk.SetEnvValues(EnvFile.Read(path), new Dictionary<string, string> { ["UPTIME_KUMA_VERSION"] = "2-slim" }));
             }
             catch (Exception ex)
             {

@@ -91,7 +91,7 @@ aus dem Release nehmen.
 | Wo | Was |
 |---|---|
 | `%APPDATA%\ProxkubeDesktop\config.json` | Einstellungen |
-| `%APPDATA%\ProxkubeDesktop\clusters\*.env` | Cluster-Konfigurationen |
+| `%APPDATA%\ProxkubeDesktop\clusters\*.env` | Cluster-Konfigurationen – verschlüsselt (Windows-DPAPI, nur für dein Windows-Konto lesbar; proxkube.exe entschlüsselt sie selbst im Speicher) |
 | `%APPDATA%\ProxkubeDesktop\id_proxkube` | SSH-Schlüssel (Proxmox und Cluster-VMs) |
 | `%LOCALAPPDATA%\ProxkubeDesktop\jobs\` | Ausgaben der Hintergrund-Jobs |
 | `%USERPROFILE%\.kube\config-<cluster>` | kubeconfig des Clusters |

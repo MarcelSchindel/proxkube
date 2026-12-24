@@ -182,7 +182,7 @@ namespace ProxkubeDesktop.Pages
             {
                 diff.Children.Clear();
                 if (list.SelectedIndex < 0) return;
-                var changes = ConfigHistory.Diff(File.ReadAllText(versions[list.SelectedIndex].File), current);
+                var changes = ConfigHistory.Diff(EnvFile.Read(versions[list.SelectedIndex].File), current);
                 diff.Children.Add(Ui.Hint(changes.Count == 0 ? "Identisch mit dem aktuellen Stand." : $"Seit dieser Version {changes.Count} Änderung(en):"));
                 foreach (var c in changes)
                     diff.Children.Add(new TextBlock
@@ -215,7 +215,7 @@ namespace ProxkubeDesktop.Pages
             };
             dlg.Resources["ContentDialogMaxWidth"] = 1000.0;
             if (await dlg.ShowAsync() != ContentDialogResult.Primary || list.SelectedIndex < 0) return;
-            _editor.Text = Norm(File.ReadAllText(versions[list.SelectedIndex].File));
+            _editor.Text = Norm(EnvFile.Read(versions[list.SelectedIndex].File));
             if (_form.Visibility == Visibility.Visible) _form.Refresh();
             UpdateState();
             AppState.Toast("Version übernommen – mit „Speichern“ festschreiben (der jetzige Stand bleibt als Version erhalten).", InfoBarSeverity.Informational);
@@ -231,7 +231,7 @@ namespace ProxkubeDesktop.Pages
             }
             try
             {
-                _loadedText = File.Exists(path) ? Norm(File.ReadAllText(path)) : "";
+                _loadedText = File.Exists(path) ? Norm(EnvFile.Read(path)) : "";
                 _loadedPath = path;
                 _editor.Text = _loadedText;
                 if (_form.Visibility == Visibility.Visible) _form.Refresh();
@@ -249,7 +249,7 @@ namespace ProxkubeDesktop.Pages
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_loadedPath)!);
                 ConfigHistory.Backup(_loadedPath);
-                File.WriteAllText(_loadedPath, text, new UTF8Encoding(false));
+                EnvFile.Write(_loadedPath, text);
                 _loadedText = text;
                 if (Norm(_editor.Text) != text) _editor.Text = text;   // nur die ergänzte Schlusszeile
                 AppState.AddHistory("Konfiguration gespeichert: " + Path.GetFileName(_loadedPath), true);
@@ -303,7 +303,7 @@ namespace ProxkubeDesktop.Pages
             try
             {
                 Directory.CreateDirectory(Config.ClustersDir);
-                File.WriteAllText(path, Pk.SetEnvValues(File.ReadAllText(tplFile), values), new UTF8Encoding(false));
+                EnvFile.Write(path, Pk.SetEnvValues(File.ReadAllText(tplFile), values));
             }
             catch (Exception ex) { AppState.Toast("Anlegen fehlgeschlagen: " + ex.Message, InfoBarSeverity.Error); return; }
             if (!c.HasConfig) { c.ActiveConfig = path; AppState.SaveConfig(); }
