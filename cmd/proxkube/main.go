@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -136,6 +137,9 @@ func run(args []string) error {
 	if !def.skipCfg {
 		var err error
 		cfg, err = loadRuntimeConfig(cfgPath)
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("config %s not found – create it with: proxkube init %s", cfgPath, cfgPath)
+		}
 		if err != nil {
 			return err
 		}
@@ -146,6 +150,12 @@ func run(args []string) error {
 
 func runMenuAndDispatch(args []string) error {
 	cfgPath := detectConfigPath(args)
+	if cfgPath != "" {
+		// an explicitly named config must exist – otherwise say how to create it
+		if _, err := os.Stat(cfgPath); err != nil {
+			return fmt.Errorf("config %s not found – create it with: proxkube init %s", cfgPath, cfgPath)
+		}
+	}
 	if cfgPath == "" {
 		if detected, err := autoDetectConfig(); err == nil {
 			cfgPath = detected
