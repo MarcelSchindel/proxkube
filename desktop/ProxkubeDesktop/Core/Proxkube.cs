@@ -402,6 +402,13 @@ namespace ProxkubeDesktop.Core
 
         // -------------------------------------------------------------- Übersicht
 
+        /// <summary>„proxkube 1.4.10 (7fe28ea)“ → „1.4.10 (7fe28ea)“ (Anzeige setzt „proxkube“ selbst davor).</summary>
+        public static string EngineVersion(string output)
+        {
+            var line = (output ?? "").Trim().Split('\n').FirstOrDefault()?.Trim() ?? "";
+            return line.StartsWith("proxkube ", StringComparison.Ordinal) ? line["proxkube ".Length..] : line;
+        }
+
         public static ClusterSnapshot Snapshot()
         {
             var s = new ClusterSnapshot { BinaryOk = EngineOk, ConfigOk = C.HasConfig };
@@ -422,7 +429,7 @@ namespace ProxkubeDesktop.Core
                 addons = Task.Run(() => RunQuick("addon list --json", 120000));
             }
 
-            s.Version = ver.Result.output.Trim().Split('\n').FirstOrDefault() ?? "";
+            s.Version = EngineVersion(ver.Result.output);
             var h = host.Result;
             s.HostOk = h != null;
             if (!string.IsNullOrEmpty(h))

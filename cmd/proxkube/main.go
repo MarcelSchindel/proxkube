@@ -8,7 +8,19 @@ import (
 	"github.com/MarcelSchindel/proxkube/internal/core"
 )
 
-var version = "dev"
+// version and commit are set at build time (-ldflags "-X main.version=… -X main.commit=…").
+var (
+	version = "dev"
+	commit  = ""
+)
+
+// versionString is what `proxkube version` prints, e.g. "proxkube 1.4.10 (7fe28ea)".
+func versionString() string {
+	if commit == "" {
+		return "proxkube " + version
+	}
+	return fmt.Sprintf("proxkube %s (%s)", version, commit)
+}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -104,7 +116,7 @@ func run(args []string) error {
 		printHelp()
 		return nil
 	case args[0] == "version" || args[0] == "--version" || args[0] == "-v":
-		fmt.Println(version)
+		fmt.Println(versionString())
 		return nil
 	}
 

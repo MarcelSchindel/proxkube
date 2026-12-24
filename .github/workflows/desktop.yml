@@ -84,13 +84,16 @@ jobs:
 
       - id: v
         shell: bash
-        run: echo "version=$(tr -d '[:space:]' < desktop/version.txt).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        # <version.txt>.<Commits auf main> – dieselbe Version trägt die Engine (release.yml)
+        run: echo "version=$(tr -d '[:space:]' < desktop/version.txt).$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Engine (proxkube.exe, kubectl.exe, helm.exe)
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: desktop/fetch-engine.ps1 -Version "desktop-${{ steps.v.outputs.version }}"
+        run: |
+          $commit = "${{ github.sha }}".Substring(0, 7)
+          desktop/fetch-engine.ps1 -Version "${{ steps.v.outputs.version }}" -Commit $commit
 
       - name: proxkube Desktop bauen
         shell: pwsh

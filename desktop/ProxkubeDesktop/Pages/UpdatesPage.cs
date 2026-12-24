@@ -50,7 +50,7 @@ namespace ProxkubeDesktop.Pages
                     }
                     catch (Exception ex) { return ex.Message; }
                 }
-                return $"proxkube  {V("proxkube.exe", "version")}\n" +
+                return $"proxkube  {Pk.EngineVersion(V("proxkube.exe", "version"))}\n" +
                        $"kubectl   {V("kubectl.exe", "version", "--client")}\n" +
                        $"helm      {V("helm.exe", "version", "--short")}";
             });
