@@ -28,10 +28,6 @@ namespace ProxkubeDesktop.Core
         public string Key { get; set; } = Path.Combine(Dir, "id_proxkube");
         /// <summary>Aktive Cluster-Konfiguration (.env) auf diesem PC – wird jedem proxkube-Aufruf als --config mitgegeben.</summary>
         public string ActiveConfig { get; set; } = Path.Combine(ClustersDir, "homelab.env");
-        /// <summary>GitHub-Repo mit den Releases der App.</summary>
-        public string GitHubRepo { get; set; } = "MarcelSchindel/proxkube";
-        /// <summary>Lese-Token (nur für private Repos). Mit DPAPI (nur dieser Windows-Benutzer) verschlüsselt gespeichert.</summary>
-        public string GitHubToken { get; set; } = "";
         /// <summary>Design: "dark", "light" oder "system".</summary>
         public string Theme { get; set; } = "dark";
         /// <summary>Sprache der Oberfläche: "de", "en" oder "" (wie Windows).</summary>
@@ -73,11 +69,6 @@ namespace ProxkubeDesktop.Core
                 c.User = Str(o, "User", c.User);
                 c.Key = Str(o, "Key", c.Key);
                 c.ActiveConfig = Str(o, "ActiveConfig", c.ActiveConfig);
-                c.GitHubRepo = Str(o, "GitHubRepo", c.GitHubRepo);
-                // Das Repo ist umgezogen (öffentlich, ohne alte Historie): gespeicherte alte Adresse übernehmen
-                if (c.GitHubRepo.Trim().Trim('/').Equals("MarcelSchindel/proxkube-go", StringComparison.OrdinalIgnoreCase))
-                    c.GitHubRepo = "MarcelSchindel/proxkube";
-                c.GitHubToken = Unprotect(Str(o, "GitHubTokenEnc", ""));
                 c.Theme = Str(o, "Theme", c.Theme);
                 c.Language = Str(o, "Language", "");
                 c.SetupDone = Str(o, "SetupDone", "0") != "0";
@@ -114,8 +105,6 @@ namespace ProxkubeDesktop.Core
                 ["User"] = User,
                 ["Key"] = Key,
                 ["ActiveConfig"] = ActiveConfig,
-                ["GitHubRepo"] = GitHubRepo,
-                ["GitHubTokenEnc"] = Protect(GitHubToken),
                 ["Theme"] = Theme,
                 ["Language"] = Language,
                 ["SetupDone"] = SetupDone ? "1" : "0",
@@ -133,30 +122,6 @@ namespace ProxkubeDesktop.Core
                 arr.Add(new JsonObject { ["Name"] = e.Name, ["Date"] = e.Date, ["Ok"] = e.Ok, ["Log"] = e.Log });
             o["History"] = arr;
             File.WriteAllText(FilePath, o.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        }
-
-        static string Protect(string plain)
-        {
-            if (string.IsNullOrEmpty(plain)) return "";
-            try
-            {
-                var b = System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(plain), null,
-                    System.Security.Cryptography.DataProtectionScope.CurrentUser);
-                return Convert.ToBase64String(b);
-            }
-            catch { return ""; }
-        }
-
-        static string Unprotect(string enc)
-        {
-            if (string.IsNullOrEmpty(enc)) return "";
-            try
-            {
-                var b = System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(enc), null,
-                    System.Security.Cryptography.DataProtectionScope.CurrentUser);
-                return System.Text.Encoding.UTF8.GetString(b);
-            }
-            catch { return ""; }
         }
 
         static string Str(JsonObject o, string k, string def)

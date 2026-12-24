@@ -249,7 +249,6 @@ namespace ProxkubeDesktop
         /// <summary>Neueste Version auf GitHub prüfen. verbose: Ergebnis auch melden, wenn alles aktuell ist.</summary>
         public async void CheckUpdates(bool verbose)
         {
-            if (!GitHubUpdate.Configured) return;
             try
             {
                 var rel = await GitHubUpdate.CheckAsync();

@@ -55,8 +55,8 @@ namespace ProxkubeDesktop.Core
             return System.Version.TryParse(t, out var v) ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : new Version(0, 0, 0);
         }
 
-        static string Repo => AppState.Cfg.GitHubRepo.Trim().Trim('/');
-        public static bool Configured => !string.IsNullOrWhiteSpace(AppState.Cfg.GitHubRepo);
+        /// <summary>Öffentliches Repo mit den Releases – ohne Anmeldung lesbar.</summary>
+        const string Repo = "MarcelSchindel/proxkube";
         public static bool UpdateAvailable => Latest != null && Latest.Version > Current && Latest.Assets.Any(a => a.Name == DesktopZip);
 
         static HttpRequestMessage Req(string url, string accept)
@@ -65,19 +65,14 @@ namespace ProxkubeDesktop.Core
             r.Headers.UserAgent.Add(new ProductInfoHeaderValue("ProxkubeDesktop", Current.ToString()));
             r.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
             r.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-            var token = AppState.Cfg.GitHubToken;
-            if (!string.IsNullOrWhiteSpace(token)) r.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
             return r;
         }
 
         static async Task<JsonDocument> GetJson(string url)
         {
             using var resp = await Http.SendAsync(Req(url, "application/vnd.github+json"));
-            if ((int)resp.StatusCode == 404)
-                throw new InvalidOperationException(string.IsNullOrWhiteSpace(AppState.Cfg.GitHubToken)
-                    ? "Nicht gefunden – für ein privates Repo wird ein Token gebraucht (Einstellungen)."
-                    : "Nicht gefunden (Repo-Name/Token prüfen oder es wurde noch nichts gebaut).");
-            if ((int)resp.StatusCode == 401) throw new InvalidOperationException("Token ungültig oder abgelaufen (Einstellungen).");
+            if ((int)resp.StatusCode == 404) throw new InvalidOperationException("Keine Releases gefunden.");
+            if ((int)resp.StatusCode == 403) throw new InvalidOperationException("GitHub hat die Anfrage abgelehnt (zu viele Abfragen) – später erneut versuchen.");
             resp.EnsureSuccessStatusCode();
             return JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         }
