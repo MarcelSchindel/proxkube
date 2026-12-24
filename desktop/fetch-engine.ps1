@@ -4,7 +4,8 @@
 #  - helm: neueste 3.x-Version (proxkube erwartet helm 3)
 # Benutzt von .github/workflows/desktop.yml und build.cmd.
 param(
-    [string]$Version = "dev"
+    [string]$Version = "dev",
+    [string]$Commit = ""
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -17,7 +18,7 @@ if (-not (Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt - htt
 $env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
 Push-Location $root
 try {
-    go build -trimpath -ldflags "-s -w -X main.version=$Version" -o (Join-Path $engine "proxkube.exe") ./cmd/proxkube
+    go build -trimpath -ldflags "-s -w -X main.version=$Version -X main.commit=$Commit" -o (Join-Path $engine "proxkube.exe") ./cmd/proxkube
     if ($LASTEXITCODE -ne 0) { throw "go build fehlgeschlagen" }
 } finally { Pop-Location }
 
