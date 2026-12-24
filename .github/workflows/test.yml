@@ -47,9 +47,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: go vet
-        run: go vet ./...
-
+      # go vet läuft als govet in golangci-lint mit
       # Die Desktop-App bündelt proxkube.exe – hier für ein paar Sekunden statt eines Windows-Laufs
       # (der zählt doppelt) sicherstellen, dass die Engine auch für Windows baut
       - name: go build (windows/amd64)
