@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 namespace ProxkubeDesktop.Core
 {
     /// <summary>
-    /// Einstellungen auf einen anderen PC übertragen: Verbindung, GitHub-Token, Schalter, alle Cluster-Konfigurationen samt eigener Add-on-Werte
+    /// Einstellungen auf einen anderen PC übertragen: Verbindung, Schalter, alle Cluster-Konfigurationen samt eigener Add-on-Werte
     /// und der SSH-Schlüssel – als eine Datei (*.pkbackup), verschlüsselt mit einem Passwort (AES-256-GCM, PBKDF2).
     /// </summary>
     public static class Transfer
@@ -24,7 +24,7 @@ namespace ProxkubeDesktop.Core
             {
                 var settings = new JsonObject
                 {
-                    ["Host"] = c.Host, ["User"] = c.User, ["GitHubRepo"] = c.GitHubRepo, ["GitHubToken"] = c.GitHubToken,
+                    ["Host"] = c.Host, ["User"] = c.User,
                     ["Theme"] = c.Theme, ["ActiveConfig"] = Path.GetFileName(c.ActiveConfig),
                     ["Notify"] = c.Notify, ["CloseToTray"] = c.CloseToTray, ["SnapshotBeforeRisky"] = c.SnapshotBeforeRisky,
                     ["MaintEnabled"] = c.MaintEnabled, ["MaintDay"] = c.MaintDay, ["MaintHour"] = c.MaintHour, ["MaintUpdates"] = c.MaintUpdates,
@@ -103,8 +103,6 @@ namespace ProxkubeDesktop.Core
             int I(string k, int def) => s[k] is JsonValue v && v.TryGetValue<int>(out var x) ? x : def;
             c.Host = S("Host", c.Host);
             c.User = S("User", c.User);
-            c.GitHubRepo = S("GitHubRepo", c.GitHubRepo);
-            c.GitHubToken = S("GitHubToken", c.GitHubToken);
             c.Theme = S("Theme", c.Theme);
             c.Notify = B("Notify", c.Notify);
             c.CloseToTray = B("CloseToTray", c.CloseToTray);

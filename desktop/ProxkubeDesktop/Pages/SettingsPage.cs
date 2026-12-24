@@ -12,8 +12,6 @@ namespace ProxkubeDesktop.Pages
         readonly TextBox _user = Ui.Input("Benutzer", "root", "", 140);
         readonly TextBlock _keyState = new() { TextWrapping = TextWrapping.Wrap };
         readonly TextBox _setupCmd = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"), FontSize = 12 };
-        readonly TextBox _repo = Ui.Input("GitHub-Repo", "", "owner/repo", 300);
-        readonly PasswordBox _token = new() { Header = "GitHub-Token (nur für private Repos)", Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
         readonly ComboBox _theme = Ui.Combo("Design", new[] { "Dunkel", "Hell", "Wie Windows" }, 0, 180);
         readonly ComboBox _lang = Ui.Combo("Sprache / Language", new[] { "Wie Windows / Like Windows", "Deutsch", "English" }, 0, 220);
 
@@ -41,8 +39,8 @@ namespace ProxkubeDesktop.Pages
                 "Die .env mit Proxmox-Token, IP-Bereichen, Node-Größen und Add-ons liegt auf diesem PC. Mehrere Cluster: eine Datei je Cluster.",
                 Ui.Btn("Zur Konfiguration", "\uE70F", (_, _) => AppState.Window?.Navigate("config"), true)));
 
-            Add(Ui.Card("GitHub & Design", "Releases für das proxkube-Programm und diese App.",
-                _repo, _token, Ui.Inline(_theme, _lang),
+            Add(Ui.Card("Design & Sprache", null,
+                Ui.Inline(_theme, _lang),
                 Ui.Btn("Speichern", "", (_, _) => Save(), true)));
 
             Add(Ui.Card("Benachrichtigungen & Hintergrund",
@@ -64,7 +62,7 @@ namespace ProxkubeDesktop.Pages
                         tip: "ZIP mit Logs, Protokollen und Versionen – Passwörter, Tokens und Schlüssel werden vorher entfernt"))));
 
             Add(Ui.Card("Auf einen anderen PC übertragen",
-                "Verbindung, GitHub-Token, Schalter, alle Cluster-Konfigurationen und der SSH-Schlüssel in einer Datei – verschlüsselt mit einem Passwort, das du beim Import wieder brauchst.",
+                "Verbindung, Schalter, alle Cluster-Konfigurationen samt eigener Add-on-Werte und der SSH-Schlüssel in einer Datei – verschlüsselt mit einem Passwort, das du beim Import wieder brauchst.",
                 Ui.Row(3,
                     Ui.Btn("Exportieren …", "\uEDE1", (_, _) => ExportSettings()),
                     Ui.Btn("Importieren …", "\uE8B5", (_, _) => ImportSettings()))));
@@ -175,8 +173,6 @@ namespace ProxkubeDesktop.Pages
             var c = AppState.Cfg;
             _host.Text = c.Host;
             _user.Text = c.User;
-            _repo.Text = c.GitHubRepo;
-            _token.Password = c.GitHubToken;
             _theme.SelectedIndex = c.Theme switch { "light" => 1, "system" => 2, _ => 0 };
             _lang.SelectedIndex = c.Language switch { "de" => 1, "en" => 2, _ => 0 };
             UpdateKeyState();
@@ -191,8 +187,6 @@ namespace ProxkubeDesktop.Pages
             if (!Pk.SafeName(user)) { AppState.Toast("Ungültiger Benutzername.", InfoBarSeverity.Warning); return; }
             c.Host = host;
             c.User = user;
-            c.GitHubRepo = _repo.Text.Trim().Trim('/');
-            c.GitHubToken = _token.Password.Trim();
             c.Theme = _theme.SelectedIndex switch { 1 => "light", 2 => "system", _ => "dark" };
             var lang = _lang.SelectedIndex switch { 1 => "de", 2 => "en", _ => "" };
             var langChanged = Lang.Resolve(lang) != Lang.Resolve(c.Language);

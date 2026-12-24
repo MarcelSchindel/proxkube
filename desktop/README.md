@@ -61,7 +61,7 @@ Die Ausgaben stehen in `%LOCALAPPDATA%\ProxkubeDesktop\jobs\*.log`.
 | **Hochverfügbarkeit** | Assistent für einen Cluster über mehrere Proxmox-Hosts: Proxmox-Cluster erkennen (Hosts, RAM, Quorum, Speicher), optional ein Raspberry Pi/Mini-PC als dritte Stimme (QDevice + dritte Control-Plane), Verteilung planen (keine Mehrheit auf einem Host, zwei Load-Balancer mit keepalived, Worker gleichmäßig), für jeden Host „Was passiert, wenn er ausfällt?“, einrichten (Token, QDevice, Installation, Longhorn, MetalLB, Traefik ×2). Für den laufenden Cluster: Ausfallanalyse und **Ausfallprobe** (VMs eines Hosts hart abschalten, API prüfen, wieder starten) |
 | **Konfiguration** | Cluster anlegen (kommentierte Vorlage, Clustername, Host und SSH-Schlüssel schon eingetragen), `.env` bearbeiten (Sicherung beim Speichern), zwischen mehreren Clustern wechseln |
 | **Updates** | Neue Versionen der App – proxkube, kubectl und helm kommen mit; Versionen der mitgelieferten Werkzeuge |
-| **Einstellungen** | Proxmox-Host und Benutzer; SSH-Schlüssel erzeugen und per Passwort oder Proxmox-Shell hinterlegen (wird auch in die aktive `.env` übernommen); GitHub-Repo/Token; Design |
+| **Einstellungen** | Proxmox-Host und Benutzer; SSH-Schlüssel erzeugen und per Passwort oder Proxmox-Shell hinterlegen (wird auch in die aktive `.env` übernommen); Design und Sprache |
 
 **Strg+K** öffnet die Befehlspalette.
 
@@ -90,7 +90,7 @@ aus dem Release nehmen.
 
 | Wo | Was |
 |---|---|
-| `%APPDATA%\ProxkubeDesktop\config.json` | Einstellungen (optionaler GitHub-Token mit DPAPI verschlüsselt) |
+| `%APPDATA%\ProxkubeDesktop\config.json` | Einstellungen |
 | `%APPDATA%\ProxkubeDesktop\clusters\*.env` | Cluster-Konfigurationen |
 | `%APPDATA%\ProxkubeDesktop\id_proxkube` | SSH-Schlüssel (Proxmox und Cluster-VMs) |
 | `%LOCALAPPDATA%\ProxkubeDesktop\jobs\` | Ausgaben der Hintergrund-Jobs |
