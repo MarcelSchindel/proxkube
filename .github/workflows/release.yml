@@ -48,9 +48,9 @@ jobs:
           GOARCH: amd64
           CGO_ENABLED: "0"
         run: |
-          # die wandernden Tags "latest" und "desktop-v*" sind keine Engine-Versionen
-          VERSION=$(git describe --tags --always --dirty --exclude latest --exclude "desktop-v*" 2>/dev/null || echo "dev")
-          build() { go build -ldflags="-s -w -X main.version=${VERSION}" -o proxkube-linux-amd64 ./cmd/proxkube; }
+          # gleiche Version wie die Desktop-App: <desktop/version.txt>.<Commits auf main>
+          VERSION="$(tr -d '[:space:]' < desktop/version.txt).$(git rev-list --count HEAD)"
+          build() { go build -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GITHUB_SHA::7}" -o proxkube-linux-amd64 ./cmd/proxkube; }
           # Der Build-Cache des eigenen Runners bleibt zwischen Läufen liegen – ist er beschädigt
           # („can't find export data“), einmal leeren und neu bauen
           build || { echo "::warning::Build fehlgeschlagen – Go-Build-Cache wird geleert"; go clean -cache; build; }
