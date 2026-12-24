@@ -129,7 +129,7 @@ func Load(configPath string) (Config, error) {
 		configPath = detected
 	}
 	if configPath == "" {
-		return cfg, errors.New("no config file found (use --config <file>)")
+		return cfg, errors.New("no config found – create one with: proxkube init (or pass --config <file>)")
 	}
 	env, err := ParseEnvFile(configPath)
 	if err != nil {
