@@ -502,20 +502,24 @@ func harborAdminPassword(cfg core.Config) string {
 // harborAdminPasswordFromSecret reads the password from the proxkube-managed
 // Secret (harbor/harbor-admin-secret), or returns "" if absent.
 func harborAdminPasswordFromSecret(cfg core.Config) string {
+	return existingSecretValue(cfg, "harbor", harborAdminPasswordSecretName, "password")
+}
+
+// existingSecretValue returns key from Secret ns/name if the cluster has it
+// ("" otherwise). Used to keep generated credentials stable across
+// re-installs and upgrades instead of generating new ones every time.
+func existingSecretValue(cfg core.Config, ns, name, key string) string {
 	client, err := core.NewK8sClient(cfg)
 	if err != nil {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	sec, err := client.CoreV1().Secrets("harbor").Get(ctx, harborAdminPasswordSecretName, metav1.GetOptions{})
+	sec, err := client.CoreV1().Secrets(ns).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
 		return ""
 	}
-	if pw, ok := sec.Data["password"]; ok && len(pw) > 0 {
-		return strings.TrimSpace(string(pw))
-	}
-	return ""
+	return strings.TrimSpace(string(sec.Data[key]))
 }
 
 // harborPersistAdminPassword writes the admin password to the proxkube-managed

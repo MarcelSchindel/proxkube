@@ -27,7 +27,9 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 		case "alertmanager":
 			return fmt.Errorf("alertmanager is part of monitoring; use 'addon upgrade monitoring'")
 		default:
-			return fmt.Errorf("native addon upgrade for '%s' is not implemented yet (non-helm/manual addon)", addon)
+			// installed from manifests, not Helm: re-applying them is the upgrade
+			fmt.Printf("%s is installed from manifests – re-applying them\n", addon)
+			return runAddonInstall(cfg, addon, true)
 		}
 	}
 
@@ -57,7 +59,7 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 	if f, err := values.OverrideFile(addon); err != nil {
 		return err
 	} else if f != "" {
-		fmt.Printf("  eigene Werte: %s\n", f)
+		fmt.Printf("  own values: %s\n", f)
 		args = append(args, "--values", f)
 	}
 	out, err := runHelmCapture(ctx, args, false)

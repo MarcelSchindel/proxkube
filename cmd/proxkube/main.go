@@ -211,8 +211,9 @@ Monitoring:
   health     Run health checks
   audit      Non-destructive cluster audit  (--json | --out <dir>)
   cost       Show Proxmox CPU / memory / disk usage per VM
+  cluster-info  Kubernetes version, API endpoint, nodes
   list       List known clusters
-  secrets    Show generated secrets
+  secrets    Show generated secrets (passwords, URLs, tokens)
 
 Security:
   security   Show Security Overview — PSA, TLS, Kyverno, backups (see SECURITY.md)
@@ -223,11 +224,11 @@ Diagnostics:
 Maintenance:
   etcd-snap        Manage etcd snapshots  (create | list | restore <name> [--yes])
   vm-snap          Manage VM snapshots    (list | create [name])
-  cert-rotate      Renew kubeadm certificates on all control planes  [--yes]
+  cert-rotate      Renew kubeadm certificates on all control planes  [--yes]  (alias: cert-renew)
   backup-schedule  Schedule etcd + VM snapshots via cron  (status | enable-etcd | disable-etcd | enable-vm | disable-vm)
 
 Applications:
-  addon      Manage addons  (install / remove / upgrade / list / expose <addon> <public|tailnet>)
+  addon      Manage addons  (install | remove | upgrade | values | list <addon> | expose <addon> <public|tailnet>)
   vault      HashiCorp Vault bootstrap / unseal  (init [--export <file>] | unseal [--from <file>] | status | auto-unseal <enable|disable> [--schedule "*/1 * * * *"])
 
 GitOps:
@@ -238,6 +239,7 @@ Other:
   diagram      Print ASCII cluster diagram
   check-urls   Validate addon ingress URLs
   check-updates Check for Kubernetes version drift
+  setup-update-cron  Run check-updates weekly via cron on this machine (writes /etc/cron.d, needs root)
   completion   Generate shell completion  (bash | zsh | fish)
   config-schema Print all config keys (type, label, description) as JSON
   addon-deps   Print the addon dependency graph as JSON

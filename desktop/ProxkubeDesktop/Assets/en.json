@@ -67,7 +67,7 @@
  "2 · SSH-Schlüssel": "2 · SSH key",
  "2. Gerät hier eintragen und aufnehmen (installiert containerd, kubeadm, kubelet und tritt dem Cluster bei):": "2. Enter the device here and add it (installs containerd, kubeadm, kubelet and joins the cluster):",
  "2. „Token prüfen“ lädt deine Zonen zur Auswahl.": "2. “Check token” loads your zones for selection.",
- "24 Add-ons per Helm – mit Ingress, DNS, TLS und Authentik-OIDC aus den Post-Install-Hooks.": "24 add-ons via Helm – with Ingress, DNS, TLS and Authentik OIDC from the post-install hooks.",
+ "28 Add-ons – Ingress, DNS, TLS und Login über Authentik werden automatisch eingerichtet.": "28 add-ons – ingress, DNS, TLS and login via Authentik are set up automatically.",
  "3 · Cluster festlegen": "3 · Define cluster",
  "3 · Cluster-Konfiguration": "3 · Cluster configuration",
  "3 · Planen": "3 · Plan",

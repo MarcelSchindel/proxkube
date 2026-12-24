@@ -111,7 +111,7 @@ func PrepareHelmInstallArgs(deps *Deps, ctx context.Context, cfg core.Config, ad
 		}
 	}
 	if gen.OverrideFile != "" {
-		fmt.Printf("  eigene Werte: %s\n", gen.OverrideFile)
+		fmt.Printf("  own values: %s\n", gen.OverrideFile)
 		args = append(args, "--values", gen.OverrideFile)
 	}
 
