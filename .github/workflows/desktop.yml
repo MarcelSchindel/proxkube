@@ -41,25 +41,13 @@ concurrency:
 jobs:
   build:
     name: Build (win-x64)
-    # eigene Runner-VM (scripts/runner-vm), sobald die Repo-Variable WINDOWS_RUNNER gesetzt ist – sonst GitHub
-    runs-on: ${{ vars.WINDOWS_RUNNER || 'windows-latest' }}
+    runs-on: windows-latest
     timeout-minutes: 40
     env:
       PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      # Eine dauerhafte VM behält, was frühere Läufe hinterlassen haben – die Tests unten erwarten ein frisches System
-      - name: Reste früherer Läufe entfernen (eigener Runner)
-        if: runner.environment == 'self-hosted'
-        shell: pwsh
-        run: |
-          Get-Process ProxkubeDesktop -ErrorAction SilentlyContinue | Stop-Process -Force
-          $un = Join-Path $env:LOCALAPPDATA "Programs\proxkube Desktop\unins000.exe"
-          if (Test-Path $un) { Start-Process $un -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait }
-          Remove-Item (Join-Path $env:APPDATA "ProxkubeDesktop"), (Join-Path $env:LOCALAPPDATA "Programs\proxkube Desktop") -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name 'proxkube Desktop' -ErrorAction SilentlyContinue
-
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0   # Release-Notes brauchen die Tags

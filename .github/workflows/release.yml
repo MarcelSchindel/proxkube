@@ -10,7 +10,6 @@ on:
       - '.github/workflows/desktop.yml'
       - '**.md'
       - 'docs/**'
-      - 'scripts/runner-vm/**'
       - 'landing/**'
     tags:
       - "v*"
@@ -32,7 +31,7 @@ jobs:
   # ein Job ohne Artefakte: der Artefakt-Speicher ist begrenzt (siehe desktop.yml)
   build:
     name: Build (linux/amd64)
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
