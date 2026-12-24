@@ -48,5 +48,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <!-- Cluster-Konfigurationen verschlüsselt ablegen (Windows-DPAPI, Core\EnvFile.cs) -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
 </Project>

@@ -6,6 +6,7 @@ package core
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"net"
@@ -379,15 +380,15 @@ func AutoDetect() (string, error) {
 
 // ParseEnvFile parses a shell-style KEY=VALUE file.  Honors `export` prefixes,
 // `# ...` comments (leading or inline with `  # `), and quoted values.
+// Configs that proxkube Desktop stored encrypted (DPAPI) are decrypted in memory.
 func ParseEnvFile(path string) (map[string]string, error) {
-	f, err := os.Open(path)
+	data, err := ReadConfigFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 
 	out := map[string]string{}
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(bytes.NewReader(data))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {

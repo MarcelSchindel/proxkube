@@ -1,0 +1,95 @@
+package core
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+)
+
+// EncryptedConfigHeader is the first line of a cluster config that proxkube
+// Desktop stored encrypted with Windows DPAPI (bound to the Windows user).
+// The rest of the file is the base64 DPAPI blob of the plain .env text.
+const EncryptedConfigHeader = "#proxkube-dpapi:v1"
+
+// ErrEncryptedConfigUnsupported is returned when an encrypted config is read
+// on a system without DPAPI (anything but Windows).
+var ErrEncryptedConfigUnsupported = errors.New("config is encrypted with Windows DPAPI (proxkube Desktop) – it can only be read by the same Windows user")
+
+// IsEncryptedConfig reports whether data is a DPAPI-encrypted config.
+func IsEncryptedConfig(data []byte) bool {
+	return bytes.HasPrefix(bytes.TrimLeft(data, "\ufeff"), []byte(EncryptedConfigHeader))
+}
+
+// ReadConfigFile returns the plain text of a cluster config, decrypting it in
+// memory if proxkube Desktop stored it encrypted. Plain files are returned as is.
+func ReadConfigFile(path string) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	if err != nil || !IsEncryptedConfig(data) {
+		return data, err
+	}
+	body := strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(string(data), "\ufeff"), EncryptedConfigHeader))
+	blob, err := base64.StdEncoding.DecodeString(body)
+	if err != nil {
+		return nil, fmt.Errorf("%s: corrupt encrypted config: %w", path, err)
+	}
+	plain, err := dpapiUnprotect(blob)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return plain, nil
+}
+
+// WriteConfigFile writes plain config text to path. An existing encrypted file
+// stays encrypted and existing permissions are kept; new files are owner-only.
+func WriteConfigFile(path string, plain []byte) error {
+	mode := os.FileMode(0o600)
+	encrypt := false
+	if st, err := os.Stat(path); err == nil {
+		mode = st.Mode().Perm()
+		if old, err := os.ReadFile(path); err == nil {
+			encrypt = IsEncryptedConfig(old)
+		}
+	}
+	out := plain
+	if encrypt {
+		blob, err := dpapiProtect(plain)
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		out = []byte(EncryptedConfigHeader + "\n" + base64.StdEncoding.EncodeToString(blob) + "\n")
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, out, mode); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// UpsertEnvValue sets key=value in the cluster config at path (adding it if
+// missing), keeping the file encrypted if it was.
+func UpsertEnvValue(path, key, value string) error {
+	b, err := ReadConfigFile(path)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(b), "\n")
+	prefix := key + "="
+	replaced := false
+	for i, ln := range lines {
+		trimmed := strings.TrimSpace(ln)
+		if strings.HasPrefix(trimmed, key+"=") || strings.HasPrefix(trimmed, "export "+key+"=") {
+			lines[i] = prefix + value
+			replaced = true
+		}
+	}
+	if !replaced {
+		if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) != "" {
+			lines = append(lines, "")
+		}
+		lines = append(lines, prefix+value)
+	}
+	return WriteConfigFile(path, []byte(strings.Join(lines, "\n")))
+}

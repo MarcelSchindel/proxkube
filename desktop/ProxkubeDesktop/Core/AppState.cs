@@ -34,6 +34,8 @@ namespace ProxkubeDesktop.Core
         {
             Dq = dq;
             Cfg = Config.Load();
+            // Cluster-Konfigurationen mit Zugangsdaten nie im Klartext liegen lassen
+            EnvFile.EncryptAll();
             Main = new StepRunner(dq);
         }
 

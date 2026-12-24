@@ -134,7 +134,7 @@ namespace ProxkubeDesktop.Pages
             };
             if (extra != null) foreach (var kv in extra) v[kv.Key] = kv.Value;
             var path = Path.Combine(DraftDir, "ha-entwurf.env");
-            File.WriteAllText(path, Pk.SetEnvValues("", v), new UTF8Encoding(false));
+            EnvFile.Write(path, Pk.SetEnvValues("", v));
             return path;
         }
 
@@ -606,7 +606,7 @@ namespace ProxkubeDesktop.Pages
                 v["METALLB_IP_RANGE"] = _lbRange.Text.Trim();
             }
             Directory.CreateDirectory(Config.ClustersDir);
-            File.WriteAllText(path, Pk.SetEnvValues(File.ReadAllText(tpl), v), new UTF8Encoding(false));
+            EnvFile.Write(path, Pk.SetEnvValues(File.ReadAllText(tpl), v));
             return path;
         }
 

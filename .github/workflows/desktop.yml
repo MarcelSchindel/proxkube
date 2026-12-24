@@ -75,6 +75,21 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('desktop/ProxkubeDesktop/ProxkubeDesktop.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # Die App verschlüsselt Cluster-Konfigurationen mit .NET-DPAPI, die Engine (Go) entschlüsselt sie selbst –
+      # hier prüfen, dass beide dasselbe Format sprechen
+      - name: Verschlüsselte Konfiguration (.NET-DPAPI → Engine)
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Security
+          $value = "ok-" + [char]0xE4 + [char]0xF6 + [char]0xFC
+          $plain = [Text.Encoding]::UTF8.GetBytes("PROXKUBE_FIXTURE=$value`n")
+          $blob = [Security.Cryptography.ProtectedData]::Protect($plain, $null, 'CurrentUser')
+          $f = Join-Path $env:RUNNER_TEMP 'fixture.env'
+          [IO.File]::WriteAllText($f, "#proxkube-dpapi:v1`n" + [Convert]::ToBase64String($blob) + "`n")
+          $env:PROXKUBE_DPAPI_FIXTURE = $f
+          go test ./internal/core/ -run DPAPI -v -count=1
+          if ($LASTEXITCODE -ne 0) { throw "DPAPI-Test fehlgeschlagen" }
+
       - id: v
         shell: bash
         run: echo "version=$(tr -d '[:space:]' < desktop/version.txt).${{ github.run_number }}" >> "$GITHUB_OUTPUT"

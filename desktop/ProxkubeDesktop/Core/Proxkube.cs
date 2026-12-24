@@ -342,7 +342,7 @@ namespace ProxkubeDesktop.Core
         {
             var env = new Dictionary<string, string>();
             if (!File.Exists(path)) return env;
-            foreach (var l in File.ReadAllLines(path))
+            foreach (var l in EnvFile.Read(path).Replace("\r\n", "\n").Split('\n'))
                 if (Regex.IsMatch(l, @"^[A-Z_][A-Z0-9_]*=")) ParseEnvLine(l, env);
             return env;
         }

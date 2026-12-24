@@ -20,12 +20,12 @@ namespace ProxkubeDesktop.Core
             try
             {
                 if (!File.Exists(path)) return;
-                var text = File.ReadAllText(path);
+                var text = EnvFile.Read(path);
                 var latest = List(path).FirstOrDefault();
-                if (latest.File != null && Norm(File.ReadAllText(latest.File)) == Norm(text)) return;
+                if (latest.File != null && Norm(EnvFile.Read(latest.File)) == Norm(text)) return;
                 var dir = DirFor(path);
                 Directory.CreateDirectory(dir);
-                File.WriteAllText(Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}.env"), text);
+                EnvFile.Write(Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}.env"), text);
                 foreach (var old in Directory.GetFiles(dir, "*.env").OrderByDescending(f => f).Skip(50))
                     try { File.Delete(old); } catch { }
             }

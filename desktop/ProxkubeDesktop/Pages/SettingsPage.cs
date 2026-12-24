@@ -212,11 +212,11 @@ namespace ProxkubeDesktop.Pages
             }
             try
             {
-                var text = File.ReadAllText(c.ActiveConfig);
+                var text = EnvFile.Read(c.ActiveConfig);
                 var updated = Pk.SetEnvValues(text, values);
                 if (updated == text.Replace("\r\n", "\n")) return true;
                 ConfigHistory.Backup(c.ActiveConfig);
-                File.WriteAllText(c.ActiveConfig, updated);
+                EnvFile.Write(c.ActiveConfig, updated);
                 return true;
             }
             catch (Exception ex)

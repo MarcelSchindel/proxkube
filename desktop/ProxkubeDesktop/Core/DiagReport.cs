@@ -43,7 +43,7 @@ namespace ProxkubeDesktop.Core
                 try
                 {
                     if (!File.Exists(path)) return;
-                    var text = File.ReadAllText(path);
+                    var text = EnvFile.Read(path);   // verschlüsselte .env im Klartext (danach geschwärzt)
                     if (text.Length > maxBytes) text = "[… gekürzt …]\n" + text[^maxBytes..];
                     Add(name, text);
                 }
