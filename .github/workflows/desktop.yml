@@ -1,7 +1,7 @@
 # Baut proxkube Desktop (WinUI 3, eigenständig, mit proxkube.exe/kubectl.exe/helm.exe im Ordner Engine) und veröffentlicht es auf main als Release "desktop-v<version>.<run>".
 # Die App sucht sich darüber selbst Updates (Seite Updates / Hinweis oben im Fenster).
-# In Pull Requests wird nur gebaut (Artefakt zum Testen), und nur wenn sich die App selbst ändert. Pushes auf andere Branches bauen nicht –
-# das spart Actions-Minuten; bei Bedarf manuell starten.
+# In Pull Requests wird nur gebaut (Artefakt zum Testen), wenn sich App oder Engine ändern. Pushes auf andere Branches bauen nicht –
+# bei Bedarf manuell starten.
 name: Desktop
 
 on:
@@ -15,11 +15,15 @@ on:
       - 'go.sum'
       - 'configs/proxkube.env.example'
       - '.github/workflows/desktop.yml'
-  # PRs nur bei Änderungen an der App selbst: Engine-Änderungen prüft test.yml (inkl. Windows-Cross-Compile)
-  # in Sekunden auf Linux – ein Windows-Lauf kostet ~15 min und zählt doppelt
+  # PRs auch bei Engine-Änderungen: die App bündelt proxkube.exe, ein Bruch fällt so schon im PR auf
+  # (Actions-Minuten sind für öffentliche Repos frei)
   pull_request:
     paths:
       - 'desktop/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
       - 'configs/proxkube.env.example'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
@@ -127,6 +131,13 @@ jobs:
           if (-not (Test-Path $res)) { throw "Selbsttest: kein Ergebnis" }
           if ((Get-Content $res) -match '^FEHLER') { throw "Selbsttest: Seite mit Fehler" }
           if ((Test-Path $log) -and (Get-Content $log)) { throw "Selbsttest: fehler.log nicht leer" }
+
+      # Inno Setup nicht bei jedem Lauf per choco installieren
+      - name: Inno Setup aus dem Cache
+        uses: actions/cache@v6
+        with:
+          path: C:\Program Files (x86)\Inno Setup 6
+          key: innosetup6-${{ runner.os }}-v1
 
       - name: Setup bauen (Inno Setup)
         shell: pwsh
