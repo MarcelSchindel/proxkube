@@ -60,7 +60,7 @@ func HeadlampPostInstall(deps *Deps, cfg core.Config) error {
 			cancel()
 			if gerr == nil {
 				if tok := sec.Data["token"]; len(tok) > 0 {
-					fmt.Printf("  headlamp: login token: %s\n", string(tok))
+					fmt.Println("  headlamp: login token ready – see proxkube secrets (Desktop: Zugänge)")
 				}
 			}
 		}
@@ -194,7 +194,7 @@ func UptimeKumaPostInstall(deps *Deps, cfg core.Config) error {
 		fmt.Printf("  uptime-kuma: warn: store credentials secret: %v\n", err)
 	}
 
-	fmt.Printf("  uptime-kuma: admin user: %s  password: %s\n", username, password)
+	fmt.Printf("  uptime-kuma: admin user %s – password: see proxkube secrets (Desktop: Zugänge)\n", username)
 	return nil
 }
 
