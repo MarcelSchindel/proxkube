@@ -49,7 +49,8 @@ jobs:
           GOARCH: amd64
           CGO_ENABLED: "0"
         run: |
-          VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo "dev")
+          # die wandernden Tags "latest" und "desktop-v*" sind keine Engine-Versionen
+          VERSION=$(git describe --tags --always --dirty --exclude latest --exclude "desktop-v*" 2>/dev/null || echo "dev")
           build() { go build -ldflags="-s -w -X main.version=${VERSION}" -o proxkube-linux-amd64 ./cmd/proxkube; }
           # Der Build-Cache des eigenen Runners bleibt zwischen Läufen liegen – ist er beschädigt
           # („can't find export data“), einmal leeren und neu bauen
