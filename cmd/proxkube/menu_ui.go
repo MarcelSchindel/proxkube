@@ -110,7 +110,7 @@ var allMenuEntries = []menuEntry{
 	{label: "GitOps Setup", action: "gitops-setup", desc: "Bootstrap Gitea repo + ArgoCD app-of-apps", needsCfg: true, inline: true},
 	{label: "Enforce Mode", action: "gitops-enforce", desc: "Toggle GITOPS_ENFORCE (block direct addon mutations)", needsCfg: true, inline: true},
 	{isSep: true, catLabel: "Settings", desc: "Edit configuration and environment variables"},
-	{label: "Config Editor", action: "config", desc: "Edit .env settings with toggles and text fields", needsCfg: true, inline: true},
+	{label: "Config Editor", action: "config", desc: "Edit .env settings – creates one from the example if missing", needsCfg: false, inline: true},
 	{isSep: true, catLabel: ""},
 	{label: "Exit", action: "exit", desc: "Quit proxkube", needsCfg: false, inline: false},
 }
@@ -312,9 +312,12 @@ func newMenuModel(cfg runtimeConfig, cfgPath string, cfgLoaded bool) menuModel {
 		selectable: selectableMenuEntries(),
 	}
 	if !cfgLoaded {
-		// position on Exit (last category) when no config is loaded
-		cats := buildMenuCategories()
-		m.catCursor = len(cats) - 1
+		// without a config only Settings (Config Editor) is useful – start there
+		for i, c := range buildMenuCategories() {
+			if c.label == "Settings" {
+				m.catCursor = i
+			}
+		}
 	}
 	return m
 }

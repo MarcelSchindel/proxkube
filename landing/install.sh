@@ -34,4 +34,7 @@ fi
 
 echo "Installed: $dir/proxkube"
 "$dir/proxkube" version 2>/dev/null || true
-echo "Next: proxkube --config homelab.env   (example config: https://github.com/MarcelSchindel/proxkube/blob/main/configs/proxkube.env.example)"
+echo
+echo "Next:"
+echo "  proxkube init    # create ~/.config/proxkube/proxkube.env from the commented example"
+echo "  proxkube         # TUI – Settings › Config Editor to fill it in, then Cluster Management › Install"

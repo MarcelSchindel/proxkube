@@ -58,7 +58,7 @@ func (m Model) View() string {
 			lipgloss.NewStyle().Foreground(theme.AccentDim).Render(m.CfgPath)
 	} else {
 		cfgLine = lipgloss.NewStyle().Foreground(theme.Warn).Bold(true).Render(
-			"⚠  No config found — cluster operations unavailable")
+			"⚠  No config yet — Settings › Config Editor creates one (or: proxkube init)")
 	}
 
 	var hint string

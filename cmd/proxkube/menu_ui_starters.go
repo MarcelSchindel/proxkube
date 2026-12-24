@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MarcelSchindel/proxkube/internal/core"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -19,6 +20,22 @@ func (m menuModel) startAddon() (menuModel, tea.Cmd) {
 }
 
 func (m menuModel) startConfig() (menuModel, tea.Cmd) {
+	if !m.cfgLoaded {
+		// fresh install: create the config from the embedded example, then edit it
+		path := m.cfgPath
+		if path == "" {
+			path = core.DefaultConfigPath()
+		}
+		if _, err := os.Stat(path); err != nil {
+			if err := core.CreateConfigFromExample(path, false); err != nil {
+				return m, nil
+			}
+		}
+		if cfg, err := loadRuntimeConfig(path); err == nil {
+			m.cfg, m.cfgPath, m.cfgLoaded = cfg, path, true
+			setValuesConfigPath(path)
+		}
+	}
 	m.cfgEditor = newConfigUIModel(m.cfg, m.cfgPath)
 	m.cfgEditor.width = m.width
 	m.cfgEditor.height = m.height

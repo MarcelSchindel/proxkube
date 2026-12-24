@@ -82,6 +82,7 @@ var cmdRegistry = map[string]cmdDef{
 	"vault": {run: func(cfg runtimeConfig, _ string, args []string) error { return runVault(cfg, parseVaultArgs(args)) }},
 
 	// ── no-config commands ─────────────────────────────────────────────────────
+	"init":             {skipCfg: true, run: func(_ runtimeConfig, _ string, args []string) error { return runInit(args) }},
 	"completion":       {skipCfg: true, run: func(_ runtimeConfig, _ string, args []string) error { return runCompletion(args) }},
 	"update":           {skipCfg: true, run: func(_ runtimeConfig, _ string, args []string) error { return runSelfUpdate(args) }},
 	"config-schema":    {skipCfg: true, run: func(_ runtimeConfig, _ string, _ []string) error { return runConfigSchema() }},
@@ -182,6 +183,7 @@ func printHelp() {
 	fmt.Println(`proxkube — Kubernetes cluster manager for Proxmox
 
 Usage:
+  proxkube init                  create a config (~/.config/proxkube/proxkube.env)
   proxkube                       open interactive TUI menu
   proxkube --config k8s.env      open menu with specific config
   proxkube <command> [flags]     run command directly

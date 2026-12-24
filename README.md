@@ -36,19 +36,19 @@ One Go binary, plus a Windows desktop app on top.
 ```bash
 curl -fsSL https://proxkube.dev/install.sh | sh
 
-cp configs/proxkube.env.example homelab.env   # fill in Proxmox host, token, IPs
-proxkube --config homelab.env                  # interactive TUI
-proxkube --config homelab.env install          # or straight from the CLI
+proxkube init      # creates ~/.config/proxkube/proxkube.env (commented example)
+proxkube           # TUI: Settings › Config Editor, then Cluster Management › Install
+proxkube install   # or straight from the CLI
 ```
 
 ## Usage
 
 ```bash
-proxkube --config homelab.env status                 # nodes, workloads, add-ons
-proxkube --config homelab.env addon install traefik  # install an add-on
-proxkube --config homelab.env addon values traefik   # show / override Helm values
-proxkube --config homelab.env ha suggest --workers 3 # plan HA across Proxmox hosts
-proxkube help                                        # all commands
+proxkube status                      # nodes, workloads, add-ons
+proxkube addon install traefik       # install an add-on
+proxkube addon values traefik        # show / override Helm values
+proxkube ha suggest --workers 3      # plan HA across Proxmox hosts
+proxkube help                        # all commands (--config <file> for other clusters)
 ```
 
 All options are documented in [`configs/proxkube.env.example`](configs/proxkube.env.example).
