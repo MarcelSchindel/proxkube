@@ -82,7 +82,7 @@ namespace ProxkubeDesktop.Core
                     if (string.IsNullOrEmpty(en)) continue;
                     if (!Regex.IsMatch(en, @"\{\d+\}")) DeExact.TryAdd(en, p.Name);
                     // nur Vorlagen mit genug festem Text – „{0} ({1})“ o. ä. würde sonst beliebige Texte treffen
-                    else if (Regex.Replace(en, @"\{\d+\}", "").Trim().Length >= 12) DePatterns.Add((ToRegex(en), p.Name));
+                    else if (Regex.Replace(en, @"\{\d+\}", "").Trim().Length >= 8) DePatterns.Add((ToRegex(en), p.Name));
                 }
                 // die genaueste (längste) Vorlage zuerst
                 DePatterns.Sort((a, b) => b.re.ToString().Length.CompareTo(a.re.ToString().Length));
