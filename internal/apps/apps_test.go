@@ -171,7 +171,7 @@ func TestFromCompose(t *testing.T) {
 func checkComposeWarnings(t *testing.T, warns []string) {
 	t.Helper()
 	joined := strings.Join(warns, "\n")
-	for _, want := range []string{"config.yml", "Docker-Socket", "${SECRET}", "leeres Volume"} {
+	for _, want := range []string{"config.yml", "Docker socket", "${SECRET}", "empty volume"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("warning about %q missing in:\n%s", want, joined)
 		}

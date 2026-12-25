@@ -84,9 +84,9 @@ type Bundle struct {
 // Catalog returns all catalog apps, sorted by category and name.
 func Catalog() []App {
 	out := []App{jellyfin(), immich(), paperless(), nextcloud(), adguard(), mealie(),
-		{Name: "vaultwarden", Label: "Vaultwarden", Category: "Sicherheit", MemMiB: 100, Addon: true,
-			Description: "Passwort-Manager (Bitwarden-kompatibel) – als proxkube-Add-on installiert.",
-			Login:       "Konto in der Weboberfläche anlegen; Admin-Seite /admin mit dem Token aus „proxkube secrets“."},
+		{Name: "vaultwarden", Label: "Vaultwarden", Category: "Security", MemMiB: 100, Addon: true,
+			Description: "Password manager (Bitwarden-compatible) – installed as a proxkube add-on.",
+			Login:       "Create an account in the web UI; admin page /admin with the token from “proxkube secrets”."},
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Category != out[j].Category {
@@ -110,23 +110,23 @@ func Find(name string) (App, bool) {
 // Bundles returns the ready-made sets. Items name addons or catalog apps.
 func Bundles() []Bundle {
 	return []Bundle{
-		{Name: "homelab-basis", Label: "Homelab-Basis", Items: []string{"homepage", "uptime-kuma", "vaultwarden"},
-			Description: "Startseite mit allen Diensten, Überwachung mit Benachrichtigung und ein Passwort-Manager."},
-		{Name: "medien", Label: "Medien", Items: []string{"jellyfin", "immich"},
-			Description: "Filme, Serien und Musik streamen (Jellyfin) und Fotos vom Handy sichern (Immich)."},
-		{Name: "haushalt", Label: "Haushalt", Items: []string{"paperless-ngx", "mealie", "nextcloud"},
-			Description: "Dokumente scannen und durchsuchen, Rezepte sammeln, Dateien und Kalender teilen."},
-		{Name: "netzwerk", Label: "Netzwerk", Items: []string{"adguard-home", "uptime-kuma"},
-			Description: "Werbung und Tracker im ganzen Heimnetz blocken und alles überwachen."},
-		{Name: "entwickler", Label: "Entwickler", Items: []string{"gitea", "woodpecker", "harbor"},
-			Description: "Git-Server, CI-Pipelines und eine eigene Container-Registry."},
+		{Name: "homelab-basis", Label: "Homelab basics", Items: []string{"homepage", "uptime-kuma", "vaultwarden"},
+			Description: "Start page with all services, monitoring with notifications and a password manager."},
+		{Name: "medien", Label: "Media", Items: []string{"jellyfin", "immich"},
+			Description: "Stream movies, shows and music (Jellyfin) and back up photos from the phone (Immich)."},
+		{Name: "haushalt", Label: "Household", Items: []string{"paperless-ngx", "mealie", "nextcloud"},
+			Description: "Scan and search documents, collect recipes, share files and calendars."},
+		{Name: "netzwerk", Label: "Network", Items: []string{"adguard-home", "uptime-kuma"},
+			Description: "Block ads and trackers in the whole home network and monitor everything."},
+		{Name: "entwickler", Label: "Developer", Items: []string{"gitea", "woodpecker", "harbor"},
+			Description: "Git server, CI pipelines and your own container registry."},
 	}
 }
 
 func jellyfin() App {
 	return App{
-		Name: "jellyfin", Label: "Jellyfin", Category: "Medien", MemMiB: 500,
-		Description: "Medienserver für Filme, Serien und Musik – im Browser, auf dem Fernseher und am Handy.",
+		Name: "jellyfin", Label: "Jellyfin", Category: "Media", MemMiB: 500,
+		Description: "Media server for movies, shows and music – in the browser, on the TV and on the phone.",
 		Web:         "jellyfin", WebPort: 8096,
 		Components: []Component{{
 			Name: "jellyfin", Image: "jellyfin/jellyfin:latest", MemMiB: 2048,
@@ -137,8 +137,8 @@ func jellyfin() App {
 				{Name: "media", Path: "/media", Size: "50Gi"},
 			},
 		}},
-		Login: "Beim ersten Öffnen führt Jellyfin durch die Einrichtung und legt dort das Admin-Konto an. Medien liegen im Volume /media.",
-		Note:  "Umwandeln (Transcoding) braucht viel CPU – auf kleinen Hosts im Player „Original“ wählen.",
+		Login: "On first open Jellyfin guides you through the setup and creates the admin account there. Media go into the volume /media.",
+		Note:  "Transcoding needs a lot of CPU – on small hosts choose “Original” in the player.",
 	}
 }
 
@@ -151,8 +151,8 @@ func immich() App {
 		{Name: "DB_PASSWORD", Secret: "DB_PASSWORD"},
 	}...)
 	return App{
-		Name: "immich", Label: "Immich", Category: "Medien", MemMiB: 900,
-		Description: "Fotos und Videos vom Handy automatisch sichern – wie Google Fotos, aber zuhause.",
+		Name: "immich", Label: "Immich", Category: "Media", MemMiB: 900,
+		Description: "Back up photos and videos from the phone automatically – like Google Photos, but at home.",
 		Web:         "immich-server", WebPort: 2283,
 		Secrets: []string{"DB_PASSWORD"},
 		Components: []Component{
@@ -176,16 +176,15 @@ func immich() App {
 			},
 			{Name: "immich-valkey", Image: "docker.io/valkey/valkey:9", MemMiB: 256, Ports: []Port{{Port: 6379}}},
 		},
-		Login: "Beim ersten Öffnen das Admin-Konto anlegen. Danach die Immich-App auf dem Handy mit dieser Adresse verbinden.",
-		Note: "Ohne Gesichts- und Objekterkennung (Machine Learning), damit Immich auf 8-GB-Hosts passt. " +
-			"Nach der Einrichtung unter Verwaltung → Einstellungen → Maschinelles Lernen ausschalten, sonst stehen dort Fehlermeldungen.",
+		Login: "Create the admin account on first open. Then connect the Immich app on the phone to this address.",
+		Note:  "Without face and object recognition (machine learning), so Immich fits on 8 GB hosts. After setup, turn off Administration → Settings → Machine Learning, otherwise error messages appear there.",
 	}
 }
 
 func paperless() App {
 	return App{
-		Name: "paperless-ngx", Label: "Paperless-ngx", Category: "Haushalt", MemMiB: 700,
-		Description: "Papierkram scannen, automatisch per Texterkennung durchsuchbar machen und ablegen.",
+		Name: "paperless-ngx", Label: "Paperless-ngx", Category: "Household", MemMiB: 700,
+		Description: "Scan paperwork, make it searchable via OCR automatically and file it.",
 		Web:         "paperless-ngx", WebPort: 8000, DomainEnv: "PAPERLESS_URL",
 		Secrets: []string{"ADMIN_PASSWORD", "SECRET_KEY"},
 		Components: []Component{
@@ -211,14 +210,14 @@ func paperless() App {
 			},
 			{Name: "paperless-redis", Image: "docker.io/library/redis:8", MemMiB: 256, Ports: []Port{{Port: 6379}}},
 		},
-		Login: "Benutzer admin, Passwort {ADMIN_PASSWORD}",
+		Login: "User admin, password {ADMIN_PASSWORD}",
 	}
 }
 
 func nextcloud() App {
 	return App{
-		Name: "nextcloud", Label: "Nextcloud", Category: "Haushalt", MemMiB: 400,
-		Description: "Eigene Cloud für Dateien, Kalender und Kontakte – mit Apps für Handy und PC.",
+		Name: "nextcloud", Label: "Nextcloud", Category: "Household", MemMiB: 400,
+		Description: "Your own cloud for files, calendars and contacts – with apps for phone and PC.",
 		Web:         "nextcloud", WebPort: 80,
 		Secrets: []string{"ADMIN_PASSWORD"},
 		Components: []Component{{
@@ -232,15 +231,15 @@ func nextcloud() App {
 			},
 			Volumes: []Volume{{Name: "html", Path: "/var/www/html", Size: "20Gi"}},
 		}},
-		Login: "Benutzer admin, Passwort {ADMIN_PASSWORD}",
-		Note:  "Mit SQLite – für wenige Nutzer völlig ausreichend und spart eine Datenbank.",
+		Login: "User admin, password {ADMIN_PASSWORD}",
+		Note:  "With SQLite – perfectly fine for a few users and saves a database.",
 	}
 }
 
 func adguard() App {
 	return App{
-		Name: "adguard-home", Label: "AdGuard Home", Category: "Netzwerk", MemMiB: 150,
-		Description: "Blockt Werbung und Tracker für alle Geräte im Heimnetz (DNS-Server).",
+		Name: "adguard-home", Label: "AdGuard Home", Category: "Network", MemMiB: 150,
+		Description: "Blocks ads and trackers for all devices in the home network (DNS server).",
 		Web:         "adguard-home", WebPort: 3000,
 		Components: []Component{{
 			Name: "adguard-home", Image: "docker.io/adguard/adguardhome:latest", MemMiB: 512,
@@ -255,15 +254,14 @@ func adguard() App {
 				{Name: "conf", Path: "/opt/adguardhome/conf", Size: "100Mi"},
 			},
 		}},
-		Login: "Beim ersten Öffnen läuft die Einrichtung: dort den Port der Admin-Oberfläche auf 3000 stellen (wichtig!) und das Admin-Konto anlegen. " +
-			"DNS antwortet danach auf Port 53 der Node-IP – diese im Router als DNS-Server eintragen.",
+		Login: "The setup runs on first open: set the admin UI port to 3000 there (important!) and create the admin account. DNS then answers on port 53 of the node IP – enter it as DNS server in your router.",
 	}
 }
 
 func mealie() App {
 	return App{
-		Name: "mealie", Label: "Mealie", Category: "Haushalt", MemMiB: 300,
-		Description: "Rezepte sammeln (Import per Link), Wochenplan und Einkaufsliste.",
+		Name: "mealie", Label: "Mealie", Category: "Household", MemMiB: 300,
+		Description: "Collect recipes (import via link), weekly plan and shopping list.",
 		Web:         "mealie", WebPort: 9000, DomainEnv: "BASE_URL",
 		Components: []Component{{
 			Name: "mealie", Image: "ghcr.io/mealie-recipes/mealie:latest", MemMiB: 1024,
@@ -275,6 +273,6 @@ func mealie() App {
 			},
 			Volumes: []Volume{{Name: "data", Path: "/app/data", Size: "2Gi"}},
 		}},
-		Login: "Erste Anmeldung: changeme@example.com / MyPassword – danach sofort ändern.",
+		Login: "First login: changeme@example.com / MyPassword – change it right away.",
 	}
 }

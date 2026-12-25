@@ -109,7 +109,7 @@ func TestTwoHostsWithoutWitnessIsNotHA(t *testing.T) {
 	if down != 1 {
 		t.Errorf("exactly the host with 2 CPs is fatal, got %d: %+v", down, rep.Impacts)
 	}
-	if !strings.Contains(strings.Join(rep.Advice, " "), "QDevice") || !strings.Contains(strings.Join(rep.Advice, " "), "dritten Rechner") {
+	if !strings.Contains(strings.Join(rep.Advice, " "), "QDevice") || !strings.Contains(strings.Join(rep.Advice, " "), "third machine") {
 		t.Errorf("advice should name QDevice and a third machine: %v", rep.Advice)
 	}
 }
@@ -179,7 +179,7 @@ func TestPlaceReportsMemoryShortage(t *testing.T) {
 	d := Discovery{Nodes: []PVENode{{Name: "pve", Online: true, MemTotal: 8 << 30, MemUsed: 6 << 30}}}
 	p := Place(d, PlanOptions{Workers: 1, CPMemMiB: 2048, WorkerMemMiB: 2048, LBMemMiB: 512, LBCount: 2})
 	joined := strings.Join(p.Problems, " ")
-	if !strings.Contains(joined, "frei nur") || !strings.Contains(joined, "Nur ein Proxmox-Host") {
+	if !strings.Contains(joined, "only") || !strings.Contains(joined, "Only one Proxmox host") {
 		t.Errorf("problems: %v", p.Problems)
 	}
 }

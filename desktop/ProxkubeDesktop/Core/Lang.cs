@@ -22,6 +22,9 @@ namespace ProxkubeDesktop.Core
         static readonly List<(Regex re, string en)> Patterns = new();
         static readonly List<(string de, string en)> Pieces = new();
         static readonly Dictionary<string, string> Memo = new(StringComparer.Ordinal);
+        // Gegenrichtung für Texte der Engine (englisch) in der deutschen Oberfläche – dieselbe en.json, umgedreht
+        static readonly Dictionary<string, string> DeExact = new(StringComparer.Ordinal);
+        static readonly List<(Regex re, string de)> DePatterns = new();
 
         /// <summary>Gewählte Sprache: Einstellung, sonst die von Windows (Deutsch → Deutsch, alles andere → Englisch).</summary>
         public static string Resolve(string setting) =>
@@ -30,7 +33,11 @@ namespace ProxkubeDesktop.Core
         public static void Init(string setting)
         {
             En = Resolve(setting) == "en";
-            if (!En) return;
+            if (!En)
+            {
+                LoadEngineTexts();
+                return;
+            }
             var ci = CultureInfo.GetCultureInfo("en-US");
             CultureInfo.DefaultThreadCurrentCulture = ci;
             CultureInfo.DefaultThreadCurrentUICulture = ci;
@@ -58,6 +65,47 @@ namespace ProxkubeDesktop.Core
             {
                 App.Log("Sprache", ex);
             }
+        }
+
+        /// <summary>en.json umgedreht laden: Englisch → Deutsch, für <see cref="FromEngine"/>.</summary>
+        static void LoadEngineTexts()
+        {
+            try
+            {
+                var file = Path.Combine(AppContext.BaseDirectory, "Assets", "en.json");
+                using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                foreach (var p in doc.RootElement.EnumerateObject())
+                {
+                    var en = p.Value.GetString();
+                    if (string.IsNullOrEmpty(en)) continue;
+                    if (!Regex.IsMatch(en, @"\{\d+\}")) DeExact.TryAdd(en, p.Name);
+                    // nur Vorlagen mit genug festem Text – „{0} ({1})“ o. ä. würde sonst beliebige Texte treffen
+                    else if (Regex.Replace(en, @"\{\d+\}", "").Trim().Length >= 12) DePatterns.Add((ToRegex(en), p.Name));
+                }
+                // die genaueste (längste) Vorlage zuerst
+                DePatterns.Sort((a, b) => b.re.ToString().Length.CompareTo(a.re.ToString().Length));
+            }
+            catch (Exception ex)
+            {
+                App.Log("Sprache", ex);
+            }
+        }
+
+        /// <summary>
+        /// Text aus der Engine (englisch, z. B. HA-Analyse, App-Katalog) für die Oberfläche: auf Deutsch zurückübersetzt,
+        /// in der englischen Oberfläche unverändert. Platzhalter werden selbst wieder übersetzt („Service web: …“).
+        /// </summary>
+        public static string FromEngine(string s)
+        {
+            if (En || string.IsNullOrWhiteSpace(s)) return s;
+            if (DeExact.TryGetValue(s, out var de)) return de;
+            foreach (var (re, tpl) in DePatterns)
+            {
+                var m = re.Match(s);
+                if (!m.Success) continue;
+                return Regex.Replace(tpl, @"\{(\d+)\}", x => m.Groups["p" + x.Groups[1].Value] is { Success: true } g ? FromEngine(g.Value) : x.Value);
+            }
+            return s;
         }
 
         static Regex ToRegex(string template)
