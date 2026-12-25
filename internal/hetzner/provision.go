@@ -106,7 +106,7 @@ func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
 	if err := srv.usable(); err != nil {
 		return Host{}, err
 	}
-	p.logf("  #%d %s (%s, %s) %s", srv.Number, srv.Name, srv.Product, srv.DC, srv.IP)
+	p.logf("  %s", strings.Join(strings.Fields(fmt.Sprintf("#%d %s (%s, %s) %s", srv.Number, srv.Name, srv.Product, srv.DC, srv.IP)), " "))
 	if srv.Cancelled {
 		p.logf("  WARN: this server is cancelled and will be switched off (paid until %s)", srv.PaidUntil)
 	}
@@ -204,7 +204,7 @@ func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system) (sy
 	}
 	key := hostKeyLine.FindStringSubmatch(log)
 	if key == nil || !strings.Contains(log, "PK_POST_OK") {
-		return system{}, fmt.Errorf("installimage did not finish the installation – see /root/debug.txt in the rescue system")
+		return system{}, fmt.Errorf("Debian is installed, but its host key could not be read – see /root/.proxkube in the rescue system") //nolint:staticcheck // proper name
 	}
 
 	p.logf("  restarting into the new system")
