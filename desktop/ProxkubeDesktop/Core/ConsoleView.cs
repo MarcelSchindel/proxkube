@@ -76,7 +76,7 @@ namespace ProxkubeDesktop.Core
 
         public string Text => _all.ToString() + _pending.ToString();
 
-        static readonly Regex ErrRx = new(@"FEHLER|\berror\b|\bfailed\b|fehlgeschlagen|nicht gefunden|not found|Exitcode [1-9]|✗|\bFAIL\b|CrashLoopBackOff|NotReady",
+        static readonly Regex ErrRx = new(@"FEHLER|(?<!\b(?:no|0)\s)\b(?:error|failed)\b|fehlgeschlagen|nicht gefunden|not found|Exitcode [1-9]|✗|\bFAIL\b|CrashLoopBackOff|NotReady",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
         static readonly Regex WarnRx = new(@"WARN|\[HINWEIS\]|Hinweis:|Achtung|⚠", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         static readonly Regex OkRx = new(@"\[OK\]|^\s*(ok|fertig)\b|erfolgreich|bestanden|✓|\bPASS\b|\bReady\b|\bRunning\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
