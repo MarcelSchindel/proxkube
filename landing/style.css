@@ -1,0 +1,94 @@
+@font-face { font-family: Geist; src: url(fonts/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url(fonts/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg: #f8f8fb; --fg: #14141f; --muted: #5d5d6e; --line: #e2e2ea; --field: #fff;
+  --accent: #4f46e5; --on-accent: #fff; --stage: #e6e6f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b0c12; --fg: #f2f2f7; --muted: #a0a0b2; --line: #262735; --field: #14151e; --accent: #8f8df9; --on-accent: #0b0c12; --stage: #171829; }
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--bg); color: var(--fg); font: 17px/1.55 Geist, system-ui, sans-serif; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+.top { display: flex; align-items: center; gap: 28px; height: 72px; font-size: 15px; }
+.top a { text-decoration: none; color: var(--muted); }
+.top a:hover { color: var(--fg); }
+.top .logo { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 600; font-size: 18px; color: var(--fg); }
+.top .logo img { width: 30px; height: 30px; }
+
+h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
+h1 { font-size: clamp(40px, 6.6vw, 76px); line-height: 1.02; max-width: 13ch; }
+h2 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.1; }
+p { color: var(--muted); text-wrap: pretty; }
+
+.hero { padding: 64px 0 56px; }
+.hero p { font-size: 20px; max-width: 44ch; margin: 22px 0 30px; }
+.get { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn, .cmd { display: inline-flex; align-items: center; min-height: 50px; border-radius: 12px; font-size: 16px; }
+.btn { padding: 0 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+.btn:hover { filter: brightness(1.08); }
+.cmd { max-width: 100%; background: var(--field); border: 1px solid var(--line); padding: 0 6px 0 16px; gap: 10px; }
+.cmd code { font: 14px "Geist Mono", ui-monospace, monospace; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.cmd button { font: 500 14px Geist, system-ui, sans-serif; color: var(--accent); background: none; border: 0; border-radius: 8px; padding: 0 12px; min-height: 40px; min-width: 72px; cursor: pointer; }
+.cmd button:hover { background: var(--stage); }
+
+/* one stage, three devices */
+.stage { position: relative; background: var(--stage); border-radius: 28px; padding: 64px 15% 100px 7%; }
+.window, .phone { box-shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 24px 60px -18px rgba(12,12,40,.5); }
+.window { border-radius: 12px; overflow: hidden; background: #0a0a12; }
+.phone { background: #08080d; border-radius: 13.5% / 6.4%; padding: 2.6%; position: relative; }
+.phone img { border-radius: 11.5% / 5.4%; }
+.phone::after { content: ""; position: absolute; top: 3.2%; left: 50%; width: 30%; height: 3.6%; translate: -50%; background: #000; border-radius: 99px; }
+.stage .term { position: absolute; left: 3%; bottom: 36px; width: 42%; }
+.stage .phone { position: absolute; right: 5%; bottom: 36px; width: 20%; padding: .55%; }
+
+.product { display: grid; grid-template-columns: 5fr 8fr; gap: 64px; align-items: center; padding: 72px 0; }
+.product:nth-of-type(even) { grid-template-columns: 8fr 5fr; }
+.product:nth-of-type(even) .text { order: 2; }
+.product p { font-size: 18px; margin: 14px 0 24px; max-width: 36ch; }
+.panel { background: var(--stage); border-radius: 24px; padding: 40px; overflow: hidden; }
+.panel.phones { display: flex; justify-content: center; gap: 32px; padding-bottom: 0; height: 520px; }
+.panel.phones .phone { width: 240px; flex: none; align-self: flex-start; padding: 7px; border-radius: 36px; }
+.panel.phones .phone img { border-radius: 30px; }
+.panel.phones .phone + .phone { margin-top: 48px; }
+
+.more { padding: 72px 0; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 32px; }
+.facts div { border-top: 1px solid var(--line); padding-top: 18px; }
+.facts dt { font-weight: 600; font-size: 19px; }
+.facts dd { margin: 4px 0 0; color: var(--muted); }
+.icons { display: flex; flex-wrap: wrap; gap: 22px 28px; margin-top: 48px; padding: 0; list-style: none; }
+.icons img { width: 40px; height: 40px; }
+@media (prefers-color-scheme: dark) { .icons { gap: 14px; } .icons img { width: 52px; height: 52px; padding: 8px; border-radius: 12px; background: #f2f2f7; } }
+
+.bottom { border-top: 1px solid var(--line); margin-top: 40px; padding: 28px 0 40px; display: flex; flex-wrap: wrap; gap: 12px 28px; font-size: 15px; color: var(--muted); }
+.bottom a { text-decoration: none; } .bottom a:hover { color: var(--fg); }
+.bottom span { margin-right: auto; }
+
+.page { max-width: 640px; padding: 56px 0 40px; }
+.page h1 { font-size: 48px; }
+.page h2 { font-size: 22px; letter-spacing: -.02em; margin: 40px 0 8px; }
+.page a { color: var(--accent); }
+
+@media (max-width: 860px) {
+  .top { gap: 20px; height: 64px; } .top .sec { display: none; }
+  .hero { padding: 36px 0 40px; } .hero p { font-size: 18px; }
+  .stage { padding: 28px 18px 150px; border-radius: 20px; }
+  .stage .term { width: 62%; left: 18px; bottom: 28px; }
+  .stage .phone { width: 27%; right: 22px; bottom: 24px; padding: 1%; }
+  .product, .product:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 44px 0; }
+  .product:nth-of-type(even) .text { order: 0; }
+  .panel { padding: 20px; border-radius: 20px; }
+  .panel.phones { gap: 16px; height: 400px; } .panel.phones .phone { width: 47%; max-width: 230px; }
+  .more { padding: 44px 0; } .facts { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 560px) {
+  .btn { width: 100%; justify-content: center; } .cmd { width: 100%; } .cmd code { flex: 1; font-size: 13px; }
+}
