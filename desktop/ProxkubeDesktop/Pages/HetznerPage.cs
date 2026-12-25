@@ -388,6 +388,11 @@ namespace ProxkubeDesktop.Pages
             _orders.Children.Add(RowCard($"{S(r, "name")} · {S(r, "location")}", text + (id.Length > 0 ? $" · {id}" : ""), b));
         }
 
+        /// <summary>Bestellfenster mit Beispielangebot (Screenshots).</summary>
+        internal void ShowOrderDemo() =>
+            Order(new Offer("2781001", true, "SB43", "AMD Ryzen 5 3600", 64, 2, 512, "FSN1-DC14",
+                new[] { "AMD Ryzen 5 3600", "4x RAM 16384 MB DDR4", "2x SSD M.2 NVMe 512 GB" }, 44.62, 0, 0.07, 2.02, "EUR"));
+
         void ShowDemo()
         {
             if (_offers.Children.Count > 0) return;
