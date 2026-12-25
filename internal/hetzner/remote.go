@@ -55,9 +55,13 @@ type SSH struct {
 
 // Run implements Remote.
 func (s *SSH) Run(ctx context.Context, command, stdin string) (string, error) {
+	check := "accept-new"
+	if st, err := os.Stat(s.KnownHosts); err == nil && st.Size() > 0 {
+		check = "yes" // a key is pinned: nothing else will do
+	}
 	cmd := exec.CommandContext(ctx, "ssh",
 		"-i", s.Key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
-		"-o", "StrictHostKeyChecking=accept-new", "-o", `UserKnownHostsFile="`+s.KnownHosts+`"`, "-o", "GlobalKnownHostsFile=none",
+		"-o", "StrictHostKeyChecking="+check, "-o", `UserKnownHostsFile="`+s.KnownHosts+`"`, "-o", "GlobalKnownHostsFile=none",
 		"-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "UpdateHostKeys=no",
 		"-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4",
 		"root@"+s.Host, command)
