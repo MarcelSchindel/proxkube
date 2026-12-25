@@ -7,7 +7,7 @@ fix_boot() {
     return 0
   fi
   local disks
-  disks=$(lsblk -nspo NAME,TYPE "$(findmnt -no SOURCE /boot)" | awk '$2=="disk"{print $1}' | grep -oE '/dev/[a-z0-9]+' | sort -u)
+  disks=$(lsblk -nslpo NAME,TYPE "$(findmnt -no SOURCE /boot)" | awk '$2=="disk"{print $1}' | sort -u)
   [ -n "$disks" ] || { echo "cannot find the boot disks – not rebooting"; return 1; }
   echo "BIOS boot: writing the boot loader to $(echo $disks)"
   echo "grub-pc grub-pc/install_devices multiselect $(echo $disks | sed 's/ /, /g')" | debconf-set-selections

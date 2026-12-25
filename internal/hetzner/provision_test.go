@@ -280,3 +280,28 @@ func TestPlanSizesFitsTheMachine(t *testing.T) {
 		}
 	}
 }
+
+// On a mirrored /boot the boot loader belongs on every disk. lsblk draws a tree
+// unless told otherwise, and its lines hide all disks but the last.
+func TestBootLoaderGoesOnEveryDisk(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("needs bash")
+	}
+	fake := `APT=true
+findmnt() { echo /dev/md0; }
+debconf-set-selections() { cat >/dev/null; }
+update-grub() { :; }
+grub-install() { echo "INSTALLED $1"; }
+lsblk() {
+  case "$1" in
+  *l*) printf '/dev/md0 raid1\n/dev/sda2 part\n/dev/sda disk\n/dev/sdb2 part\n/dev/sdb disk\n' ;;
+  *) printf '/dev/md0 raid1\n├─/dev/sda2 part\n│ └─/dev/sda disk\n└─/dev/sdb2 part\n  └─/dev/sdb disk\n' ;;
+  esac
+}
+`
+	body := strings.Replace(script("fix-boot", nil), "/sys/firmware/efi", "/nonexistent", 1)
+	out, err := exec.Command("bash", "-c", fake+body+"fix_boot").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "INSTALLED /dev/sda\n") || !strings.Contains(string(out), "INSTALLED /dev/sdb\n") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
