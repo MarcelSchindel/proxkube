@@ -81,6 +81,17 @@ namespace ProxkubeDesktop.Core
             foreach (var x in right) r.Children.Add(x);
             Grid.SetColumn(r, 1);
             g.Children.Add(r);
+            // schmales Fenster oder offene Ausgabe: Knöpfe unter den Text statt daneben
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.SizeChanged += (_, e) =>
+            {
+                var below = right.Length > 1 && e.NewSize.Width < 620;
+                if (below == (Grid.GetRow(r) == 1)) return;
+                Grid.SetRow(r, below ? 1 : 0);
+                Grid.SetColumn(r, below ? 0 : 1);
+                r.Margin = new Thickness(0, below ? 8 : 0, 0, 0);
+            };
             return new Border { Child = g, Padding = new Thickness(0, 10, 0, 10), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Res.Theme == ElementTheme.Light ? Ui.Color(30, 0, 0, 0) : Ui.Color(30, 255, 255, 255) };
         }
 

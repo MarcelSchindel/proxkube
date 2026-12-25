@@ -12,13 +12,20 @@ namespace ProxkubeDesktop.Pages
     {
         protected override bool TwoColumns => false;
 
+        readonly HetznerServersView _servers = new();
         readonly StackPanel _orders = new() { Spacing = 8 };
 
-        public HetznerPage() : base("Hetzner", "Kosten, Kündigung und Bestellungen deiner gemieteten Server. proxkube ist ein unabhängiges Projekt, steht in keiner Verbindung zu Hetzner und nutzt nur deren öffentliche Schnittstellen.")
+        public HetznerPage() : base("Hetzner", "Hardware, Netzwerk, Kosten und Kündigung deiner gemieteten Server. proxkube ist ein unabhängiges Projekt, steht in keiner Verbindung zu Hetzner und nutzt nur deren öffentliche Schnittstellen.")
         {
             Add(Ui.Card("Laufende Kosten",
                 "Geschätzt aus den bestätigten Preisen und der Zeit seit der Bestellung, inklusive Mehrwertsteuer. Es zählt die Rechnung von Hetzner.",
                 new HetznerCostView(PlanCancel)));
+
+            Add(Ui.Card("Deine Server",
+                "Adressen und Datenverkehr meldet Hetzner, Hardware und Netzwerkkarten der Server selbst.",
+                _servers,
+                Ui.Btn("Server neu abfragen", "\uE72C", (_, _) => _servers.Refresh(TimeSpan.Zero))));
+            HetznerCosts.Changed += () => _servers.Refresh(TimeSpan.FromMinutes(5));
 
             Add(Ui.Card("Bestellungen",
                 "Bestellungen von diesem PC. Ein Server kostet Geld, bis du ihn in Robot kündigst. Den Cluster zu löschen reicht nicht.",
@@ -36,6 +43,7 @@ namespace ProxkubeDesktop.Pages
         {
             base.Shown();
             HetznerCosts.Refresh(TimeSpan.FromMinutes(1));
+            _servers.Refresh(TimeSpan.FromMinutes(5));
         }
 
         /// <summary>Automatische Kündigung eines laufenden Servers planen, ändern oder zurücknehmen.</summary>

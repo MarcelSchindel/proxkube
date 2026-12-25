@@ -56,7 +56,7 @@ type SSH struct {
 // Run implements Remote.
 func (s *SSH) Run(ctx context.Context, command, stdin string) (string, error) {
 	check := "accept-new"
-	if st, err := os.Stat(s.KnownHosts); err == nil && st.Size() > 0 {
+	if s.Known() {
 		check = "yes" // a key is pinned: nothing else will do
 	}
 	cmd := exec.CommandContext(ctx, "ssh",
@@ -75,6 +75,12 @@ func (s *SSH) Run(ctx context.Context, command, stdin string) (string, error) {
 		return out.String(), err
 	}
 	return out.String(), nil
+}
+
+// Known reports whether the server's host key is pinned already.
+func (s *SSH) Known() bool {
+	st, err := os.Stat(s.KnownHosts)
+	return err == nil && st.Size() > 0
 }
 
 // Forget implements Remote.

@@ -326,6 +326,7 @@ namespace ProxkubeDesktop.Pages
             };
             steps.AddRange(AddonSteps(new[] { "local-path", "metrics-server", "traefik", "homepage" }, path));
             steps.AddRange(_apps.Steps(path));
+            UseInstallView(server: true);
             RunSteps("Hetzner-Server " + name, steps, ok =>
             {
                 if (ok) AppState.Window?.Navigate("dash");

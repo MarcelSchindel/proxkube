@@ -176,9 +176,20 @@ namespace ProxkubeDesktop.Pages
         /// Die nächste Aktion (RunSteps) mit der animierten Installationsansicht statt der reinen Konsole zeigen;
         /// die Konsole bleibt über „Log anzeigen“ erreichbar. Gilt nur für diese eine Aktion.
         /// </summary>
-        protected void UseInstallView() => _wantVisual = true;
+        /// <param name="server">Beginnt beim gemieteten Server (Hetzner) statt bei einem fertigen Proxmox.</param>
+        protected void UseInstallView(bool server = false) => (_wantVisual, _fromServer) = (true, server);
 
-        bool _wantVisual;
+        bool _wantVisual, _fromServer;
+
+        /// <summary>Installationsansicht mit Beispielzeilen (Screenshots).</summary>
+        internal void ShowVisualSample(string title, bool server, params string[] lines)
+        {
+            _outTitle.Text = title;
+            SetVisual(true);
+            _visual.Reset(title, server);
+            foreach (var l in lines) _visual.Feed(l);
+            ShowOutput(true);
+        }
 
         void SetVisual(bool on)
         {
@@ -215,7 +226,7 @@ namespace ProxkubeDesktop.Pages
             _outTitle.Text = title;
             _hiddenByUser = false;
             SetVisual(wantVisual);
-            if (_visualOn) _visual.Reset(title);
+            if (_visualOn) _visual.Reset(title, _fromServer);
             var visual = _visualOn ? _visual : null;
             var started = AppState.Run(title, steps, Sink, ok =>
             {
