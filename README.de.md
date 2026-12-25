@@ -1,0 +1,157 @@
+<p align="center">
+  <img src="docs/images/banner.de.png" alt="proxkube – Kubernetes für deinen Proxmox-Server">
+</p>
+
+<p align="center"><a href="README.md">English</a> · <b>Deutsch</b></p>
+
+<p align="center">
+  <a href="https://proxkube.dev/#windows"><b>Demo ausprobieren</b></a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#hochverfügbarkeit">Hochverfügbarkeit</a> ·
+  <a href="#auf-einem-hetzner-server">Hetzner</a> ·
+  <a href="desktop/README.md">Windows-App</a> ·
+  <a href="SECURITY.md">Sicherheit</a>
+</p>
+
+## Was ist das?
+
+proxkube macht aus deinem Proxmox-Server einen Kubernetes-Cluster und installiert deine Apps darauf, mit Adressen, Zertifikaten, Speicher und Sicherungen.
+Du bedienst es als Windows-App, im Terminal oder vom iPhone aus.
+
+- **Erledigt den ganzen Weg.** VMs, Load-Balancer, Kubernetes, Netzwerk und Add-ons. Nach einer Unterbrechung macht es dort weiter, wo es stehen blieb.
+- **Übersteht einen Ausfall.** Auf mehrere Proxmox-Hosts verteilt läuft der Cluster weiter, wenn einer davon ausfällt, und ein Knopf testet das.
+- **Bleibt bei dir.** Kein Konto und kein Cloud-Dienst dazwischen. proxkube spricht mit deinem Proxmox-Server, mehr muss dort nicht laufen.
+
+[![Die Windows-App: Übersicht eines Clusters](docs/images/desktop.jpg)](https://proxkube.dev/#windows)
+
+> [!NOTE]
+> **Stand Dezember 2026:** proxkube hat einen hochverfügbaren Cluster auf drei gemieteten Hetzner-Servern eingerichtet. Er hat es überstanden, dass alle Cluster-VMs auf einem davon abgeschaltet wurden: Die Kubernetes-API war nach 7 Sekunden wieder da.
+> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps und der automatische Ausfalltest sind bisher nur in der Simulation geprüft.
+
+## Was es kann
+
+| Cluster | Apps | Betrieb | Sicherheit |
+|---|---|---|---|
+| VMs aus einer Vorlage | 29 Add-ons, fertig verbunden | Kubernetes-Upgrade, Node für Node | Sicherungen mit Probe-Wiederherstellung |
+| 1 oder 3 Control-Planes | App-Katalog: Jellyfin, Immich, Nextcloud … | Worker hinzufügen, vergrößern, entfernen | Zertifikate, die sich selbst erneuern |
+| Load-Balancer-Paar | Eigene `docker-compose.yml` | Prüfung mit Lösungsvorschlägen | Zentrale Anmeldung mit Authentik |
+| Flannel, Calico oder Cilium | Eigene Helm-Werte | GitOps mit Argo CD | Sicherheits-Scan aller Images |
+
+## Vom Server zur App
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/images/step-1.jpg" alt="Schritt 1: Server vorbereiten"><br><b>1. Server vorbereiten</b><br><sub>eigener Proxmox oder gemieteter Server</sub></td>
+<td align="center" width="25%"><img src="docs/images/step-2.jpg" alt="Schritt 2: VMs anlegen"><br><b>2. VMs anlegen</b><br><sub>passend zu deiner Hardware</sub></td>
+<td align="center" width="25%"><img src="docs/images/step-3.jpg" alt="Schritt 3: Kubernetes starten"><br><b>3. Kubernetes starten</b><br><sub>alle Nodes treten selbst bei</sub></td>
+<td align="center" width="25%"><img src="docs/images/step-4.jpg" alt="Schritt 4: Apps installieren"><br><b>4. Apps installieren</b><br><sub>mit je einem Klick</sub></td>
+</tr>
+</table>
+
+## Installation
+
+Du brauchst Proxmox VE 7 oder neuer mit root-Zugang über SSH und freie IP-Adressen für die VMs. Eine Domain (Cloudflare) und Tailscale sind optional.
+
+**Windows:** **[ProxkubeDesktop-Setup.exe](https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe)** laden und den vier Schritten unter „Einrichtung“ folgen. Administratorrechte sind nicht nötig.
+
+**Linux:**
+
+    curl -fsSL https://proxkube.dev/install.sh | sh
+    proxkube init      # legt ~/.config/proxkube/proxkube.env an
+    proxkube           # Menü: Konfiguration bearbeiten, dann installieren
+
+**iPhone:** `proxkube addon install mobile` legt eine App auf den Home-Bildschirm, mit Zustand, Logs und Benachrichtigungen. Sie ist privat, über Tailscale.
+
+<img src="landing/img/phone-home.webp" alt="Übersicht auf dem iPhone" width="220"> <img src="landing/img/phone-proxmox.webp" alt="Proxmox-Hosts auf dem iPhone" width="220">
+
+<details>
+<summary><b>Befehle fürs Terminal</b></summary>
+
+    proxkube status                      # Nodes, Workloads, Add-ons
+    proxkube addon install traefik       # Add-on installieren
+    proxkube addon values traefik        # Helm-Werte ansehen oder ändern
+    proxkube etcd-snap create            # Cluster-Zustand sichern
+    proxkube upgrade --plan              # was ein Kubernetes-Upgrade tun würde
+    proxkube help                        # alle Befehle
+
+`--config <Datei>` wählt einen anderen Cluster. Alle Optionen erklärt [`configs/proxkube.env.example`](configs/proxkube.env.example).
+
+</details>
+
+## Hochverfügbarkeit
+
+![Einrichtung von drei Servern in der Windows-App](docs/images/setup.jpg)
+
+Bei drei Proxmox-Hosts trägt jeder eine Control-Plane und einen Worker, zwei Load-Balancer teilen sich eine Adresse. Ein beliebiger Host darf ausfallen.
+Bei zwei Hosts gibt ein Raspberry Pi oder Mini-PC die dritte Stimme.
+
+    proxkube ha suggest --workers 3      # VMs auf deine Hosts verteilen
+    proxkube ha status                   # was der Ausfall jedes Hosts bedeuten würde
+    proxkube ha test --all --yes         # die Ausfälle nacheinander nachspielen
+
+> [!WARNING]
+> Der Ausfalltest schaltet Cluster-VMs hart ab, wie bei einem Stromausfall. Er startet sie wieder und wartet, bis alles gesund ist, bevor der nächste folgt. Apps sind dabei aber immer wieder kurz weg.
+
+## Auf einem Hetzner-Server
+
+proxkube richtet gemietete dedizierte Server aus dem Rescue-System ein: Debian 13, Proxmox VE 9 und den Cluster. Auf Wunsch bestellt es sie auch, aus der Serverbörse mit stundengenauer Abrechnung und automatischer Kündigung. In der Windows-App gehört das zur Einrichtung.
+
+<details>
+<summary><b>Im Terminal</b></summary>
+
+    export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'   # Robot → Einstellungen → Webservice
+
+    proxkube hetzner servers                                  # was du schon gemietet hast
+    proxkube hetzner setup --server 1234567 --install         # LÖSCHT ihn und richtet ihn ein
+    proxkube hetzner setup --servers 1234567,1234568,1234569 --confirm <ip1>,<ip2>,<ip3> --replicated-storage --install
+
+    proxkube hetzner offers --auction --min-ram 64 --ssd
+    proxkube hetzner order --auction --product 2781001        # nur ein Test; --buy bestellt wirklich
+    proxkube hetzner costs                                    # geschätzte Kosten bisher
+
+- Eine Bestellung geht genau einmal raus, nachdem du den Preis gesehen und durch Eintippen bestätigt hast.
+- Ein Server kostet Geld, bis er in Robot gekündigt ist. `proxkube destroy` löscht nur den Cluster.
+- `--cancel-after 4` kündigt vier Stunden nach der Lieferung. Dafür muss dieser Computer laufen.
+- Drei bis acht Server müssen am selben Standort stehen. Sie werden über einen privaten Hetzner-vSwitch verbunden (kostenlos).
+- Die Ports 80, 443 und 6443 führen zum Cluster, SSH nimmt nur Schlüssel an. Die Proxmox-Oberfläche auf Port 8006 ist über das Internet erreichbar, lege also ein langes Passwort fest.
+
+</details>
+
+> [!IMPORTANT]
+> **Keine Verbindung zu Hetzner.** proxkube ist ein unabhängiges Projekt und wird von der Hetzner Online GmbH weder hergestellt noch unterstützt. Es nutzt nur deren öffentliche Schnittstellen mit deinem eigenen Konto. Bestellungen und ihre Kosten sind eine Sache zwischen dir und Hetzner.
+
+## Wenn etwas nicht klappt
+
+- **„Zustand“ → „Alles prüfen“** in der Windows-App oder `proxkube health` nennt Ursache und Lösung.
+- Die Einrichtung wurde unterbrochen: einfach neu starten, sie macht dort weiter, wo sie stehen blieb.
+- `proxkube doctor` prüft vor einer Installation Zugang, Speicher, Adressen und DNS.
+
+## Was ist wo?
+
+| Ordner | Inhalt |
+|---|---|
+| `cmd/proxkube/` | Befehle und das Menü fürs Terminal |
+| `internal/` | die Engine: Proxmox, Kubernetes, Add-ons, Hochverfügbarkeit, Hetzner |
+| `internal/mobile/` | die iPhone-App |
+| `desktop/` | [Windows-App](desktop/README.md) (WinUI 3) |
+| `configs/` | Beispielkonfiguration mit allen Optionen |
+| `landing/` | die Webseite [proxkube.dev](https://proxkube.dev) |
+
+## Selbst bauen
+
+    git clone https://github.com/MarcelSchindel/proxkube
+    cd proxkube
+    go build -o proxkube ./cmd/proxkube
+    go test ./...
+
+## Lizenz
+
+[MIT](LICENSE). Enthaltene Teile Dritter behalten ihre eigenen Lizenzen.
+
+---
+
+<p align="center">
+  <img src="docs/images/symbol.svg" alt="" width="56"><br>
+  <b>proxkube</b> von Marcel Schindel<br>
+  <sub>Privates Projekt, ohne Verbindung zur Proxmox Server Solutions GmbH, zur Hetzner Online GmbH oder zu anderen hier genannten Firmen. Alle Namen und Logos gehören ihren Inhabern.</sub>
+</p>
