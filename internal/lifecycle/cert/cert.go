@@ -19,12 +19,15 @@ import (
 )
 
 // ReadyScript waits on a control plane until that one works again.
-//
+var ReadyScript = core.UnixLines(readyFile)
+
+var restartScript = core.UnixLines(restartFile)
+
 //go:embed scripts/ready.sh
-var ReadyScript string
+var readyFile string
 
 //go:embed scripts/restart.sh
-var restartScript string
+var restartFile string
 
 const restartScriptPath = "/usr/local/bin/proxkube-cert-restart.sh"
 
@@ -176,7 +179,7 @@ func rotateOne(cfg core.Config, ip string, onLine func(string)) error {
 func WaitControlPlane(cfg core.Config, ip string) error { return waitControlPlane(cfg, ip, 150) }
 
 func waitControlPlane(cfg core.Config, ip string, tries int) error {
-	out, err := vm(cfg, ip, fmt.Sprintf("PROXKUBE_WAIT=%d\n%s", tries, ReadyScript))
+	out, err := vm(cfg, ip, core.BashCommand(fmt.Sprintf("PROXKUBE_WAIT=%d\n%s", tries, ReadyScript)))
 	if err != nil {
 		return fmt.Errorf("%s: %w: %s", ip, err, strings.TrimSpace(out))
 	}

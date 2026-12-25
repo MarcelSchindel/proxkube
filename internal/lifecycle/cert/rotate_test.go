@@ -31,7 +31,7 @@ func rotate(t *testing.T, broken string) (log []string, local, onHost string, er
 			last = "renew " + ip
 		case strings.Contains(cmd, restartScriptPath):
 			last = "restart " + ip
-		case strings.Contains(cmd, "/readyz"):
+		case strings.HasPrefix(cmd, "bash -c"): // the readiness check
 			if last == "restart "+broken {
 				return "[-]etcd failed", fmt.Errorf("exit status 1")
 			}

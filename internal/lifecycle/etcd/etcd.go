@@ -20,9 +20,10 @@ import (
 
 // SaveScript saves the etcd of the control plane it runs on. The schedule
 // (internal/addon/backup) uses it too.
-//
+var SaveScript = core.UnixLines(saveScript)
+
 //go:embed scripts/save.sh
-var SaveScript string
+var saveScript string
 
 // SaveScriptPath is where SaveScript lies on the control planes.
 const SaveScriptPath = "/usr/local/bin/proxkube-backup-etcd.sh"

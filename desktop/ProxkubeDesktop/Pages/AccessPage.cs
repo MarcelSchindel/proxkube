@@ -95,57 +95,8 @@ namespace ProxkubeDesktop.Pages
             var body = new StackPanel { Spacing = 6 };
             foreach (var (key, value, cmd) in rows)
             {
-                var g = new Grid { ColumnSpacing = 10 };
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(new TextBlock { Text = key, Foreground = Res.TextSecondary, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-
                 var hidden = Secret(key) && value.Length > 0 && !value.StartsWith("<");
-                FrameworkElement shown;
-                if (value.StartsWith("http://") || value.StartsWith("https://"))
-                {
-                    var link = new HyperlinkButton { Content = value, Padding = new Thickness(0) };
-                    link.Click += (_, _) => Tools.OpenUrl(value);
-                    shown = link;
-                }
-                else
-                {
-                    var text = new TextBlock
-                    {
-                        Text = hidden ? new string('•', Math.Min(16, value.Length)) : value, IsTextSelectionEnabled = !hidden,
-                        TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
-                    };
-                    if (cmd || hidden) text.FontFamily = new FontFamily("Cascadia Mono, Consolas");
-                    shown = text;
-                }
-                Grid.SetColumn(shown, 1);
-                g.Children.Add(shown);
-
-                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-                if (hidden && shown is TextBlock tb)
-                {
-                    var eye = new Button { Content = new FontIcon { Glyph = "", FontSize = 13 }, Padding = new Thickness(7, 5, 7, 5) };
-                    ToolTipService.SetToolTip(eye, "Anzeigen / verdecken");
-                    eye.Click += (_, _) => tb.Text = tb.Text.StartsWith("•") ? value : new string('•', Math.Min(16, value.Length));
-                    actions.Children.Add(eye);
-                }
-                if (value.Length > 0 && !value.StartsWith("<"))
-                {
-                    var copy = new Button { Content = new FontIcon { Glyph = "", FontSize = 13 }, Padding = new Thickness(7, 5, 7, 5) };
-                    ToolTipService.SetToolTip(copy, "Kopieren");
-                    copy.Click += (_, _) =>
-                    {
-                        var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                        dp.SetText(value);
-                        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
-                        AppState.Toast($"{title}: {key} kopiert.", InfoBarSeverity.Success);
-                    };
-                    actions.Children.Add(copy);
-                }
-                Grid.SetColumn(actions, 2);
-                g.Children.Add(actions);
-                body.Children.Add(g);
+                body.Children.Add(Rows.Credential(title, key, value, hidden, cmd));
             }
 
             var addon = TitleToAddon.FirstOrDefault(t => title.Contains(t.match, StringComparison.OrdinalIgnoreCase)).addon;
