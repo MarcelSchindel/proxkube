@@ -42,7 +42,7 @@ namespace ProxkubeDesktop.Pages
         readonly StackPanel _orders = new() { Spacing = 8 };
         bool _calling;
 
-        public HetznerPage() : base("Hetzner", "Vorschau: Ein gemieteter Server wird zum fertigen Cluster. Proxmox, Netz und Kubernetes richtet proxkube ein.")
+        public HetznerPage() : base("Hetzner", "Vorschau: Ein gemieteter Server wird zum fertigen Cluster. Proxmox, Netz und Kubernetes richtet proxkube ein. proxkube ist ein unabhängiges Projekt, steht in keiner Verbindung zu Hetzner und nutzt nur deren öffentliche Schnittstellen.")
         {
             Add(Ui.Card("1 · Mit Hetzner verbinden",
                 "Lege in Robot unter Einstellungen → „Webservice- und App-Einstellungen“ einen Webservice-Zugang an. Das ist nicht dein " +
@@ -71,7 +71,7 @@ namespace ProxkubeDesktop.Pages
             _price.SmallChange = 0.01;
             Add(Ui.Card("4 · Laufende Kosten",
                 "Geschätzt aus den bestätigten Preisen und der Zeit seit der Bestellung, inklusive Mehrwertsteuer. Es zählt die Rechnung von Hetzner.",
-                new HetznerCostView()));
+                new HetznerCostView(PlanCancel)));
 
             Add(Ui.Card("5 · Bestellungen",
                 "Bestellungen von diesem PC. Ein Server kostet Geld, bis du ihn in Robot kündigst. Den Cluster zu löschen reicht nicht.",
@@ -85,7 +85,7 @@ namespace ProxkubeDesktop.Pages
         {
             base.Shown();
             if (Demo.On) { ShowDemo(); return; }
-            HetznerCosts.Refresh(TimeSpan.FromMinutes(5));
+            HetznerCosts.Refresh(TimeSpan.FromMinutes(1));
             if (_user.Text.Length == 0 && Login() is { } l) _user.Text = l["HETZNER_ROBOT_USER"];
             _password.PlaceholderText = Login() != null ? "gespeichert" : "";
             if (_loginState.Text.Length == 0) State(Login() != null ? "Zugang gespeichert." : "Noch kein Zugang gespeichert.", Res.TextSecondary);
@@ -338,6 +338,11 @@ namespace ProxkubeDesktop.Pages
             var test = new RadioButton { Content = "Nur testen: Hetzner prüft die Bestellung, es entstehen keine Kosten", IsChecked = true, GroupName = "order" };
             var real = new RadioButton { Content = "Zahlungspflichtig bestellen", GroupName = "order" };
             var auto = new CheckBox { Content = $"Danach automatisch als Cluster „{_name.Text.Trim()}“ einrichten", IsChecked = o.Market, IsEnabled = false };
+            var keep = new CheckBox { Content = "Automatisch wieder kündigen", IsEnabled = false };
+            var hours = Ui.Number("Stunden nach der Lieferung", 4, 1, 8784, 220);
+            hours.Visibility = Visibility.Collapsed;
+            var keepHint = Ui.Hint("");
+            keepHint.Visibility = Visibility.Collapsed;
             var typed = new TextBox { Header = o.Market ? $"Zur Bestätigung die Angebotsnummer {o.Confirm} eingeben" : $"Zur Bestätigung \"{o.Confirm}\" eingeben" };
             var dlg = new ContentDialog
             {
@@ -357,7 +362,7 @@ namespace ProxkubeDesktop.Pages
                             Ui.Strong(o.Setup > 0 ? $"Dazu einmalig {Money(o.Setup, o.Currency)} Einrichtungsgebühr" : "Keine Einrichtungsgebühr"),
                             Ui.Hint($"Inklusive Mehrwertsteuer und IPv4-Adresse ({Money(o.Ipv4, o.Currency)} pro Monat). Der Server kostet Geld, bis du ihn in Robot kündigst." +
                                     (o.Market ? " Server aus der Börse rechnet Hetzner stundengenau ab." : o.Setup > 0 ? " Die Einrichtungsgebühr fällt auch bei sofortiger Kündigung an." : "")),
-                            test, real, auto,
+                            test, real, auto, keep, hours, keepHint,
                             Ui.Hint("Die Lieferung kann Minuten oder Tage dauern. Solange proxkube darauf wartet, sind andere Aktionen in der App gesperrt."),
                             typed,
                         },
@@ -373,17 +378,31 @@ namespace ProxkubeDesktop.Pages
             {
                 dlg.IsPrimaryButtonEnabled = typed.Text.Trim().TrimStart('#') == o.Confirm;
                 dlg.PrimaryButtonText = Lang.T(real.IsChecked == true ? "Zahlungspflichtig bestellen" : "Test senden");
-                auto.IsEnabled = real.IsChecked == true;
+                auto.IsEnabled = keep.IsEnabled = real.IsChecked == true;
+                hours.Visibility = keepHint.Visibility = real.IsChecked == true && keep.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+                var h = double.IsNaN(hours.Value) ? 0 : hours.Value;
+                keepHint.Text = $"Kostet etwa {Money(Math.Min(h * o.Hourly, o.Monthly) + o.Setup, o.Currency)}. " + CancelNote;
             }
+            keep.Checked += (_, _) => Update();
+            keep.Unchecked += (_, _) => Update();
+            hours.ValueChanged += (_, _) => Update();
             typed.TextChanged += (_, _) => Update();
             real.Checked += (_, _) => Update();
             test.Checked += (_, _) => Update();
             if (await dlg.ShowAsync() != ContentDialogResult.Primary || typed.Text.Trim().TrimStart('#') != o.Confirm) return;
             var buy = real.IsChecked == true;
 
+            var after = buy && keep.IsChecked == true ? double.IsNaN(hours.Value) ? 0 : hours.Value : 0;
+            if (buy && keep.IsChecked == true)
+            {
+                // Erst die Aufgabe, dann die Bestellung: ohne sie würde der Server entgegen der Absprache weiterlaufen
+                if (after <= 0) { AppState.Toast("Bitte angeben, nach wie vielen Stunden gekündigt werden soll. Es wurde nichts bestellt.", InfoBarSeverity.Warning); return; }
+                if (!await ScheduleTask("Es wurde nichts bestellt.")) return;
+            }
+
             // Genau ein Aufruf. Bleibt die Antwort aus, merkt sich die Engine das und nimmt keine weitere Bestellung an.
             var res = await Call($"order --product \"{o.Id}\" {(o.Market ? "--auction " : $"--location \"{o.Location}\" ")}--confirm \"{o.Confirm}\" --hourly-price {o.Hourly.ToString("0.####", CultureInfo.InvariantCulture)} " +
-                                 $"--price {Num(o.Monthly)} --setup-price {Num(o.Setup)}{(buy ? " --buy" : "")} --key \"{AppState.Cfg.Key.Replace("\\", "/")}\"", _orders);
+                                 $"--price {Num(o.Monthly)} --setup-price {Num(o.Setup)}{(buy ? " --buy" : "")}{(after > 0 ? " --cancel-after " + after.ToString("0.##", CultureInfo.InvariantCulture) : "")} --key \"{AppState.Cfg.Key.Replace("\\", "/")}\"", _orders);
             if (res is not { } r) return;
             if (!buy)
             {
@@ -396,6 +415,50 @@ namespace ProxkubeDesktop.Pages
             ShowOrder(r);
             HetznerCosts.Refresh(TimeSpan.Zero);
             if (auto.IsChecked == true && Pk.SafeId(id)) StartSetup(path, "--order " + id);
+        }
+
+        const string CancelNote = "Bei der Kündigung gehen ALLE DATEN auf dem Server verloren. Sie läuft über eine Windows-Aufgabe auf diesem PC, auch bei " +
+                                  "geschlossener App. Ist der PC dann aus, wird sie beim nächsten Einschalten nachgeholt; bis dahin kostet der Server weiter Geld.";
+
+        static async Task<bool> ScheduleTask(string consequence)
+        {
+            try { await Task.Run(HetznerCancel.Schedule); return true; }
+            catch (Exception ex)
+            {
+                App.Log("Hetzner-Kündigung planen", ex);
+                AppState.Toast($"Windows konnte die Aufgabe nicht anlegen: {ex.Message} {consequence}", InfoBarSeverity.Error);
+                return false;
+            }
+        }
+
+        /// <summary>Automatische Kündigung eines laufenden Servers planen, ändern oder zurücknehmen.</summary>
+        async void PlanCancel(HetznerCosts.Item i)
+        {
+            if (!Pk.SafeId(i.Order)) return;
+            var hours = Ui.Number("Kündigen in … Stunden (ab jetzt)", 4, 1, 8784, 260);
+            var typed = new TextBox { Header = $"Zur Bestätigung \"{i.Ip}\" eingeben" };
+            var dlg = new ContentDialog
+            {
+                RequestedTheme = Res.Theme,
+                Title = "Automatisch kündigen",
+                Content = new StackPanel { Spacing = 12, MaxWidth = 460, Children = { Ui.Strong($"{i.Name} · #{i.Server}"), hours, new TextBlock { Text = CancelNote, TextWrapping = TextWrapping.Wrap }, typed } },
+                PrimaryButtonText = "Kündigung planen",
+                SecondaryButtonText = i.KeepHours > 0 ? "Nicht mehr kündigen" : "",
+                CloseButtonText = "Abbrechen",
+                DefaultButton = ContentDialogButton.Close,
+                IsPrimaryButtonEnabled = false,
+                XamlRoot = XamlRoot,
+            };
+            typed.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = typed.Text.Trim() == i.Ip && i.Ip.Length > 0;
+            var res = await dlg.ShowAsync();
+            if (res == ContentDialogResult.None || Login() is not { } login) return;
+            var keep = res == ContentDialogResult.Secondary;
+            if (!keep && (double.IsNaN(hours.Value) || !await ScheduleTask("Es wurde keine Kündigung geplant."))) return;
+            var args = $"hetzner cancel --order {i.Order} " + (keep ? "--keep" : "--after " + hours.Value.ToString("0.##", CultureInfo.InvariantCulture));
+            var (code, output) = await Task.Run(() => Pk.RunQuick(args, 120000, config: EmptyConfig, extraEnv: login));
+            if (code != 0) AppState.Toast("Das hat nicht geklappt: " + Lang.FromEngine((Remote.FirstLine(output) ?? "keine Antwort").Replace("proxkube: ", "")), InfoBarSeverity.Error);
+            else AppState.Toast(keep ? "Die Kündigung ist zurückgenommen. Der Server läuft weiter und kostet Geld." : "Die Kündigung ist geplant.", InfoBarSeverity.Success);
+            HetznerCosts.Refresh(TimeSpan.Zero);
         }
 
         // ── 4 · Bestellungen ────────────────────────────────────────────────────

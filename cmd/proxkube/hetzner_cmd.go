@@ -24,10 +24,13 @@ const hetznerUsage = `usage:
   proxkube hetzner servers [--json]
   proxkube hetzner setup  --server <number> | --order <id>  [--name <cluster>] [--confirm <ip>] [--reinstall] [--install]
   proxkube hetzner offers [--auction] [--min-ram GB] [--max-hourly EUR] [--max-price EUR] [--ssd] [--no-setup-fee] [--country DE|FI] [--limit N] [--json]
-  proxkube hetzner order  --product <id> [--auction] [--location FSN1] [--buy] [--another] [--json]
+  proxkube hetzner order  --product <id> [--auction] [--location FSN1] [--buy] [--another] [--cancel-after HOURS] [--json]
                           without --buy the order is only a test and costs nothing
   proxkube hetzner orders [--json]
   proxkube hetzner costs  [--json]
+  proxkube hetzner cancel --order <id> --after HOURS | --keep      plan the cancellation / withdraw the plan
+  proxkube hetzner cancel --server <number> --now --confirm <ip>   cancel immediately, all data is lost
+  proxkube hetzner cancel-due                                      carry out planned cancellations (run it from cron)
   proxkube hetzner wait   --order <id>
 
 Login: HETZNER_ROBOT_USER and HETZNER_ROBOT_PASSWORD (environment or config), created in
@@ -58,6 +61,7 @@ func runHetznerCLI(cfgPath string, args []string) error {
 	}
 	run, ok := map[string]func(context.Context) error{
 		"servers": h.servers, "setup": h.setup, "offers": h.offers, "order": h.order, "orders": h.listOrders, "wait": h.wait, "costs": h.costs,
+		"cancel": h.cancel, "cancel-due": h.cancelDue,
 	}[rest[0]]
 	if !ok {
 		return errors.New(hetznerUsage)
@@ -166,6 +170,9 @@ func (h *hetznerCLI) order(ctx context.Context) error {
 	if r.Setup, err = h.number("--setup-price"); err != nil {
 		return err
 	}
+	if r.KeepHours, err = h.number("--cancel-after"); err != nil {
+		return err
+	}
 	if r.Hourly, err = h.number("--hourly-price"); err != nil {
 		return err
 	}
@@ -190,6 +197,9 @@ func (h *hetznerCLI) order(ctx context.Context) error {
 		return nil
 	}
 	fmt.Printf("Ordered: %s for %.2f per month, order %s (%s)\n", rec.Name, rec.Monthly, rec.Transaction, rec.Status)
+	if rec.KeepHours > 0 {
+		fmt.Printf("It is to be cancelled %g hours after the delivery. This needs a scheduler on this computer, e.g. in crontab:\n  */10 * * * * proxkube --config %s hetzner cancel-due\n", rec.KeepHours, h.cfgPath)
+	}
 	fmt.Printf("Next: proxkube hetzner setup --order %s --install\n", rec.Transaction)
 	return nil
 }
@@ -268,6 +278,49 @@ func (h *hetznerCLI) costs(ctx context.Context) error {
 		fmt.Println("No servers, no costs.")
 	}
 	return nil
+}
+
+func (h *hetznerCLI) cancel(ctx context.Context) error {
+	if hasFlag(h.args, "--now") {
+		n, err := strconv.Atoi(h.flag("--server"))
+		if err != nil || n <= 0 {
+			return errors.New(hetznerUsage)
+		}
+		if err := h.client.CancelNow(ctx, n, h.flag("--confirm")); err != nil {
+			return err
+		}
+		fmt.Printf("Server %d is cancelled.\n", n)
+		return nil
+	}
+	hours, err := h.number("--after")
+	if err != nil {
+		return err
+	}
+	if (hours == 0) != hasFlag(h.args, "--keep") {
+		return errors.New(hetznerUsage)
+	}
+	if _, err := h.orders.Refresh(ctx); err != nil {
+		return err
+	}
+	if err := h.orders.Plan(ctx, h.flag("--order"), hours); err != nil {
+		return err
+	}
+	if hours == 0 {
+		fmt.Println("The planned cancellation is withdrawn. The server keeps running and costing money.")
+		return nil
+	}
+	fmt.Printf("Planned: the server is cancelled in %g hours. ALL DATA on it is lost then.\n", hours)
+	return nil
+}
+
+// cancelDue is run by the scheduler. "open: N" tells it whether to go on.
+func (h *hetznerCLI) cancelDue(ctx context.Context) error {
+	done, open, err := h.orders.CancelDue(ctx)
+	for _, r := range done {
+		fmt.Printf("cancelled: server %d (%s)\n", r.Server, r.IP)
+	}
+	fmt.Printf("open: %d\n", open)
+	return err
 }
 
 func (h *hetznerCLI) wait(ctx context.Context) error {

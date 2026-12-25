@@ -17,19 +17,20 @@ const testKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItest user@pc"
 
 // fakeRobot is the Robot web service with one server and one auction offer.
 type fakeRobot struct {
-	mu       sync.Mutex
-	calls    []string
-	price    string
-	keys     string
-	clock    time.Duration // offset of Hetzner's clock
-	onOrder  func(w http.ResponseWriter, r *http.Request)
-	ordered  []string // JSON transactions
-	servers  []string
-	fail401  bool
-	hostKeys string
-	rescueOn bool
-	forms    []string
-	onReset  func()
+	mu                    sync.Mutex
+	calls                 []string
+	price                 string
+	keys                  string
+	clock                 time.Duration // offset of Hetzner's clock
+	onOrder               func(w http.ResponseWriter, r *http.Request)
+	ordered               []string // JSON transactions
+	servers               []string
+	cancelled, failCancel bool
+	fail401               bool
+	hostKeys              string
+	rescueOn              bool
+	forms                 []string
+	onReset               func()
 }
 
 func (f *fakeRobot) count(prefix string) int {
@@ -83,6 +84,15 @@ func (f *fakeRobot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"key":{"name":"proxkube","fingerprint":"aa:bb","data":""}}`)
 	case "GET /server":
 		fmt.Fprint(w, "["+strings.Join(f.servers, ",")+"]")
+	case "GET /server/7/cancellation":
+		fmt.Fprintf(w, `{"cancellation":{"server_ip":"192.0.2.7","cancelled":%v,"reservation_possible":true}}`, f.cancelled)
+	case "POST /server/7/cancellation":
+		if f.failCancel || r.PostForm.Get("cancellation_date") != "now" || r.PostForm.Get("reserve_location") != "false" {
+			http.Error(w, `{"error":{"status":500,"code":"INTERNAL_ERROR","message":"no"}}`, http.StatusInternalServerError)
+			return
+		}
+		f.cancelled = true
+		fmt.Fprint(w, `{}`)
 	case "GET /server/7":
 		fmt.Fprint(w, `{"server":{"server_number":7,"server_name":"box","server_ip":"192.0.2.7","product":"SB64","dc":"FSN1","status":"ready","rescue":true,"reset":true}}`)
 	case "GET /boot/7/rescue":

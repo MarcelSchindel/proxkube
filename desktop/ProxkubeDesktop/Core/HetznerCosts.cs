@@ -13,7 +13,8 @@ namespace ProxkubeDesktop.Core
     public static class HetznerCosts
     {
         public sealed record Item(int Server, string Name, string Ip, string Location, string Currency, bool Known, bool Cancelled, bool Ended,
-                                  DateTime Start, double Hourly, double Monthly, double Setup, double Month, double Total)
+                                  DateTime Start, double Hourly, double Monthly, double Setup, double Month, double Total,
+                                  string Order, double KeepHours, DateTime? CancelAt, string CancelError)
         {
             double Added(DateTime now) => !Known || Ended ? 0 : Math.Min(Math.Max(0, (now - AsOf).TotalHours) * Hourly, Math.Max(0, Monthly - Month));
             public double MonthAt(DateTime now) => Month + Added(now);
@@ -52,7 +53,7 @@ namespace ProxkubeDesktop.Core
         internal static void ShowDemo()
         {
             AsOf = DateTime.Now;
-            Items = new() { new(2345678, "Server Auction #3140446", "203.0.113.24", "FSN1-DC10", "EUR", true, false, false, DateTime.Now.AddDays(-9), 0.1463, 91.27, 0, 31.5984, 31.5984) };
+            Items = new() { new(2345678, "Server Auction #3140446", "203.0.113.24", "FSN1-DC10", "EUR", true, false, false, DateTime.Now.AddDays(-9), 0.1463, 91.27, 0, 31.5984, 31.5984, "B1", 240, DateTime.Now.AddDays(1), "") };
         }
 
         static List<Item> Parse(string json)
@@ -64,7 +65,8 @@ namespace ProxkubeDesktop.Core
             return doc.RootElement.EnumerateArray().Select(e => new Item((int)D(e, "server"), S(e, "name"), S(e, "ip"), S(e, "location"), S(e, "currency"),
                 B(e, "known"), B(e, "cancelled"), S(e, "end").Length > 0,
                 DateTime.TryParse(S(e, "start"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var t) ? t.ToLocalTime() : default,
-                D(e, "hourly"), D(e, "monthly"), D(e, "setup"), D(e, "month"), D(e, "total"))).ToList();
+                D(e, "hourly"), D(e, "monthly"), D(e, "setup"), D(e, "month"), D(e, "total"), S(e, "order"), D(e, "keepHours"),
+                DateTime.TryParse(S(e, "cancelAt"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var ca) ? ca.ToLocalTime() : null, S(e, "cancelError"))).ToList();
         }
 
         public static string Money(double v, string cur, string format = "0.00") =>
@@ -89,8 +91,12 @@ namespace ProxkubeDesktop.Core
         readonly List<(HetznerCosts.Item item, TextBlock text)> _live = new();
         readonly DispatcherTimerLike _tick;
 
-        public HetznerCostView()
+        readonly Action<HetznerCosts.Item> _plan;
+
+        /// <param name="plan">Knopf zum Planen der Kündigung; ohne ihn nur Anzeige (Übersicht).</param>
+        public HetznerCostView(Action<HetznerCosts.Item> plan = null)
         {
+            _plan = plan;
             Spacing = 4;
             Children.Add(_sum);
             Children.Add(_rate);
@@ -114,7 +120,15 @@ namespace ProxkubeDesktop.Core
             foreach (var i in items)
             {
                 var text = Ui.Hint("");
-                _rows.Children.Add(new StackPanel { Children = { Ui.Strong($"{i.Name} · #{i.Server}"), text } });
+                var row = new StackPanel { Children = { Ui.Strong($"{i.Name} · #{i.Server}"), text } };
+                if (i.CancelError.Length > 0) row.Children.Add(new TextBlock { Text = "Automatische Kündigung fehlgeschlagen, neuer Versuch folgt: " + Lang.FromEngine(i.CancelError), Foreground = Res.Err, TextWrapping = TextWrapping.Wrap });
+                if (_plan != null && i.Known && !i.Ended && !i.Cancelled)
+                {
+                    var b = Ui.Btn(i.KeepHours > 0 ? "Kündigung ändern …" : "Automatisch kündigen …", "\uE823", (_, _) => _plan(i));
+                    b.Margin = new Thickness(0, 6, 0, 0);
+                    row.Children.Add(b);
+                }
+                _rows.Children.Add(row);
                 _live.Add((i, text));
             }
             Tick();
@@ -128,7 +142,7 @@ namespace ProxkubeDesktop.Core
             foreach (var (i, text) in _live)
                 text.Text = !i.Known ? "Preis unbekannt, nicht über proxkube bestellt"
                     : i.Ended ? $"beendet · insgesamt {HetznerCosts.Money(i.Total, i.Currency)}"
-                    : $"seit {i.Start:dd.MM.yyyy HH:mm} insgesamt {HetznerCosts.Money(i.TotalAt(now), i.Currency)} · {HetznerCosts.Place(i.Location)}" + (i.Cancelled ? " · gekündigt" : "");
+                    : $"seit {i.Start:dd.MM.yyyy HH:mm} insgesamt {HetznerCosts.Money(i.TotalAt(now), i.Currency)} · {HetznerCosts.Place(i.Location)}" + (i.Cancelled ? " · gekündigt" : i.CancelAt is { } at ? $" · wird am {at:dd.MM.yyyy} um {at:HH:mm} gekündigt" : "");
         }
     }
 }

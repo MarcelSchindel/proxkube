@@ -40,6 +40,17 @@ namespace ProxkubeDesktop
             {
                 Core.Demo.Parse(Environment.GetCommandLineArgs());
                 Core.AppState.Init(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+                if (Environment.GetCommandLineArgs().Contains(Core.HetznerCancel.Argument))
+                {
+                    // geplante Aufgabe: Kündigungen ausführen, ohne Fenster, dann beenden
+                    _ = Task.Run(Core.HetznerCancel.RunDue).ContinueWith(_ => Environment.Exit(0));
+                    return;
+                }
+                if (Environment.GetCommandLineArgs().Contains("--hetzner-task-test"))   // CI
+                {
+                    _ = Task.Run(Core.HetznerCancel.Schedule).ContinueWith(t => { if (t.Exception != null) Log("Aufgabe", t.Exception); Environment.Exit(0); });
+                    return;
+                }
                 Core.Demo.Fill();
                 Core.Lang.Init(Core.AppState.Cfg.Language);
                 _window = new MainWindow();

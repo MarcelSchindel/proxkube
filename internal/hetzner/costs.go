@@ -19,6 +19,10 @@ type Cost struct {
 	Currency  string     `json:"currency"`
 	Known     bool       `json:"known"` // false: not ordered through proxkube, price unknown
 	Cancelled bool       `json:"cancelled"`
+	Order     string     `json:"order"`
+	KeepHours float64    `json:"keepHours,omitempty"` // cancellation planned
+	CancelAt  *time.Time `json:"cancelAt,omitempty"`
+	CancelErr string     `json:"cancelError,omitempty"`
 	Start     time.Time  `json:"start"`
 	End       *time.Time `json:"end,omitempty"` // no longer in the account
 	Hourly    float64    `json:"hourly"`
@@ -90,6 +94,11 @@ func (l Record) cost(s Server, now time.Time) Cost {
 	c := Cost{
 		Server: l.Server, Name: l.Name, IP: l.IP, Location: l.Location, Country: country(l.Location), Currency: l.Currency, Known: true,
 		Cancelled: s.Cancelled, Start: l.Time, End: l.Ended, Hourly: l.Hourly, Monthly: l.Monthly, Setup: l.Setup,
+	}
+	c.Order, c.CancelErr = l.Transaction, l.CancelError
+	c.Cancelled = c.Cancelled || l.CancelDone
+	if l.Planned() {
+		c.KeepHours, c.CancelAt = l.KeepHours, l.CancelAt
 	}
 	if l.Market {
 		c.Name = fmt.Sprintf("%s #%s", l.Name, l.Product)
