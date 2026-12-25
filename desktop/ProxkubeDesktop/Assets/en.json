@@ -337,6 +337,7 @@
  "Dienstag": "Tuesday",
  "Dieser Host ist in keinem Proxmox-Cluster. In der Proxmox-Oberfläche unter Rechenzentrum → Cluster → „Cluster erstellen“, dann auf dem zweiten Host „Cluster beitreten“ (mit der Beitritts-Information des ersten). Danach erneut „Hosts erkennen“.": "This host is not in a Proxmox cluster. In the Proxmox UI go to Datacenter → Cluster → “Create Cluster”, then on the second host “Join Cluster” (with the join information of the first). Then “Detect hosts” again.",
  "Dieser PC": "This PC",
+ "Dieser Zugang darf noch keine Server bestellen. Das Bestellen in Robot freischalten: Einstellungen → Webservice- und App-Einstellungen → Bestellungen. Ist es schon freigeschaltet, Benutzer und Passwort prüfen.": "Hetzner does not allow this login to order servers yet – enable ordering in Robot → Settings → Web service and app settings → Ordering. If it is enabled, check user and password",
  "Docker-Socket gibt es in Kubernetes nicht – ignoriert": "There is no Docker socket in Kubernetes – ignored",
  "Dokumente scannen und durchsuchen, Rezepte sammeln, Dateien und Kalender teilen.": "Scan and search documents, collect recipes, share files and calendars.",
  "Donnerstag": "Thursday",

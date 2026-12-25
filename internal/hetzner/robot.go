@@ -34,10 +34,14 @@ type APIError struct {
 	Status  int
 	Code    string
 	Message string
+	Path    string
 }
 
 func (e *APIError) Error() string {
 	switch {
+	case e.Status == http.StatusUnauthorized && strings.HasPrefix(e.Path, "/order/"):
+		// The same login works for everything else until ordering is enabled.
+		return "Hetzner does not allow this login to order servers yet – enable ordering in Robot → Settings → Web service and app settings → Ordering. If it is enabled, check user and password"
 	case e.Status == http.StatusUnauthorized:
 		return "Hetzner Robot rejected the login – check user and password of the web service (not your Hetzner account). Do not keep trying: after 3 failed logins Hetzner blocks your IP for 10 minutes"
 	case e.Code == "RATE_LIMIT_EXCEEDED":
@@ -124,7 +128,7 @@ func (c *Client) call(ctx context.Context, method, path string, form url.Values,
 		return fmt.Errorf("read Hetzner Robot answer: %w", err)
 	}
 	if resp.StatusCode/100 != 2 {
-		ae := &APIError{Status: resp.StatusCode, Code: "HTTP", Message: http.StatusText(resp.StatusCode)}
+		ae := &APIError{Status: resp.StatusCode, Code: "HTTP", Message: http.StatusText(resp.StatusCode), Path: path}
 		var e struct {
 			Error struct{ Code, Message string } `json:"error"`
 		}
