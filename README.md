@@ -1,98 +1,157 @@
-<div align="center">
+<p align="center">
+  <img src="docs/images/banner.en.png" alt="proxkube – Kubernetes for your Proxmox server">
+</p>
 
-# ⎈ proxkube
+<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a></p>
 
-**Kubernetes on Proxmox VE — fully automated.**
+<p align="center">
+  <a href="https://proxkube.dev/#windows"><b>Try the demo</b></a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#high-availability">High availability</a> ·
+  <a href="#on-a-hetzner-server">Hetzner</a> ·
+  <a href="desktop/README.md">Windows app</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
 
-From a bare Proxmox host to a production-ready cluster with TLS, SSO, monitoring and GitOps.<br>
-One Go binary, plus a Windows desktop app on top.
+## What is this?
 
-[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square&logo=go)](https://go.dev)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-latest%20stable-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](https://kubernetes.io)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+proxkube turns your Proxmox server into a Kubernetes cluster and installs your apps on it, with addresses, certificates, storage and backups.
+You use it as a Windows app, in the terminal or from your iPhone.
 
-[Website](https://proxkube.dev) · [Desktop app](desktop/README.md) · [Security](SECURITY.md)
+- **Does the whole way.** VMs, load balancers, Kubernetes, network and add-ons. After an interruption it continues where it stopped.
+- **Survives a failure.** Spread over several Proxmox hosts, the cluster keeps running when one of them fails, and one button tests that.
+- **Stays yours.** No account and no cloud service in between. proxkube talks to your Proxmox server and nothing else needs to run on it.
 
-</div>
+[![The Windows app: overview of a cluster](docs/images/desktop.jpg)](https://proxkube.dev/#windows)
 
----
+> [!NOTE]
+> **As of December 2026:** proxkube has set up a highly available cluster on three rented Hetzner servers, and it survived switching off all cluster VMs on one of them: the Kubernetes API was back after 7 seconds.
+> The Kubernetes upgrade, the return to an earlier state in GitOps and the automatic failure test have so far only been tested in simulation.
 
-## Features
+## What it does
 
-- **Fully automated** — cloud-init template, VMs, kubeadm, CNI (Flannel, Calico, Cilium), resumable if anything aborts
-- **High availability** — control planes, load-balancer pair and workers spread across several Proxmox hosts, with failover test
-- **iPhone app** — status, logs and push notifications on your home screen, over Tailscale: `proxkube addon install mobile`
-- **29 add-ons** — Traefik, cert-manager, Longhorn, Authentik, Vault, Grafana/Prometheus, ArgoCD, Harbor and more, each with ingress, DNS, TLS and SSO wired up
-- **App catalog** — Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home … or your own `docker-compose.yml`
-- **Your own Helm values** on top of everything proxkube generates
-- **Day-2 operations** — upgrades, certificate rotation, etcd/VM snapshots, backups, scaling, VM resize
-- **Hetzner (preview)** — turns a rented dedicated server from the rescue system into a finished cluster, and can order one
-- **Three ways to drive it** — Windows desktop app, interactive TUI, scriptable CLI
+| Cluster | Apps | Operation | Safety |
+|---|---|---|---|
+| VMs from one template | 29 add-ons, ready connected | Kubernetes upgrade, node by node | Backups with trial restore |
+| 1 or 3 control planes | App catalog: Jellyfin, Immich, Nextcloud … | Add, resize and remove workers | Certificates that renew themselves |
+| Load balancer pair | Your own `docker-compose.yml` | Health check with solutions | Single sign-on with Authentik |
+| Flannel, Calico or Cilium | Your own Helm values | GitOps with Argo CD | Security scan of all images |
 
-## Get started
+## From the server to the app
 
-**Windows:** download `ProxkubeDesktop-Setup.exe` from the [latest desktop release](https://github.com/MarcelSchindel/proxkube/releases) — the setup wizard does the rest. No admin rights needed.
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/images/step-1.jpg" alt="Step 1: prepare the server"><br><b>1. Prepare the server</b><br><sub>your own Proxmox, or a rented server</sub></td>
+<td align="center" width="25%"><img src="docs/images/step-2.jpg" alt="Step 2: create the VMs"><br><b>2. Create the VMs</b><br><sub>sized to fit your hardware</sub></td>
+<td align="center" width="25%"><img src="docs/images/step-3.jpg" alt="Step 3: start Kubernetes"><br><b>3. Start Kubernetes</b><br><sub>all nodes join by themselves</sub></td>
+<td align="center" width="25%"><img src="docs/images/step-4.jpg" alt="Step 4: install apps"><br><b>4. Install apps</b><br><sub>one click each</sub></td>
+</tr>
+</table>
 
-**Linux / CLI:**
+## Installation
 
-```bash
-curl -fsSL https://proxkube.dev/install.sh | sh
+You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses for the VMs. A domain (Cloudflare) and Tailscale are optional.
 
-proxkube init      # creates ~/.config/proxkube/proxkube.env (commented example)
-proxkube           # TUI: Settings › Config Editor, then Cluster Management › Install
-proxkube install   # or straight from the CLI
-```
+**Windows:** download **[ProxkubeDesktop-Setup.exe](https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe)** and follow the four steps under "Setup". No admin rights needed.
 
-## Usage
+**Linux:**
 
-```bash
-proxkube status                      # nodes, workloads, add-ons
-proxkube addon install traefik       # install an add-on
-proxkube addon values traefik        # show / override Helm values
-proxkube ha suggest --workers 3      # plan HA across Proxmox hosts
-proxkube help                        # all commands (--config <file> for other clusters)
-```
+    curl -fsSL https://proxkube.dev/install.sh | sh
+    proxkube init      # creates ~/.config/proxkube/proxkube.env
+    proxkube           # menu: edit the configuration, then install
 
-All options are documented in [`configs/proxkube.env.example`](configs/proxkube.env.example).
+**iPhone:** `proxkube addon install mobile` puts an app on your home screen, with status, logs and notifications. It is private, over Tailscale.
 
-## On a Hetzner server (preview)
+<img src="landing/img/phone-home.webp" alt="Overview on the iPhone" width="220"> <img src="landing/img/phone-proxmox.webp" alt="Proxmox hosts on the iPhone" width="220">
 
-> **Not affiliated with Hetzner.** proxkube is an independent open-source project. It is neither made, endorsed nor supported by Hetzner Online GmbH and only uses their public interfaces, with your own account. Orders and their costs are a matter between you and Hetzner. "Hetzner" is a trademark of its owner.
+<details>
+<summary><b>Commands for the terminal</b></summary>
 
-```bash
-export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'   # Robot → Settings → Web service
+    proxkube status                      # nodes, workloads, add-ons
+    proxkube addon install traefik       # install an add-on
+    proxkube addon values traefik        # show or override Helm values
+    proxkube etcd-snap create            # back up the cluster state
+    proxkube upgrade --plan              # what a Kubernetes upgrade would do
+    proxkube help                        # all commands
 
-proxkube hetzner servers                                  # what you already rent
-proxkube hetzner setup --server 1234567 --install         # ERASES it: Debian 13, Proxmox VE 9, cluster
+`--config <file>` selects another cluster. All options are explained in [`configs/proxkube.env.example`](configs/proxkube.env.example).
 
-proxkube hetzner offers --auction --min-ram 64 --ssd
-proxkube hetzner order --auction --product 2781001        # test only; --buy orders for real
-proxkube hetzner costs                                    # estimated costs so far
-```
+</details>
 
-**Several servers, highly available.** Three to eight servers at one location become one Proxmox cluster with one Kubernetes cluster on top; any one server may fail. They are joined through a private Hetzner vSwitch (free), and every public address leads to the whole cluster. New and not yet tested on real servers.
+## High availability
 
-```bash
-proxkube hetzner order --auction --product 2781001,2781002,2781003   # test; --buy orders all three after one confirmation
-proxkube hetzner setup --servers 1234567,1234568,1234569 --confirm <ip1>,<ip2>,<ip3> --replicated-storage --install   # ERASES them
-```
+![Setup of three servers in the Windows app](docs/images/setup.jpg)
 
-An order is sent once, after you have seen the price and typed the server name (the offer number in the auction). The server costs money until you cancel it in Robot; `proxkube destroy` only deletes the cluster. With `--cancel-after 4` it is cancelled automatically four hours after the delivery, which needs this computer to be running (see `proxkube hetzner cancel-due`). Ports 80, 443 and 6443 of the public address lead to the cluster, SSH accepts keys only. Not yet tested on a wide range of servers.
+With three Proxmox hosts, each one carries a control plane and a worker, and two load balancers share one address. Any one host may fail.
+With two hosts, a Raspberry Pi or mini PC gives the third vote.
 
-## Requirements
+    proxkube ha suggest --workers 3      # plan the VMs over your hosts
+    proxkube ha status                   # what the failure of each host would mean
+    proxkube ha test --all --yes         # act out the failures one after the other
 
-- Proxmox VE 7+ with an API token and SSH access (root)
-- A free IP range for the cluster VMs
-- Optional: a domain (Cloudflare DNS) for public URLs and Let's Encrypt, Tailscale for tailnet-only access
+> [!WARNING]
+> The failure test switches off cluster VMs hard, like a power cut. It starts them again and waits until everything is healthy before the next one, but apps are gone for short times.
 
-## Build from source
+## On a Hetzner server
 
-```bash
-git clone https://github.com/MarcelSchindel/proxkube && cd proxkube
-go build -o proxkube ./cmd/proxkube
-go test ./...
-```
+proxkube sets up rented dedicated servers from the rescue system: Debian 13, Proxmox VE 9 and the cluster. It can also order them, from the auction by the hour and with automatic cancellation. In the Windows app this is part of the setup.
+
+<details>
+<summary><b>In the terminal</b></summary>
+
+    export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'   # Robot → Settings → Web service
+
+    proxkube hetzner servers                                  # what you already rent
+    proxkube hetzner setup --server 1234567 --install         # ERASES it, then sets it up
+    proxkube hetzner setup --servers 1234567,1234568,1234569 --confirm <ip1>,<ip2>,<ip3> --replicated-storage --install
+
+    proxkube hetzner offers --auction --min-ram 64 --ssd
+    proxkube hetzner order --auction --product 2781001        # test only; --buy orders for real
+    proxkube hetzner costs                                    # estimated costs so far
+
+- An order is sent once, after you have seen the price and confirmed it by typing.
+- A server costs money until it is cancelled in Robot. `proxkube destroy` only deletes the cluster.
+- `--cancel-after 4` cancels four hours after the delivery. This computer has to be running for it.
+- Three to eight servers must be at one location. They are joined through a private Hetzner vSwitch (free).
+- Ports 80, 443 and 6443 lead to the cluster, SSH accepts keys only. The Proxmox interface on port 8006 can be reached from the internet, so set a long password.
+
+</details>
+
+> [!IMPORTANT]
+> **Not affiliated with Hetzner.** proxkube is an independent project, neither made, endorsed nor supported by Hetzner Online GmbH. It only uses their public interfaces, with your own account. Orders and their costs are a matter between you and Hetzner.
+
+## If something does not work
+
+- **"Health" → "Check everything"** in the Windows app, or `proxkube health`, names the cause and the solution.
+- The setup was interrupted: start it again, it continues where it stopped.
+- `proxkube doctor` checks access, storage, addresses and DNS before an installation.
+
+## What is where?
+
+| Folder | Content |
+|---|---|
+| `cmd/proxkube/` | commands and the menu for the terminal |
+| `internal/` | the engine: Proxmox, Kubernetes, add-ons, high availability, Hetzner |
+| `internal/mobile/` | the iPhone app |
+| `desktop/` | [Windows app](desktop/README.md) (WinUI 3) |
+| `configs/` | example configuration with all options |
+| `landing/` | the website [proxkube.dev](https://proxkube.dev) |
+
+## Building it yourself
+
+    git clone https://github.com/MarcelSchindel/proxkube
+    cd proxkube
+    go build -o proxkube ./cmd/proxkube
+    go test ./...
 
 ## License
 
-[MIT](LICENSE) — proxkube is an independent project, not affiliated with Proxmox Server Solutions GmbH, Hetzner Online GmbH or any other company mentioned here.
+[MIT](LICENSE). Included third-party parts keep their own licenses.
+
+---
+
+<p align="center">
+  <img src="docs/images/symbol.svg" alt="" width="56"><br>
+  <b>proxkube</b> by Marcel Schindel<br>
+  <sub>Private project, not affiliated with Proxmox Server Solutions GmbH, Hetzner Online GmbH or any other company mentioned here. All names and logos belong to their owners.</sub>
+</p>
