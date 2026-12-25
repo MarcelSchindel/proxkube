@@ -36,13 +36,4 @@ done
 echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-proxkube.conf
 sysctl -q -p /etc/sysctl.d/99-proxkube.conf
 netfilter-persistent save >/dev/null 2>&1
-# New disks are still being mirrored. Without a limit that takes most of their speed
-# while the VMs are created. Not permanent: full speed again after three hours or a restart.
-if grep -qE 'resync|recovery' /proc/mdstat 2>/dev/null; then
-  max=$(cat /proc/sys/dev/raid/speed_limit_max)
-  if echo 20000 > /proc/sys/dev/raid/speed_limit_max 2>/dev/null; then
-    systemd-run --quiet --on-active=3h --unit=proxkube-raid-speed bash -c "echo $max > /proc/sys/dev/raid/speed_limit_max" 2>/dev/null ||
-      echo "$max" > /proc/sys/dev/raid/speed_limit_max
-  fi
-fi
 echo "ready" >> /etc/proxkube-hetzner

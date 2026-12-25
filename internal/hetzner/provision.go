@@ -187,6 +187,9 @@ func (p *Provisioner) prepare(ctx context.Context, r Request) (Server, error) {
 			return srv, err
 		}
 	}
+	if _, err := p.runJob(ctx, "tune", script("tune", nil), 15*time.Minute); err != nil {
+		return srv, err
+	}
 	return srv, nil
 }
 
