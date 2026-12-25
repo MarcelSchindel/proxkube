@@ -26,7 +26,7 @@ chmod 0755 "$tmp"
 if [ -w "$dir" ]; then
   mv "$tmp" "$dir/proxkube"
 elif command -v sudo >/dev/null 2>&1; then
-  sudo mv "$tmp" "$dir/proxkube"
+  sudo install -m 0755 "$tmp" "$dir/proxkube"
 else
   echo "proxkube: no write access to $dir – set PROXKUBE_INSTALL_DIR to a directory in your PATH" >&2
   exit 1

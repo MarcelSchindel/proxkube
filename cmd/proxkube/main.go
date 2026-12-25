@@ -268,8 +268,7 @@ Other:
   version      Print version
 
 Update flags:
-  --watch-only     Only watch the Actions run, skip download
-  --download-only  Skip watching, download immediately`)
+  --force          Download again even if already up to date`)
 }
 
 // setValuesConfigPath tells the addon-values package which cluster config is in
