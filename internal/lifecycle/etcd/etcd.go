@@ -3,27 +3,41 @@
 package etcd
 
 import (
-	"context"
+	_ "embed"
+	"encoding/base64"
 	"fmt"
-	"os"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	"github.com/MarcelSchindel/proxkube/internal/core"
-	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
-// SnapshotEntry describes a single etcd snapshot file on the control-plane node.
+// SaveScript saves the etcd of the control plane it runs on. The schedule
+// (internal/addon/backup) uses it too.
+//
+//go:embed scripts/save.sh
+var SaveScript string
+
+// SaveScriptPath is where SaveScript lies on the control planes.
+const SaveScriptPath = "/usr/local/bin/proxkube-backup-etcd.sh"
+
+// vm runs a command on a control plane; tests replace it.
+var vm = sshpkg.VM
+
+var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*\.db$`)
+
+// SnapshotEntry describes an etcd snapshot and where its copies are.
 type SnapshotEntry struct {
 	Name    string
 	Size    int64
 	ModTime time.Time
+	On      []string // addresses of the control planes that have a copy
 }
 
 // SnapshotData holds the backup directory path and an ordered list of snapshots.
@@ -46,195 +60,181 @@ func rescueStrays(dir string) string {
 	return fmt.Sprintf(`for f in "$HOME"/%[1]setcd-snap-*.db; do if [ -f "$f" ]; then sudo mkdir -p %[2]s; sudo mv -n "$f" %[2]s/"${f##*/%[1]s}"; fi; done; `, strayPrefix, shellEscape(dir))
 }
 
-// GatherSnapshots lists snapshot files on the first control-plane node via SSH.
+// GatherSnapshots lists the snapshots on all control planes. Copies of one
+// snapshot have the same name. A control plane that does not answer is left
+// out as long as another one does.
 func GatherSnapshots(cfg core.Config) (SnapshotData, error) {
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	dir := cfg.ETCDBackupDir
-	if dir == "" {
-		dir = "/var/lib/etcd-backups"
+	dir, ips := backupDir(cfg), ControlPlanes(cfg)
+	outs, errs := onAll(ips, func(ip string) (string, error) {
+		return vm(cfg, ip, rescueStrays(dir)+fmt.Sprintf("sudo ls -1 --time-style='+%%s' -l %s 2>/dev/null || true", shellEscape(dir)))
+	})
+	byName := map[string]*SnapshotEntry{}
+	answered := 0
+	for i, ip := range ips {
+		if errs[i] != nil {
+			continue
+		}
+		answered++
+		for _, e := range parseList(outs[i]) {
+			known := byName[e.Name]
+			if known == nil {
+				known = &e
+				byName[e.Name] = known
+			}
+			known.On = append(known.On, ip)
+		}
 	}
-
-	out, err := sshpkg.VM(cfg, cp1, rescueStrays(dir)+fmt.Sprintf("sudo ls -1 --time-style='+%%s' -l %s 2>/dev/null || true", dir))
-	if err != nil {
-		return SnapshotData{}, fmt.Errorf("list snapshots on %s: %w", cp1, err)
+	if answered == 0 {
+		return SnapshotData{}, fmt.Errorf("list snapshots on %s: %w", ips[0], errs[0])
 	}
-
-	var entries []SnapshotEntry
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "total") {
-			continue
-		}
-		fields := strings.Fields(line)
-		// ls -l --time-style='+%s' fields: perms links owner group size epoch name
-		if len(fields) < 7 {
-			continue
-		}
-		name := fields[len(fields)-1]
-		if !strings.HasSuffix(name, ".db") {
-			continue
-		}
-		size, _ := strconv.ParseInt(fields[4], 10, 64)
-		epoch, _ := strconv.ParseInt(fields[5], 10, 64)
-		entries = append(entries, SnapshotEntry{
-			Name:    name,
-			Size:    size,
-			ModTime: time.Unix(epoch, 0),
-		})
+	entries := make([]SnapshotEntry, 0, len(byName))
+	for _, e := range byName {
+		entries = append(entries, *e)
 	}
 	sort.Slice(entries, func(i, j int) bool {
-		return entries[i].ModTime.After(entries[j].ModTime)
+		if !entries[i].ModTime.Equal(entries[j].ModTime) {
+			return entries[i].ModTime.After(entries[j].ModTime)
+		}
+		return entries[i].Name > entries[j].Name
 	})
 	return SnapshotData{BackupDir: dir, Snapshots: entries}, nil
 }
 
-// CreateSnapshot runs etcdctl snapshot save via kubectl exec into the etcd pod,
-// then moves the file to the backup directory on the host. Calls onLine for
-// live progress output.
+// parseList reads the output of ls -l --time-style=+%s:
+// perms links owner group size epoch name
+func parseList(out string) []SnapshotEntry {
+	var entries []SnapshotEntry
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 7 || !strings.HasSuffix(fields[len(fields)-1], ".db") {
+			continue
+		}
+		size, _ := strconv.ParseInt(fields[4], 10, 64)
+		epoch, _ := strconv.ParseInt(fields[5], 10, 64)
+		entries = append(entries, SnapshotEntry{Name: fields[len(fields)-1], Size: size, ModTime: time.Unix(epoch, 0)})
+	}
+	return entries
+}
+
+// CreateSnapshot saves etcd on every control plane, each one its own copy.
+// One copy is enough for success, the missing ones are named.
 func CreateSnapshot(cfg core.Config, onLine func(string)) error {
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	dir := cfg.ETCDBackupDir
-	if dir == "" {
-		dir = "/var/lib/etcd-backups"
-	}
-	snapName := fmt.Sprintf("etcd-snap-%s.db", time.Now().UTC().Format("20060102-150405"))
-	snapPath := remotePath(dir, snapName)
-
-	onLine("→ Locating etcd pod…")
-	client, err := core.NewK8sClient(cfg)
-	if err != nil {
-		return fmt.Errorf("k8s client: %w", err)
-	}
-	listCtx, listCancel := context.WithTimeout(context.Background(), 15*time.Second)
-	pods, err := client.CoreV1().Pods("kube-system").List(listCtx, metav1.ListOptions{
-		LabelSelector: "component=etcd",
+	dir, ips := backupDir(cfg), ControlPlanes(cfg)
+	name := fmt.Sprintf("etcd-snap-%s.db", time.Now().UTC().Format("20060102-150405"))
+	onLine(fmt.Sprintf("→ Saving %s on %s", remotePath(dir, name), strings.Join(ips, ", ")))
+	outs, errs := onAll(ips, func(ip string) (string, error) {
+		return vm(cfg, ip, upload(SaveScript, SaveScriptPath)+fmt.Sprintf(" && sudo %s %s 0 %s 2>&1", SaveScriptPath, shellEscape(dir), name))
 	})
-	listCancel()
+	saved := 0
+	for i, ip := range ips {
+		if errs[i] == nil {
+			saved++
+			onLine("  ✓ " + ip)
+			continue
+		}
+		onLine(fmt.Sprintf("  ⚠ %s: no copy: %s", ip, reason(outs[i], errs[i])))
+	}
+	if saved == 0 {
+		return fmt.Errorf("etcd snapshot: %s", reason(outs[0], errs[0]))
+	}
+	onLine(fmt.Sprintf("✓ Snapshot saved: %s (%d of %d control planes)", name, saved, len(ips)))
+	return nil
+}
+
+// DeleteSnapshot removes all copies of a snapshot.
+func DeleteSnapshot(cfg core.Config, snapName string) error {
+	entry, dir, err := find(cfg, snapName)
 	if err != nil {
-		return fmt.Errorf("find etcd pod: %w", err)
+		return err
 	}
-	if len(pods.Items) == 0 {
-		return fmt.Errorf("no etcd pod found in kube-system (label component=etcd)")
-	}
-	etcdPod := pods.Items[0].Name
-	onLine(fmt.Sprintf("  pod: %s", etcdPod))
-
-	if _, err := sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo mkdir -p %s", dir)); err != nil {
-		return fmt.Errorf("mkdir %s: %w", dir, err)
-	}
-
-	// /var/lib/etcd is bind-mounted from the host into the etcd container;
-	// a file written there inside the pod is immediately visible on the host.
-	tmpSnap := "/var/lib/etcd/" + snapName
-	etcdctlArgs := []string{
-		"exec", "-n", "kube-system", etcdPod, "--",
-		"etcdctl",
-		"--endpoints=https://127.0.0.1:2379",
-		"--cacert=/etc/kubernetes/pki/etcd/ca.crt",
-		"--cert=/etc/kubernetes/pki/etcd/server.crt",
-		"--key=/etc/kubernetes/pki/etcd/server.key",
-		"snapshot", "save", tmpSnap,
-	}
-
-	onLine(fmt.Sprintf("→ Saving to %s on %s", snapPath, cp1))
-	out, err := kctl.Run(cfg, etcdctlArgs...)
-	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
-		if l != "" {
-			onLine("  " + l)
+	outs, errs := onAll(entry.On, func(ip string) (string, error) {
+		return vm(cfg, ip, "sudo rm -f "+shellEscape(remotePath(dir, snapName)))
+	})
+	for i, err := range errs {
+		if err != nil {
+			return fmt.Errorf("%s was not deleted on %s: %s", snapName, entry.On[i], reason(outs[i], err))
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("etcdctl snapshot save: %w", err)
-	}
-
-	if _, err := sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo mv %s %s", tmpSnap, snapPath)); err != nil {
-		return fmt.Errorf("move snapshot to %s: %w", dir, err)
-	}
-
-	if szOut, szErr := sshpkg.VM(cfg, cp1, fmt.Sprintf("ls -lh %s", snapPath)); szErr == nil {
-		onLine("  " + strings.TrimSpace(szOut))
-	}
-
-	onLine(fmt.Sprintf("✓ Snapshot saved: %s", snapName))
 	return nil
 }
 
-// DeleteSnapshot removes a snapshot file on the first control-plane node.
-func DeleteSnapshot(cfg core.Config, snapName string) error {
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	dir := cfg.ETCDBackupDir
-	if dir == "" {
-		dir = "/var/lib/etcd-backups"
+// find looks a snapshot up by name; an empty name picks the newest.
+func find(cfg core.Config, name string) (SnapshotEntry, string, error) {
+	if name != "" && !validName.MatchString(name) {
+		return SnapshotEntry{}, "", fmt.Errorf("invalid snapshot name: %q", name)
 	}
-	if !strings.HasSuffix(snapName, ".db") || strings.ContainsAny(snapName, "/\\") {
-		return fmt.Errorf("invalid snapshot name: %q", snapName)
+	data, err := GatherSnapshots(cfg)
+	if err != nil {
+		return SnapshotEntry{}, "", err
 	}
-	file := shellEscape(remotePath(dir, snapName))
-	if _, err := sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo test -f %s && sudo rm -f %s", file, file)); err != nil {
-		return fmt.Errorf("%s was not deleted: %w", snapName, err)
+	for _, e := range data.Snapshots {
+		if name == "" || e.Name == name {
+			return e, data.BackupDir, nil
+		}
 	}
-	return nil
+	if name == "" {
+		return SnapshotEntry{}, "", fmt.Errorf("no etcd snapshot found in %s — create one first (etcd-snap create)", data.BackupDir)
+	}
+	return SnapshotEntry{}, "", fmt.Errorf("snapshot %s not found in %s", name, data.BackupDir)
 }
 
-// RestoreSnapshot rolls the cluster state back to a previously-taken snapshot.
-// DESTRUCTIVE: anything written after the snapshot time is lost.
-// Only supports single-CP clusters; returns an error for multi-CP.
-func RestoreSnapshot(cfg core.Config, snapName string, onLine func(string)) error {
-	if snapName == "" {
-		return fmt.Errorf("snapshot name is required")
+// ControlPlanes returns the addresses of the control-plane VMs. External ones
+// are not among them: proxkube has no SSH access there.
+func ControlPlanes(cfg core.Config) []string {
+	ips := make([]string, max(cfg.CPCount, 1))
+	for i := range ips {
+		ips[i] = core.IncrementIPv4(cfg.CPIPStart, i)
 	}
-	if !strings.HasSuffix(snapName, ".db") || strings.ContainsAny(snapName, "/\\") {
-		return fmt.Errorf("invalid snapshot name: %q", snapName)
-	}
-	if cfg.CPCount > 1 {
-		return fmt.Errorf("multi-control-plane restore is not yet automated (CPCount=%d)\n"+
-			"Please follow the upstream runbook:\n"+
-			"  https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#restoring-an-etcd-cluster",
-			cfg.CPCount)
-	}
+	return ips
+}
 
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	dir := cfg.ETCDBackupDir
-	if dir == "" {
-		dir = "/var/lib/etcd-backups"
+func backupDir(cfg core.Config) string {
+	if cfg.ETCDBackupDir == "" {
+		return "/var/lib/etcd-backups"
 	}
-	snapPath := remotePath(dir, snapName)
-	ts := time.Now().UTC().Format("20060102-150405")
+	return cfg.ETCDBackupDir
+}
 
-	etcdImage, host, err := restoreProbe(cfg, cp1, snapPath, onLine)
-	if err != nil {
-		return err
+// onAll runs f for all addresses at the same time.
+func onAll(ips []string, f func(ip string) (string, error)) ([]string, []error) {
+	outs, errs := make([]string, len(ips)), make([]error, len(ips))
+	var wg sync.WaitGroup
+	for i, ip := range ips {
+		wg.Go(func() { outs[i], errs[i] = f(ip) })
 	}
+	wg.Wait()
+	return outs, errs
+}
 
-	apiBak := fmt.Sprintf("/tmp/kube-apiserver.yaml.prerestore-%s", ts)
-	etcdBak := fmt.Sprintf("/tmp/etcd.yaml.prerestore-%s", ts)
-	dataBak := fmt.Sprintf("/var/lib/etcd-prerestore-%s", ts)
+// upload is a shell snippet that puts a script on the node.
+func upload(script, to string) string {
+	return fmt.Sprintf("echo '%s' | base64 -d | sudo tee %s >/dev/null && sudo chmod 755 %s", base64.StdEncoding.EncodeToString([]byte(script)), to, to)
+}
 
-	if err := restoreStopAndRestore(cfg, cp1, dir, snapName, etcdImage, host, ts, apiBak, etcdBak, dataBak, onLine); err != nil {
-		return err
+// reason is the last line a command printed, or its error when it printed none.
+func reason(out string, err error) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
+		return last
 	}
-	return restoreRestartAndWait(cfg, cp1, snapName, apiBak, etcdBak, dataBak, onLine)
+	return err.Error()
 }
 
 // VerifySnapshot proves that a snapshot can actually be restored: it prints
 // `etcdutl snapshot status` and restores the file into a throw-away data dir
-// under /tmp on the first control plane (the live etcd is not touched), then
+// under /tmp on a control plane that has it (the live etcd is not touched), then
 // deletes that dir. An empty snapName picks the newest snapshot.
 func VerifySnapshot(cfg core.Config, snapName string, onLine func(string)) error {
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	data, err := GatherSnapshots(cfg)
+	entry, dir, err := find(cfg, snapName)
 	if err != nil {
 		return err
 	}
-	if snapName == "" {
-		if len(data.Snapshots) == 0 {
-			return fmt.Errorf("no etcd snapshot found in %s — create one first (etcd-snap create)", data.BackupDir)
-		}
-		snapName = data.Snapshots[0].Name
-	}
-	etcdImage, _, err := restoreProbe(cfg, cp1, remotePath(data.BackupDir, snapName), onLine)
-	if err != nil {
-		return err
+	snapName = entry.Name
+	cp := entry.On[0]
+	onLine(fmt.Sprintf("→ Checking %s on %s…", remotePath(dir, snapName), cp))
+	etcdImage, err := vm(cfg, cp, "sudo awk '/image:/ {print $2; exit}' /etc/kubernetes/manifests/etcd.yaml")
+	if etcdImage = strings.TrimSpace(etcdImage); err != nil || etcdImage == "" {
+		return fmt.Errorf("could not determine etcd image from /etc/kubernetes/manifests/etcd.yaml on %s", cp)
 	}
 	ts := time.Now().UTC().Format("20060102-150405")
 	target := "/tmp/proxkube-etcd-verify-" + ts
@@ -243,10 +243,10 @@ func VerifySnapshot(cfg core.Config, snapName string, onLine func(string)) error
 			"--mount type=bind,src=%s,dst=/backups,options=rbind:ro "+
 			"--mount type=bind,src=/tmp,dst=/hosttmp,options=rbind:rw "+
 			"%s proxkube-etcd-verify-%s-%s etcdutl %s",
-			shellEscape(data.BackupDir), shellEscape(etcdImage), label, ts, etcdutlArgs)
-		return sshpkg.VM(cfg, cp1, cmd)
+			shellEscape(dir), shellEscape(etcdImage), label, ts, etcdutlArgs)
+		return vm(cfg, cp, cmd)
 	}
-	defer func() { _, _ = sshpkg.VM(cfg, cp1, "sudo rm -rf "+shellEscape(target)) }()
+	defer func() { _, _ = vm(cfg, cp, "sudo rm -rf "+shellEscape(target)) }()
 
 	onLine("→ etcdutl snapshot status…")
 	out, err := run("status", "snapshot status /backups/"+shellEscape(snapName)+" -w table")
@@ -267,147 +267,6 @@ func VerifySnapshot(cfg core.Config, snapName string, onLine func(string)) error
 		return fmt.Errorf("test restore failed — this snapshot is NOT usable: %w", err)
 	}
 	onLine(fmt.Sprintf("✓ Snapshot %s is readable and restorable.", snapName))
-	return nil
-}
-
-func restoreProbe(cfg core.Config, cp1, snapPath string, onLine func(string)) (etcdImage, host string, err error) {
-	onLine(fmt.Sprintf("→ Verifying snapshot on %s…", cp1))
-	if _, err = sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo test -f %s", shellEscape(snapPath))); err != nil {
-		return "", "", fmt.Errorf("snapshot file %s not found on %s: %w", snapPath, cp1, err)
-	}
-	onLine("  ✓ " + snapPath)
-
-	onLine("→ Reading etcd container image from kubeadm manifest…")
-	imgOut, err := sshpkg.VM(cfg, cp1,
-		"sudo awk '/image:/ {print $2; exit}' /etc/kubernetes/manifests/etcd.yaml")
-	if err != nil {
-		return "", "", fmt.Errorf("read etcd manifest: %w", err)
-	}
-	etcdImage = strings.TrimSpace(imgOut)
-	if etcdImage == "" {
-		return "", "", fmt.Errorf("could not determine etcd image from /etc/kubernetes/manifests/etcd.yaml")
-	}
-	onLine("  image: " + etcdImage)
-
-	hostOut, err := sshpkg.VM(cfg, cp1, "hostname")
-	if err != nil {
-		return "", "", fmt.Errorf("get hostname: %w", err)
-	}
-	host = strings.TrimSpace(hostOut)
-	if host == "" {
-		return "", "", fmt.Errorf("empty hostname returned from %s", cp1)
-	}
-	onLine("  member: " + host)
-	return etcdImage, host, nil
-}
-
-func restoreStopAndRestore(cfg core.Config, cp1, dir, snapName, etcdImage, host, ts, apiBak, etcdBak, dataBak string, onLine func(string)) error {
-	onLine("→ Stopping kube-apiserver (moving manifest aside)…")
-	if _, err := sshpkg.VM(cfg, cp1,
-		fmt.Sprintf("sudo mv /etc/kubernetes/manifests/kube-apiserver.yaml %s", shellEscape(apiBak))); err != nil {
-		return fmt.Errorf("move apiserver manifest: %w", err)
-	}
-
-	onLine("→ Stopping etcd (moving manifest aside)…")
-	if _, err := sshpkg.VM(cfg, cp1,
-		fmt.Sprintf("sudo mv /etc/kubernetes/manifests/etcd.yaml %s", shellEscape(etcdBak))); err != nil {
-		_, _ = sshpkg.VM(cfg, cp1,
-			fmt.Sprintf("sudo mv %s /etc/kubernetes/manifests/kube-apiserver.yaml", shellEscape(apiBak)))
-		return fmt.Errorf("move etcd manifest: %w", err)
-	}
-
-	onLine("→ Waiting for apiserver + etcd containers to exit…")
-	if _, err := sshpkg.VM(cfg, cp1,
-		"for i in $(seq 1 60); do "+
-			"ps=$(sudo crictl ps --name 'etcd|kube-apiserver' 2>/dev/null | tail -n +2); "+
-			"if [ -z \"$ps\" ]; then echo stopped; exit 0; fi; "+
-			"sleep 1; done; echo timeout; exit 1"); err != nil {
-		return fmt.Errorf("apiserver/etcd did not stop within 60s: %w", err)
-	}
-
-	onLine(fmt.Sprintf("→ Moving /var/lib/etcd → %s", dataBak))
-	if _, err := sshpkg.VM(cfg, cp1,
-		fmt.Sprintf("sudo mv /var/lib/etcd %s", shellEscape(dataBak))); err != nil {
-		return fmt.Errorf("back up existing etcd data dir: %w", err)
-	}
-
-	onLine("→ Running etcdutl snapshot restore via ctr…")
-	restoreCmd := fmt.Sprintf(
-		"sudo ctr -n k8s.io run --rm "+
-			"--mount type=bind,src=%s,dst=/backups,options=rbind:ro "+
-			"--mount type=bind,src=/var/lib,dst=/hostvar-lib,options=rbind:rw "+
-			"%s proxkube-etcd-restore-%s "+
-			"etcdutl snapshot restore /backups/%s "+
-			"--name %s "+
-			"--initial-cluster %s=https://%s:2380 "+
-			"--initial-advertise-peer-urls https://%s:2380 "+
-			"--data-dir /hostvar-lib/etcd",
-		shellEscape(dir), shellEscape(etcdImage), ts,
-		shellEscape(snapName), shellEscape(host),
-		shellEscape(host), cp1, cp1,
-	)
-	out, err := sshpkg.VM(cfg, cp1, restoreCmd)
-	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
-		if l != "" {
-			onLine("  " + l)
-		}
-	}
-	if err != nil {
-		fmt.Fprintf(os.Stderr,
-			"\nThe etcd manifest is at %s and /var/lib/etcd backup is at %s.\nFollow the upstream runbook to recover manually.\n",
-			etcdBak, dataBak)
-		return fmt.Errorf("etcdutl snapshot restore: %w", err)
-	}
-
-	if _, err := sshpkg.VM(cfg, cp1,
-		"sudo chown -R root:root /var/lib/etcd && sudo chmod 700 /var/lib/etcd"); err != nil {
-		return fmt.Errorf("fix /var/lib/etcd perms: %w", err)
-	}
-	return nil
-}
-
-func restoreRestartAndWait(cfg core.Config, cp1, snapName, apiBak, etcdBak, dataBak string, onLine func(string)) error {
-	onLine("→ Restarting etcd static pod…")
-	if _, err := sshpkg.VM(cfg, cp1,
-		fmt.Sprintf("sudo mv %s /etc/kubernetes/manifests/etcd.yaml", shellEscape(etcdBak))); err != nil {
-		return fmt.Errorf("restore etcd manifest: %w", err)
-	}
-
-	onLine("→ Waiting for etcd to become healthy…")
-	if _, err := sshpkg.VM(cfg, cp1,
-		"for i in $(seq 1 120); do "+
-			"if sudo crictl ps --name etcd 2>/dev/null | tail -n +2 | grep -q Running; then echo up; exit 0; fi; "+
-			"sleep 1; done; echo timeout; exit 1"); err != nil {
-		return fmt.Errorf("etcd did not come up within 120s: %w", err)
-	}
-
-	onLine("→ Restarting kube-apiserver…")
-	if _, err := sshpkg.VM(cfg, cp1,
-		fmt.Sprintf("sudo mv %s /etc/kubernetes/manifests/kube-apiserver.yaml", shellEscape(apiBak))); err != nil {
-		return fmt.Errorf("restore apiserver manifest: %w", err)
-	}
-
-	onLine("→ Waiting for API server to respond…")
-	ok := false
-	client, cErr := core.NewK8sClient(cfg)
-	for i := 0; cErr == nil && i < 60; i++ {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_, perr := client.Discovery().RESTClient().Get().AbsPath("/healthz").DoRaw(ctx)
-		cancel()
-		if perr == nil {
-			ok = true
-			break
-		}
-		time.Sleep(2 * time.Second)
-	}
-	if !ok {
-		return fmt.Errorf("API server did not respond to /healthz within 120s")
-	}
-
-	onLine("")
-	onLine(fmt.Sprintf("✓ etcd restored from %s", snapName))
-	onLine(fmt.Sprintf("  previous data dir moved to %s on %s", dataBak, cp1))
-	onLine("  pod state may take 1-2 minutes to reconcile.")
 	return nil
 }
 

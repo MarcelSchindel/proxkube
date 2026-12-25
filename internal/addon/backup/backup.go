@@ -10,6 +10,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/install"
+	"github.com/MarcelSchindel/proxkube/internal/lifecycle/etcd"
 )
 
 // ── deps ──────────────────────────────────────────────────────────────────────
@@ -58,44 +59,10 @@ type Status struct {
 	Err        string // non-empty if probing failed
 }
 
-// etcd and VM scripts are kept in one place and installed idempotently.
+// The scripts (the one for etcd is etcd.SaveScript) are kept in one place and installed idempotently.
 // They are deliberately self-contained — no dependency on proxkube itself
 // being present on the node, so cron keeps working after a proxkube upgrade
 // or even if the binary is removed.
-
-const etcdBackupScript = `#!/usr/bin/env bash
-# proxkube-backup-etcd.sh  — managed by proxkube, do not edit
-set -euo pipefail
-
-BACKUP_DIR="${1:-/var/lib/etcd-backups}"
-RETENTION="${2:-7}"
-NAME="etcd-snap-$(date -u +%Y%m%d-%H%M%S).db"
-TMP="/var/lib/etcd/${NAME}"
-
-POD=$(kubectl -n kube-system get pods -l component=etcd -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
-if [ -z "${POD}" ]; then
-  echo "$(date -u +%FT%TZ)  ERROR: no etcd pod found" >&2
-  exit 1
-fi
-
-echo "$(date -u +%FT%TZ)  saving ${NAME} via ${POD}"
-kubectl -n kube-system exec "${POD}" -- etcdctl \
-  --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
-  --cert=/etc/kubernetes/pki/etcd/server.crt \
-  --key=/etc/kubernetes/pki/etcd/server.key \
-  snapshot save "${TMP}"
-
-mkdir -p "${BACKUP_DIR}"
-mv "${TMP}" "${BACKUP_DIR}/${NAME}"
-echo "$(date -u +%FT%TZ)  saved ${BACKUP_DIR}/${NAME}"
-
-# retention — keep ${RETENTION} newest, rm the rest
-cd "${BACKUP_DIR}"
-ls -1t etcd-snap-*.db 2>/dev/null | tail -n +$((RETENTION + 1)) | while read -r f; do
-  rm -f -- "${f}" && echo "$(date -u +%FT%TZ)  removed ${f}"
-done
-`
 
 const vmBackupScript = `#!/usr/bin/env bash
 # proxkube-backup-vm.sh  — managed by proxkube, do not edit
@@ -142,7 +109,7 @@ done
 // ── install / remove ──────────────────────────────────────────────────────────
 
 const (
-	etcdScriptRemotePath = "/usr/local/bin/proxkube-backup-etcd.sh"
+	etcdScriptRemotePath = etcd.SaveScriptPath
 	EtcdCronRemotePath   = "/etc/cron.d/proxkube-backup-etcd"
 	etcdLogRemotePath    = "/var/log/proxkube-backup-etcd.log"
 
@@ -151,7 +118,8 @@ const (
 	vmLogRemotePath    = "/var/log/proxkube-backup-vm.log"
 )
 
-// ApplyEtcdSchedule installs the script + /etc/cron.d entry on cp-1.
+// ApplyEtcdSchedule installs the script + /etc/cron.d entry on every control
+// plane: each one saves its own etcd, so backups survive the loss of a host.
 // schedule must be a valid 5-field cron expression (minute hour dom month dow).
 func ApplyEtcdSchedule(deps Deps, cfg core.Config, schedule string, retention int, onLine func(string)) error {
 	if err := ValidateCronExpr(schedule); err != nil {
@@ -160,36 +128,34 @@ func ApplyEtcdSchedule(deps Deps, cfg core.Config, schedule string, retention in
 	if retention < 1 {
 		return fmt.Errorf("retention must be ≥ 1 (got %d)", retention)
 	}
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
 	dir := cfg.ETCDBackupDir
 	if dir == "" {
 		dir = "/var/lib/etcd-backups"
-	}
-
-	onLine(fmt.Sprintf("→ Writing %s on %s", etcdScriptRemotePath, cp1))
-	if err := deps.WriteRemoteFile(cfg, cp1, etcdScriptRemotePath, etcdBackupScript, "755"); err != nil {
-		return fmt.Errorf("write script: %w", err)
 	}
 	cronLine := fmt.Sprintf(
 		"SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"+
 			"%s root %s %s %d >> %s 2>&1\n",
 		schedule, etcdScriptRemotePath, dir, retention, etcdLogRemotePath)
-
-	onLine(fmt.Sprintf("→ Writing %s", EtcdCronRemotePath))
-	if err := deps.WriteRemoteFile(cfg, cp1, EtcdCronRemotePath, cronLine, "644"); err != nil {
-		return fmt.Errorf("write cron: %w", err)
+	for _, ip := range etcd.ControlPlanes(cfg) {
+		onLine(fmt.Sprintf("→ Writing %s and %s on %s", etcdScriptRemotePath, EtcdCronRemotePath, ip))
+		if err := deps.WriteRemoteFile(cfg, ip, etcdScriptRemotePath, etcd.SaveScript, "755"); err != nil {
+			return fmt.Errorf("write script on %s: %w", ip, err)
+		}
+		if err := deps.WriteRemoteFile(cfg, ip, EtcdCronRemotePath, cronLine, "644"); err != nil {
+			return fmt.Errorf("write cron on %s: %w", ip, err)
+		}
 	}
 	onLine("✓ etcd backup schedule installed")
 	return nil
 }
 
-// RemoveEtcdSchedule removes the /etc/cron.d entry from cp-1 (script is kept).
+// RemoveEtcdSchedule removes the /etc/cron.d entry from all control planes (script is kept).
 func RemoveEtcdSchedule(deps Deps, cfg core.Config, onLine func(string)) error {
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	onLine(fmt.Sprintf("→ Removing %s on %s", EtcdCronRemotePath, cp1))
-	_, err := deps.VMSSh(cfg, cp1, fmt.Sprintf("sudo rm -f %s", install.ShellEscape(EtcdCronRemotePath)))
-	if err != nil {
-		return err
+	for _, ip := range etcd.ControlPlanes(cfg) {
+		onLine(fmt.Sprintf("→ Removing %s on %s", EtcdCronRemotePath, ip))
+		if _, err := deps.VMSSh(cfg, ip, "sudo rm -f "+install.ShellEscape(EtcdCronRemotePath)); err != nil {
+			return fmt.Errorf("%s: %w", ip, err)
+		}
 	}
 	onLine("✓ etcd backup schedule removed (script kept at " + etcdScriptRemotePath + ")")
 	return nil
@@ -240,18 +206,37 @@ func RemoveVMSchedule(deps Deps, cfg core.Config, onLine func(string)) error {
 
 // GatherSchedule returns the current state of both backup schedules.
 func GatherSchedule(deps Deps, cfg core.Config) ([]Status, error) {
-	var out []Status
-
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	out = append(out, probeStatus(
-		KindEtcd, "cp-1 "+cp1, EtcdCronRemotePath, etcdScriptRemotePath,
-		func(cmd string) (string, error) { return deps.VMSSh(cfg, cp1, cmd) },
-	))
-	out = append(out, probeStatus(
+	return []Status{gatherEtcd(deps, cfg), probeStatus(
 		KindVM, "pve "+cfg.ProxmoxHost, VMCronRemotePath, vmScriptRemotePath,
 		func(cmd string) (string, error) { return deps.PVESSh(cfg, cmd) },
-	))
-	return out, nil
+	)}, nil
+}
+
+// gatherEtcd reads the etcd schedule from all control planes. A schedule that
+// an older version put on the first one only is reported as incomplete.
+func gatherEtcd(deps Deps, cfg core.Config) Status {
+	var out Status
+	missing := 0
+	for i, ip := range etcd.ControlPlanes(cfg) {
+		s := probeStatus(KindEtcd, fmt.Sprintf("cp-%d %s", i+1, ip), EtcdCronRemotePath, etcdScriptRemotePath,
+			func(cmd string) (string, error) { return deps.VMSSh(cfg, ip, cmd) })
+		if s.Err == "" && !s.Installed {
+			missing++
+		}
+		switch {
+		case i == 0:
+			out = s
+		case s.Installed && !out.Installed:
+			s.Err = out.Err
+			out = s
+		case out.Err == "" && s.Err != "":
+			out.Err = s.Host + ": " + s.Err
+		}
+	}
+	if out.Installed && missing > 0 && out.Err == "" {
+		out.Err = "The etcd schedule does not run on every control plane yet. Save it again."
+	}
+	return out
 }
 
 func probeStatus(kind Kind, host, cronPath, scriptPath string,

@@ -132,6 +132,32 @@ func VMStream(ctx context.Context, cfg core.Config, ip, remoteCommand string, on
 	return <-doneCh
 }
 
+// Pipe streams the output of fromCmd on one VM into toCmd on another one. The
+// VMs have no access to each other, the data takes the way over this computer.
+func Pipe(cfg core.Config, fromIP, fromCmd, toIP, toCmd string) error {
+	var fromErr, toErr strings.Builder
+	from := exec.Command("ssh", append(VMOptions(cfg, fromIP), fromCmd)...)
+	to := exec.Command("ssh", append(VMOptions(cfg, toIP), toCmd)...)
+	from.Stderr, to.Stderr = &fromErr, &toErr
+	r, err := from.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	to.Stdin = r
+	if err := from.Start(); err != nil {
+		return err
+	}
+	toResult := to.Run()
+	_ = r.Close() // ends the sender when the receiver gave up
+	if err := from.Wait(); err != nil && toResult == nil {
+		return fmt.Errorf("%s: %w: %s", fromIP, err, strings.TrimSpace(fromErr.String()))
+	}
+	if toResult != nil {
+		return fmt.Errorf("%s: %w: %s", toIP, toResult, strings.TrimSpace(toErr.String()))
+	}
+	return nil
+}
+
 // ── low-level helpers ─────────────────────────────────────────────────────────
 
 func runArgs(args []string) (string, error) { return runArgsCtx(context.Background(), args) }

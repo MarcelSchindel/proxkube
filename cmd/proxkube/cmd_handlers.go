@@ -114,14 +114,14 @@ func listEtcdSnapshots(cfg runtimeConfig, asJSON bool) error {
 	if asJSON {
 		out := make([]map[string]any, 0, len(data.Snapshots))
 		for _, s := range data.Snapshots {
-			out = append(out, map[string]any{"name": s.Name, "size": s.Size, "time": s.ModTime.Unix()})
+			out = append(out, map[string]any{"name": s.Name, "size": s.Size, "time": s.ModTime.Unix(), "copies": len(s.On)})
 		}
 		return printJSON(out)
 	}
 	for _, s := range data.Snapshots {
-		fmt.Printf("%-50s  %s  %s\n", s.Name,
+		fmt.Printf("%-50s  %s  %s  on %d of %d control planes\n", s.Name,
 			s.ModTime.Local().Format("2006-01-02 15:04:05"),
-			fmtBytes(uint64(s.Size)))
+			fmtBytes(uint64(s.Size)), len(s.On), max(cfg.CPCount, 1))
 	}
 	return nil
 }

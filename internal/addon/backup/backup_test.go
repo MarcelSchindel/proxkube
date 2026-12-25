@@ -500,3 +500,25 @@ func TestKindString(t *testing.T) {
 		t.Errorf("Kind(99).String() = %q, want %q", s, "?")
 	}
 }
+
+func TestEtcdScheduleOnEveryControlPlane(t *testing.T) {
+	cfg := testConfig()
+	cfg.CPCount = 3
+	md := newMockDeps()
+	if err := ApplyEtcdSchedule(md.deps(), cfg, "0 3 * * *", 7, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	for _, ip := range []string{"10.0.0.1", "10.0.0.2", "10.0.0.3"} {
+		if md.files[ip+":"+EtcdCronRemotePath] == "" || md.files[ip+":"+etcdScriptRemotePath] == "" {
+			t.Errorf("%s has no schedule", ip)
+		}
+	}
+	cron := md.files["10.0.0.1:"+EtcdCronRemotePath]
+	for want, resp := range map[string][]string{"": {cron, cron, cron}, "Save it again": {cron, "__absent__", "__absent__"}} {
+		md.vmProbeResp, md.pveProbeResp = resp, []string{"__absent__"}
+		st, _ := GatherSchedule(md.deps(), cfg)
+		if !st[0].Installed || st[0].Retention != 7 || (st[0].Err == "") != (want == "") || !strings.Contains(st[0].Err, want) {
+			t.Errorf("status = %+v", st[0])
+		}
+	}
+}
