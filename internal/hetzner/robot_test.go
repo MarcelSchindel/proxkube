@@ -278,6 +278,20 @@ func TestWrongLoginIsTriedOnce(t *testing.T) {
 	}
 }
 
+// Without ordering enabled Hetzner answers 401 to a correct login, but only below /order.
+func TestOrderingNotEnabledIsNotAWrongPassword(t *testing.T) {
+	f, o := startRobot(t)
+	f.fail401 = true
+	if _, err := o.Client.Offers(context.Background(), true); err == nil || !strings.Contains(err.Error(), "enable ordering") {
+		t.Errorf("offers: err = %v", err)
+	}
+	_, o = startRobot(t)
+	o.Client.password = "wrong"
+	if _, err := o.Client.Servers(context.Background()); err == nil || !strings.Contains(err.Error(), "rejected the login") {
+		t.Errorf("servers: err = %v", err)
+	}
+}
+
 func TestClientRefusesPlainHTTP(t *testing.T) {
 	if _, err := NewClient("http://robot.example.net", "a", "b"); err == nil {
 		t.Error("login would be sent unencrypted")
