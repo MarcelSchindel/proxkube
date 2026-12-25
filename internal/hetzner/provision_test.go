@@ -136,6 +136,23 @@ func TestProvisionFromScratch(t *testing.T) {
 	}
 }
 
+func TestProvisionEvents(t *testing.T) {
+	_, p, _ := newProvisioner(t, &fakeServer{system: "other"})
+	var events []string
+	p.Emit = func(e Event) {
+		events = append(events, e.ID)
+		if e.ID == "facts" && (e.Threads != 12 || e.RAMGB != 63 || len(e.Disks) != 2) {
+			t.Errorf("facts = %+v", e)
+		}
+	}
+	if _, err := p.Run(context.Background(), Request{Server: 7, Confirm: "192.0.2.7", Cluster: "lab"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(events, " "), "check up rescue reboot up hardware facts debian reboot up kernel reboot up proxmox token"; got != want {
+		t.Errorf("events:\n got %s\nwant %s", got, want)
+	}
+}
+
 func TestProvisionNeverErasesWithoutConsent(t *testing.T) {
 	for _, confirm := range []string{"", "192.0.2.8", "box"} {
 		s := &fakeServer{system: "other"}

@@ -16,6 +16,8 @@ type Provisioner struct {
 	Remote    Remote
 	PublicKey string
 	Log       func(string)
+	// Emit receives the progress for a graphical view (may be nil).
+	Emit func(Event)
 	// Wait replaces the pauses in tests.
 	Wait func(context.Context, time.Duration) error
 }
@@ -60,7 +62,34 @@ func (p *Provisioner) sleep(ctx context.Context, d time.Duration) error {
 
 const steps = 7
 
-func (p *Provisioner) step(n int, title string) { p.logf("[%d/%d] %s", n, steps, title) }
+// Event is one machine-readable progress event of the setup, for the view in
+// the Desktop app. T is always "server".
+//
+//	delivery|check|rescue|hardware|debian|kernel|proxmox|token|ready  a step begins
+//	reboot|up                                                         the server restarts / answers again
+//	facts                                                             Threads, RAMGB, Disks
+type Event struct {
+	T        string   `json:"t"`
+	ID       string   `json:"id"`
+	Server   int      `json:"server,omitempty"`
+	IP       string   `json:"ip,omitempty"`
+	Location string   `json:"location,omitempty"`
+	Threads  int      `json:"threads,omitempty"`
+	RAMGB    int      `json:"ramGB,omitempty"`
+	Disks    []string `json:"disks,omitempty"`
+}
+
+func (p *Provisioner) emit(ev Event) {
+	if p.Emit != nil {
+		ev.T = "server"
+		p.Emit(ev)
+	}
+}
+
+func (p *Provisioner) step(n int, id, title string) {
+	p.logf("[%d/%d] %s", n, steps, title)
+	p.emit(Event{ID: id})
+}
 
 // system is what currently runs on the server.
 type system struct {
@@ -98,7 +127,7 @@ func (p *Provisioner) probe(ctx context.Context) (system, error) {
 // Run brings the server from whatever it is to a finished Proxmox host. It can
 // be repeated after an interruption and continues where it stopped.
 func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
-	p.step(1, "checking the server")
+	p.step(1, "check", "checking the server")
 	srv, err := p.Client.Server(ctx, r.Server)
 	if err != nil {
 		return Host{}, err
@@ -107,6 +136,7 @@ func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
 		return Host{}, err
 	}
 	p.logf("  %s", strings.Join(strings.Fields(fmt.Sprintf("#%d %s (%s, %s) %s", srv.Number, srv.Name, srv.Product, srv.DC, srv.IP)), " "))
+	p.emit(Event{ID: "up", Server: srv.Number, IP: srv.IP, Location: srv.DC})
 	if srv.Cancelled {
 		p.logf("  WARN: this server is cancelled and will be switched off (paid until %s)", srv.PaidUntil)
 	}
@@ -129,7 +159,7 @@ func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
 			return Host{}, err
 		}
 	}
-	p.step(7, "creating the Proxmox API token")
+	p.step(7, "token", "creating the Proxmox API token")
 	return p.finish(ctx, srv, r.Cluster)
 }
 
@@ -165,14 +195,14 @@ func (s Server) usable() error {
 
 // reinstall erases the server and leaves it running a fresh Debian.
 func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system) (system, error) {
-	p.step(2, "starting the rescue system")
+	p.step(2, "rescue", "starting the rescue system")
 	if now.Kind == "rescue" {
 		p.logf("  already running")
 	} else if err := p.bootRescue(ctx, srv); err != nil {
 		return system{}, err
 	}
 
-	p.step(3, "checking the hardware")
+	p.step(3, "hardware", "checking the hardware")
 	out, err := p.Remote.Run(ctx, "bash -s", factsScript)
 	if err != nil {
 		return system{}, fmt.Errorf("read hardware: %w", err)
@@ -189,11 +219,16 @@ func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system) (sy
 		return system{}, err
 	}
 	p.logf("  %d threads, %d GB RAM, system on %s", facts.Cores, (facts.RAMMiB+512)/1024, describeDisks(disks))
+	seen := Event{ID: "facts", Threads: facts.Cores, RAMGB: (facts.RAMMiB + 512) / 1024}
+	for _, d := range disks {
+		seen.Disks = append(seen.Disks, fmt.Sprintf("%d GB", d.Size/1e9))
+	}
+	p.emit(seen)
 	if len(rest) > 0 {
 		p.logf("  not used and not erased: %s", describeDisks(rest))
 	}
 
-	p.step(4, "installing Debian 13 (about 5 minutes)")
+	p.step(4, "debian", "installing Debian 13 (about 5 minutes)")
 	body := script("installimage", map[string]string{
 		"CONFIG":       installConfig(facts, disks),
 		"POST_INSTALL": script("post-install", map[string]string{"PUBLIC_KEY": strings.TrimSpace(p.PublicKey)}),
@@ -238,6 +273,7 @@ func (p *Provisioner) bootRescue(ctx context.Context, srv Server) error {
 		return fmt.Errorf("reset server: %w", err)
 	}
 	p.logf("  server restarted, waiting for the rescue system (2–5 minutes)")
+	p.emit(Event{ID: "reboot"})
 	deadline, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	for {
@@ -246,6 +282,7 @@ func (p *Provisioner) bootRescue(ctx context.Context, srv Server) error {
 			return err
 		}
 		if s, _ := p.probe(deadline); s.Kind == "rescue" {
+			p.emit(Event{ID: "up"})
 			break
 		}
 		if p.sleep(deadline, 10*time.Second) != nil {
@@ -272,6 +309,7 @@ func (p *Provisioner) bootRescue(ctx context.Context, srv Server) error {
 
 // reboot restarts the server; the connection breaks, so errors mean nothing.
 func (p *Provisioner) reboot(ctx context.Context) {
+	p.emit(Event{ID: "reboot"})
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	_, _ = p.Remote.Run(ctx, "nohup sh -c 'sleep 2; systemctl reboot || reboot' >/dev/null 2>&1 &", "")
@@ -284,6 +322,7 @@ func (p *Provisioner) waitFor(ctx context.Context, timeout time.Duration, what s
 	for {
 		s, err := p.probe(ctx)
 		if err == nil && ok(s) {
+			p.emit(Event{ID: "up"})
 			return s, nil
 		}
 		if err != nil {
@@ -296,7 +335,7 @@ func (p *Provisioner) waitFor(ctx context.Context, timeout time.Duration, what s
 }
 
 func (p *Provisioner) installProxmox(ctx context.Context, now system) error {
-	p.step(5, "installing the Proxmox kernel (about 5 minutes)")
+	p.step(5, "kernel", "installing the Proxmox kernel (about 5 minutes)")
 	if now.PVE {
 		p.logf("  already running")
 	} else {
@@ -309,7 +348,7 @@ func (p *Provisioner) installProxmox(ctx context.Context, now system) error {
 			return err
 		}
 	}
-	p.step(6, "installing Proxmox VE (about 5 minutes)")
+	p.step(6, "proxmox", "installing Proxmox VE (about 5 minutes)")
 	_, err := p.runJob(ctx, "pve", script("pve", nil), time.Hour)
 	return err
 }

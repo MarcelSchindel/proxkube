@@ -97,22 +97,46 @@ namespace ProxkubeDesktop.Core
             return null;
         }
 
+        /// <summary>Ausgabe eines Laufs bis zu einem bestimmten Punkt.</summary>
+        static string[] Sample(string tag)
+        {
+            var server = new List<string>
+            {
+                """@@EV {"t":"server","id":"check"}""", """@@EV {"t":"server","id":"up","ip":"203.0.113.24","location":"FSN1-DC10"}""",
+                """@@EV {"t":"server","id":"facts","threads":12,"ramGB":64,"disks":["512 GB","512 GB"]}""", """@@EV {"t":"server","id":"debian"}""",
+                """@@EV {"t":"server","id":"kernel"}""",
+            };
+            if (tag == "build") server.Add("    Installing the Proxmox kernel");
+            if (tag == "build") return server.ToArray();
+            var cluster = new[]
+            {
+                """@@EV {"t":"hosts","nodes":["pve"]}""", """@@EV {"t":"step","idx":13,"total":20,"name":"Join worker nodes","state":"start"}""",
+                """@@EV {"t":"vm","name":"hetzner-cp-1","node":"pve","state":"prepared","ip":"10.10.10.200"}""",
+                """@@EV {"t":"vm","name":"hetzner-worker-1","node":"pve","state":"prepared","ip":"10.10.10.210"}""", """@@EV {"t":"vm","name":"hetzner-worker-2","node":"pve","state":"started","ip":"10.10.10.211"}""",
+            };
+            if (tag == "vms") return cluster;
+            server.AddRange(cluster);
+            server.AddRange(new[] { ">>> Traefik installieren", ">>> Homepage installieren", ">>> Uptime Kuma installieren" });
+            return server.ToArray();
+        }
+
         /// <summary>Jede Seite als PNG speichern, dann beenden.</summary>
         internal static async void Shoot(MainWindow w)
         {
             var root = w.Root;
             root.Width = Width;
             root.Height = Height;
-            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order"))
+            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("build").Append("build2").Append("vms"))
             {
                 try
                 {
-                    w.Navigate(tag switch { "run" => "cluster", "rent" or "order" => "setup-hetzner", _ => tag });
+                    w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "build" or "build2" => "setup-hetzner", "vms" => "setup-proxmox", _ => tag });
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
                     if (tag == "rent") await Task.Delay(600);   // erst nach dem Layout ist die Höhe bekannt
                     if (tag == "rent" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, Math.Min(700, sv.ScrollableHeight), null, true);
                     if (tag == "order") (w.Page as Pages.HetznerSetupPage)?.ShowOrderDemo();
+                    if (tag is "build" or "build2" or "vms" && w.Page is Pages.ActionPage run) run.ShowVisualSample("Hetzner-Server hetzner", tag != "vms", Sample(tag));
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
                     var bmp = new RenderTargetBitmap();
                     // Ein Dialog liegt über dem Fenster und muss für sich gerendert werden

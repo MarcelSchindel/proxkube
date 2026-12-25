@@ -58,11 +58,41 @@ namespace ProxkubeDesktop.Core
             ("Write cluster inventory file", "Inventar schreiben", 5),
         };
 
-        static readonly (string label, string glyph)[] Phases =
+        static readonly (string label, string glyph)[] ClusterPhases =
         {
             ("Vorbereitung", ""), ("Vorlage", ""), ("VMs", ""),
             ("Load-Balancer", ""), ("Kubernetes", ""), ("Abschluss", ""), ("Add-ons", "\uEA86"),
         };
+
+        /// <summary>Weg vom gemieteten Server zum Cluster (Hetzner) – gleich viele Phasen, damit die Anzeige dieselbe bleibt.</summary>
+        static readonly (string label, string glyph)[] ServerPhases =
+        {
+            ("Lieferung", "\uE7BF"), ("Rescue", "\uE95E"), ("Debian", "\uEDA2"), ("Proxmox", "\uE968"),
+            ("VMs", ""), ("Kubernetes", ""), ("Add-ons", "\uEA86"),
+        };
+
+        /// <summary>Phasen der Cluster-Installation auf die Phasen des Server-Wegs abgebildet.</summary>
+        static readonly int[] ToServerPhase = { 4, 4, 4, 5, 5, 5, 6 };
+
+        /// <summary>Schritte der Engine beim Einrichten des Servers: Phase, Anteil am Ganzen (von, bis), übliche Dauer in Sekunden.</summary>
+        static readonly Dictionary<string, (string de, int phase, double from, double to, int secs)> ServerSteps = new()
+        {
+            ["delivery"] = ("Hetzner stellt den Server bereit", 0, 0, 0.05, 600),
+            ["check"] = ("Server wird geprüft", 0, 0.05, 0.06, 5),
+            ["rescue"] = ("Rescue-System startet", 1, 0.06, 0.12, 180),
+            ["hardware"] = ("Hardware wird geprüft", 1, 0.12, 0.13, 5),
+            ["debian"] = ("Debian 13 wird installiert", 2, 0.13, 0.24, 200),
+            ["kernel"] = ("Proxmox-Kernel wird installiert", 3, 0.24, 0.34, 300),
+            ["proxmox"] = ("Proxmox VE wird installiert", 3, 0.34, 0.44, 300),
+            ["token"] = ("Zugang für proxkube wird angelegt", 3, 0.44, 0.45, 5),
+            ["ready"] = ("Proxmox läuft", 3, 0.45, 0.45, 1),
+        };
+
+        (string label, string glyph)[] _phases = ClusterPhases;
+        readonly ServerBuildView _build = new() { Visibility = Visibility.Collapsed };
+        bool _server;
+        string _error = "";
+        (double from, double to, int secs, DateTime since) _creep;
 
         static readonly Regex StepStart = new(@"^\[(\d+)/(\d+)\] (.+?) \.\.\.$");
         static readonly Regex StepOk = new(@"^✓ (.+) \(([^()]+)\)$");
@@ -107,6 +137,9 @@ namespace ProxkubeDesktop.Core
         {
             var root = new StackPanel { Spacing = 18, Padding = new Thickness(4, 4, 8, 12) };
 
+            _build.Margin = new Thickness(0, 0, 0, 2);
+            root.Children.Add(_build);
+
             // Kopf: aktueller Schritt, Prozent, Laufzeit
             var head = new Grid { ColumnSpacing = 12 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -137,7 +170,7 @@ namespace ProxkubeDesktop.Core
             root.Children.Add(_result);
 
             Content = new ScrollViewer { Content = root };
-            _clock.Tick += (_, _) => UpdateElapsed();
+            _clock.Tick += (_, _) => { UpdateElapsed(); Creep(); };
             Reset();
         }
 
@@ -195,15 +228,15 @@ namespace ProxkubeDesktop.Core
 
         FrameworkElement BuildPhases()
         {
-            for (var i = 0; i < Phases.Length; i++)
+            for (var i = 0; i < ClusterPhases.Length; i++)
             {
                 _phaseRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var link = new Rectangle { Height = 3, Fill = Ui.Color(40, 255, 255, 255), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(26, 19, 26, 0), RadiusX = 1.5, RadiusY = 1.5 };
+                var link = new Rectangle { Height = 3, Fill = Tint(40), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(26, 19, 26, 0), RadiusX = 1.5, RadiusY = 1.5 };
                 var ring = new Ellipse { Width = 40, Height = 40, Stroke = Res.Accent, StrokeThickness = 2, Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform() };
-                var circle = new Ellipse { Width = 40, Height = 40, Fill = Ui.Color(255, 0x2A, 0x2D, 0x36), Stroke = Ui.Color(60, 255, 255, 255), StrokeThickness = 1.5 };
-                var icon = new FontIcon { Glyph = Phases[i].glyph, FontSize = 16, Opacity = 0.6 };
+                var circle = new Ellipse { Width = 40, Height = 40, Fill = Idle, Stroke = Tint(60), StrokeThickness = 1.5 };
+                var icon = new FontIcon { Glyph = _phases[i].glyph, FontSize = 16, Opacity = 0.6 };
                 var bubble = new Grid { Width = 40, Height = 40, HorizontalAlignment = HorizontalAlignment.Center, Children = { ring, circle, icon } };
-                var label = new TextBlock { Text = Phases[i].label, FontSize = 12, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
+                var label = new TextBlock { Text = _phases[i].label, FontSize = 12, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
                 var col = new Grid();
                 if (i > 0)
                 {
@@ -235,6 +268,12 @@ namespace ProxkubeDesktop.Core
             return _phaseRow;
         }
 
+        /// <summary>Zarte Fläche oder Linie, in beiden Designs sichtbar.</summary>
+        static Brush Tint(byte alpha) => Res.Light ? Ui.Color((byte)Math.Min(255, alpha * 1.3), 0x2B, 0x24, 0x61) : Ui.Color(alpha, 255, 255, 255);
+        static Brush Idle => Res.Light ? Ui.Color(255, 0xEC, 0xE9, 0xFB) : Ui.Color(255, 0x2A, 0x25, 0x4A);
+        static Brush Running => Res.Light ? Ui.Color(255, 0xD9, 0xD5, 0xFF) : Ui.Color(255, 0x3B, 0x30, 0x6B);
+        static Brush OnState => Ui.Color(255, 255, 255, 255);
+
         static Duration Ms(int ms) => new(TimeSpan.FromMilliseconds(ms));
 
         static Storyboard Pulse(UIElement el, double from, double to, int ms)
@@ -264,8 +303,17 @@ namespace ProxkubeDesktop.Core
 
         // ── Zustand ──────────────────────────────────────────────────────────
 
-        public void Reset(string title = "Cluster wird eingerichtet")
+        /// <param name="server">Es beginnt bei einem gemieteten Server, nicht bei einem fertigen Proxmox.</param>
+        public void Reset(string title = "Cluster wird eingerichtet", bool server = false)
         {
+            _server = server;
+            _phases = server ? ServerPhases : ClusterPhases;
+            for (var i = 0; i < _phaseUi.Count; i++) _phaseUi[i].label.Text = _phases[i].label;
+            _build.Visibility = server ? Visibility.Visible : Visibility.Collapsed;
+            _build.Reset();
+            _events = false;
+            _error = "";
+            _creep = default;
             foreach (var vm in _vms.Values) vm.Pulse?.Stop();
             _vms.Clear();
             _hostCols.Clear();
@@ -294,8 +342,9 @@ namespace ProxkubeDesktop.Core
             _clock.Stop();
             UpdateElapsed();
             if (_done) return;
+            _build.Finish(ok);
             if (ok && _step > 0) ShowSuccess();
-            else if (!ok) ShowFailure(_result.Visibility == Visibility.Visible ? null : "Abgebrochen – Details in der Log-Ansicht.");
+            else if (!ok) ShowFailure(_result.Visibility == Visibility.Visible ? null : _error.Length > 0 ? _error : "Abgebrochen – Details in der Log-Ansicht.");
         }
 
         void UpdateElapsed()
@@ -304,9 +353,27 @@ namespace ProxkubeDesktop.Core
             _elapsed.Text = (_clock.IsEnabled ? "läuft seit " : "Dauer ") + (t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss"));
         }
 
+        /// <summary>Fortschritt der Cluster-Installation; auf dem Server-Weg füllt sie die Mitte des Balkens.</summary>
         void SetProgress(double fraction)
         {
             fraction = Math.Clamp(fraction, 0, 1);
+            if (_server && fraction < 1) fraction = 0.45 + fraction * 0.45;
+            Show(fraction);
+        }
+
+        /// <summary>
+        /// Schritte ohne messbaren Fortschritt (Pakete installieren, auf einen Neustart warten): Der Balken nähert sich dem Ende
+        /// des Schritts nach dessen üblicher Dauer an, erreicht es aber erst, wenn der nächste beginnt.
+        /// </summary>
+        void Creep()
+        {
+            if (_done || _creep.secs == 0) return;
+            var t = (DateTime.Now - _creep.since).TotalSeconds / _creep.secs;
+            Show(_creep.from + (_creep.to - _creep.from) * (1 - Math.Exp(-1.6 * t)));
+        }
+
+        void Show(double fraction)
+        {
             _percent.Text = $"{Math.Round(fraction * 100)} %";
             Animate(_fill, "ScaleX", fraction, 600);
         }
@@ -319,10 +386,11 @@ namespace ProxkubeDesktop.Core
             switch (state)
             {
                 case "run":
-                    circle.Fill = Ui.Color(255, 0x3B, 0x30, 0x6B);
+                    circle.Fill = Running;
                     circle.Stroke = Res.Accent;
-                    icon.Glyph = Phases[i].glyph;
+                    icon.Glyph = _phases[i].glyph;
                     icon.Opacity = 1;
+                    icon.Foreground = state == "run" ? Res.Text : OnState;
                     label.Opacity = 1;
                     label.FontWeight = FontWeights.SemiBold;
                     anim.Begin();
@@ -332,6 +400,7 @@ namespace ProxkubeDesktop.Core
                     circle.Stroke = Res.Ok;
                     icon.Glyph = "";
                     icon.Opacity = 1;
+                    icon.Foreground = state == "run" ? Res.Text : OnState;
                     label.Opacity = 0.85;
                     label.FontWeight = FontWeights.Normal;
                     break;
@@ -340,21 +409,29 @@ namespace ProxkubeDesktop.Core
                     circle.Stroke = Res.Err;
                     icon.Glyph = "";
                     icon.Opacity = 1;
+                    icon.Foreground = state == "run" ? Res.Text : OnState;
                     label.Opacity = 1;
                     break;
                 default:
-                    circle.Fill = Ui.Color(255, 0x2A, 0x2D, 0x36);
-                    circle.Stroke = Ui.Color(60, 255, 255, 255);
-                    icon.Glyph = Phases[i].glyph;
+                    circle.Fill = Idle;
+                    circle.Stroke = Tint(60);
+                    icon.Glyph = _phases[i].glyph;
                     icon.Opacity = 0.6;
+                    icon.Foreground = Res.Text;
                     label.Opacity = 0.6;
                     label.FontWeight = FontWeights.Normal;
                     break;
             }
-            if (link != null) link.Fill = state is "ok" or "run" ? Res.Ok : state == "err" ? Res.Err : Ui.Color(40, 255, 255, 255);
+            if (link != null) link.Fill = state is "ok" or "run" ? Res.Ok : state == "err" ? Res.Err : Tint(40);
         }
 
         void EnterPhase(int p)
+        {
+            if (_server) p = ToServerPhase[Math.Clamp(p, 0, ToServerPhase.Length - 1)];
+            GoTo(p);
+        }
+
+        void GoTo(int p)
         {
             if (p == _phase || p < 0) return;
             for (var i = 0; i < _phaseUi.Count; i++) SetPhase(i, i < p ? "ok" : i == p ? "run" : "pending");
@@ -369,6 +446,7 @@ namespace ProxkubeDesktop.Core
             foreach (var vm in _vms.Values.Where(v => v.Stage != Stage.Removed)) SetStage(vm, Stage.Ready);
             _title.Text = "Cluster steht";
             _ticker.Text = "Alle Nodes sind bereit.";
+            _creep = default;
             _result.Background = Ui.Color(50, 0x3D, 0xD6, 0x8C);
             _resultText.Text = "✓ Fertig – der Cluster läuft. Die Log-Ansicht enthält alle Details.";
             _result.Visibility = Visibility.Visible;
@@ -408,11 +486,17 @@ namespace ProxkubeDesktop.Core
                 if (_step > 0 && t.EndsWith(" installieren") && !t.StartsWith("Cluster"))
                 {
                     EnterPhase(6);
-                    _title.Text = t[..^" installieren".Length] + " wird installiert";
+                    var app = t[..^" installieren".Length];
+                    _title.Text = app + " wird installiert";
+                    _build.App(IconOf(app));
+                    if (_server) _creep = (0.9, 0.99, 240, _creep.from >= 0.9 ? _creep.since : DateTime.Now);
                 }
                 else if (_step > 0) _title.Text = t;
                 return;
             }
+
+            if (line.StartsWith("proxkube: ")) _error = Lang.FromEngine(line["proxkube: ".Length..]);
+            if (line.StartsWith("@@EXIT")) return;
 
             if (_events)
             {
@@ -475,9 +559,11 @@ namespace ProxkubeDesktop.Core
             _step = idx;
             _total = Math.Max(1, total);
             _stepTitle = title;
+            _creep = default;
+            if (_server) _build.Build("kubernetes", "Kubernetes", "");
             var known = Steps.FirstOrDefault(s => s.title == _stepTitle);
             _title.Text = known.de ?? _stepTitle;
-            EnterPhase(known.de != null ? known.phase : Math.Min(Phases.Length - 1, (_step - 1) * Phases.Length / _total));
+            EnterPhase(known.de != null ? known.phase : Math.Min(ClusterPhases.Length - 1, (_step - 1) * ClusterPhases.Length / _total));
             SetProgress((_step - 1) / (double)_total);
             OnStepStart(_stepTitle);
         }
@@ -513,6 +599,7 @@ namespace ProxkubeDesktop.Core
                         case "failed": StepFailed(name, S("error") ?? ""); break;
                     }
                     break;
+                case "server": OnServer(S("id") ?? "", e); break;
                 case "hosts":
                     if (e.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
                         foreach (var n in nodes.EnumerateArray()) HostCol(n.GetString());
@@ -546,6 +633,42 @@ namespace ProxkubeDesktop.Core
                     break;
             }
         }
+
+        /// <summary>Fortschritt beim Einrichten des Servers (internal/hetzner/provision.go, Event).</summary>
+        void OnServer(string id, JsonElement e)
+        {
+            string S(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            int I(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
+            switch (id)
+            {
+                case "reboot": _build.Restarting(); _ticker.Text = "Der Server startet neu, das dauert ein paar Minuten."; return;
+                case "up":
+                    _build.Up();
+                    _build.Fact("ip", S("ip"));
+                    _build.Fact("place", HetznerCosts.Place(S("location")));
+                    return;
+                case "facts":
+                    _build.Fact("cpu", $"{I("threads")} Threads · {I("ramGB")} GB RAM");
+                    if (e.TryGetProperty("disks", out var d) && d.ValueKind == JsonValueKind.Array)
+                        _build.Fact("disk", string.Join(" + ", d.EnumerateArray().Select(x => x.GetString())));
+                    return;
+            }
+            if (!ServerSteps.TryGetValue(id, out var step)) return;
+            _title.Text = step.de;
+            GoTo(step.phase);
+            Show(step.from);
+            _creep = (step.from, step.to, step.secs, DateTime.Now);
+            switch (id)
+            {
+                case "delivery": _build.Waiting(); _ticker.Text = "Bestellt. proxkube fragt jede Minute nach."; break;
+                case "debian": _build.Build("debian", "Debian 13", "\uEDA2"); break;
+                case "kernel" or "proxmox": _build.Build("proxmox", "Proxmox VE 9", "\uE968"); break;
+            }
+        }
+
+        /// <summary>Symbol zu einer Beschriftung wie „Traefik“ oder „Local-Path-Speicher“.</summary>
+        static string IconOf(string label) =>
+            Pk.Catalog().FirstOrDefault(a => string.Equals(a.Label, label, StringComparison.OrdinalIgnoreCase))?.Name ?? label.ToLowerInvariant().Replace(' ', '-');
 
         void Tick(string line)
         {
@@ -624,7 +747,7 @@ namespace ProxkubeDesktop.Core
             var card = new Border
             {
                 CornerRadius = new CornerRadius(12), Padding = new Thickness(10), MinHeight = 120,
-                Background = Ui.Color(18, 255, 255, 255), BorderBrush = Ui.Color(30, 255, 255, 255), BorderThickness = new Thickness(1),
+                Background = Tint(18), BorderBrush = Tint(30), BorderThickness = new Thickness(1),
                 Child = new StackPanel { Children = { head, col } },
                 Opacity = 0, RenderTransform = new TranslateTransform { Y = 12 },
             };
@@ -718,7 +841,7 @@ namespace ProxkubeDesktop.Core
             vm.Status = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
             vm.Dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
             vm.Dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Margin = new Thickness(0, 4, 0, 0) };
-            for (var i = 0; i < 6; i++) vm.Dots.Children.Add(new Rectangle { Width = 14, Height = 3, RadiusX = 1.5, RadiusY = 1.5, Fill = Ui.Color(40, 255, 255, 255) });
+            for (var i = 0; i < 6; i++) vm.Dots.Children.Add(new Rectangle { Width = 14, Height = 3, RadiusX = 1.5, RadiusY = 1.5, Fill = Tint(40) });
 
             // Pfeil für „wandert von pve1 hierher“
             var arrow = new FontIcon { Glyph = "", FontSize = 11, Foreground = Res.Accent, RenderTransform = new TranslateTransform() };
@@ -747,8 +870,8 @@ namespace ProxkubeDesktop.Core
             return new Border
             {
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 9, 10, 9),
-                Background = Ui.Color(255, 0x22, 0x25, 0x2E), BorderThickness = new Thickness(1.5),
-                BorderBrush = Ui.Color(40, 255, 255, 255), Child = grid,
+                Background = Res.Light ? Ui.Color(255, 0xFF, 0xFF, 0xFF) : Ui.Color(255, 0x22, 0x1C, 0x40), BorderThickness = new Thickness(1.5),
+                BorderBrush = Tint(40), Child = grid,
                 RenderTransform = new TranslateTransform(),
             };
         }
@@ -780,7 +903,7 @@ namespace ProxkubeDesktop.Core
             vm.Status.Foreground = brush;
             vm.Tile.BorderBrush = state == "ok" ? Res.Ok : state == "removed" ? Ui.Color(30, 255, 255, 255) : Ui.Color(120, 0xA7, 0x8B, 0xFA);
             for (var i = 0; i < vm.Dots.Children.Count; i++)
-                ((Rectangle)vm.Dots.Children[i]).Fill = i < level ? (state == "ok" ? Res.Ok : Res.Accent) : Ui.Color(40, 255, 255, 255);
+                ((Rectangle)vm.Dots.Children[i]).Fill = i < level ? (state == "ok" ? Res.Ok : Res.Accent) : Tint(40);
             if (state == "run")
             {
                 vm.Pulse = Pulse(vm.Dot, 0.2, 1, 650);

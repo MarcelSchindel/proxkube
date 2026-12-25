@@ -18,6 +18,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/hetzner"
+	installpkg "github.com/MarcelSchindel/proxkube/internal/install"
 )
 
 const hetznerUsage = `usage:
@@ -328,6 +329,16 @@ func (h *hetznerCLI) wait(ctx context.Context) error {
 	return err
 }
 
+// emitServer writes a progress event for the Desktop app, which sets PROXKUBE_EVENTS=1.
+func emitServer(ev hetzner.Event) {
+	if os.Getenv("PROXKUBE_EVENTS") != "1" {
+		return
+	}
+	if b, err := json.Marshal(ev); err == nil {
+		fmt.Println(installpkg.EventPrefix + string(b))
+	}
+}
+
 // stillWaiting shows a sign of life every five minutes.
 func stillWaiting(minutes int) {
 	if minutes > 0 && minutes%5 == 0 {
@@ -340,6 +351,7 @@ func (h *hetznerCLI) waitForDelivery(ctx context.Context, id string) (hetzner.Re
 		return hetzner.Record{}, err
 	}
 	last, misses := "", 0
+	emitServer(hetzner.Event{T: "server", ID: "delivery"})
 	for minutes := 0; ; minutes++ {
 		stillWaiting(minutes)
 		_, err := h.orders.Refresh(ctx)
@@ -396,7 +408,7 @@ func (h *hetznerCLI) setup(ctx context.Context) error {
 		Host: srv.IP, Key: key,
 		KnownHosts: filepath.Join(filepath.Dir(hetzner.DefaultLedgerPath()), fmt.Sprintf("hetzner-%d.known_hosts", srv.Number)),
 	}
-	p := &hetzner.Provisioner{Client: h.client, Remote: remote, PublicKey: pub, Log: func(s string) { fmt.Println(s) }}
+	p := &hetzner.Provisioner{Client: h.client, Remote: remote, PublicKey: pub, Log: func(s string) { fmt.Println(s) }, Emit: emitServer}
 	host, err := p.Run(ctx, req)
 	if errors.Is(err, hetzner.ErrNeedsConfirmation) && req.Confirm == "" && stdinIsTerminal() {
 		fmt.Printf("\nALL DATA on server %d (%s, %s) will be ERASED.\n", srv.Number, srv.Name, srv.Product)
@@ -417,6 +429,7 @@ func (h *hetznerCLI) setup(ctx context.Context) error {
 	if err := h.writeConfig(req, host, key); err != nil {
 		return err
 	}
+	emitServer(hetzner.Event{T: "server", ID: "ready"})
 	fmt.Printf("✓ Proxmox is ready on %s, config written to %s\n", host.IP, h.cfgPath)
 	fmt.Println("  The server costs money until you cancel it in Robot – deleting the cluster does not do that.")
 	if !hasFlag(h.args, "--install") {
