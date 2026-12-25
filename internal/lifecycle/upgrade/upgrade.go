@@ -69,148 +69,25 @@ func GatherData(cfg core.Config) (Data, error) {
 
 // FetchLatestK8sVersion fetches the latest stable Kubernetes version string
 // from the upstream distribution endpoint.
-func FetchLatestK8sVersion() string {
+func FetchLatestK8sVersion() string { return fetchVersion("stable") }
+
+// fetchVersion reads a release channel such as "stable" or "stable-1.38"; ""
+// when it does not exist (yet) or cannot be reached.
+func fetchVersion(channel string) string {
 	hc := &http.Client{Timeout: 5 * time.Second}
-	resp, err := hc.Get("https://dl.k8s.io/release/stable.txt")
+	resp, err := hc.Get("https://dl.k8s.io/release/" + channel + ".txt")
 	if err != nil {
 		return ""
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 64))
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(b))
-}
-
-// RunUpgradePipeline executes kubeadm upgrade on each node in sequence:
-// first CP with `apply`, remaining CPs with `node`, then workers.
-func RunUpgradePipeline(cfg core.Config, targetVersion string, onLine func(string)) error {
-	data, err := GatherData(cfg)
-	if err != nil {
-		return err
-	}
-
-	onLine(fmt.Sprintf("Current version : %s", data.CurrentVersion))
-	onLine(fmt.Sprintf("Target version  : %s", targetVersion))
-	onLine("")
-
-	var cps, workers []NodeInfo
-	for _, n := range data.Nodes {
-		if n.Role == "control-plane" || n.Role == "master" {
-			cps = append(cps, n)
-		} else {
-			workers = append(workers, n)
-		}
-	}
-
-	if len(cps) > 0 {
-		if err := upgradeControlPlaneFirst(cfg, cps[0], targetVersion, onLine); err != nil {
-			return fmt.Errorf("upgrade %s: %w", cps[0].Name, err)
-		}
-		for _, cp := range cps[1:] {
-			if err := upgradeNode(cfg, cp, onLine); err != nil {
-				return fmt.Errorf("upgrade %s: %w", cp.Name, err)
-			}
-		}
-	}
-	for _, w := range workers {
-		if err := upgradeNode(cfg, w, onLine); err != nil {
-			return fmt.Errorf("upgrade %s: %w", w.Name, err)
-		}
-	}
-
-	onLine("")
-	onLine("✓ Cluster upgrade complete — run 'proxkube status' to verify.")
-	return nil
-}
-
-func upgradeControlPlaneFirst(cfg core.Config, node NodeInfo, version string, onLine func(string)) error {
-	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
-	ip := node.IP
-	if ip == "" {
-		ip = cp1
-	}
-
-	onLine(fmt.Sprintf("── %s (control-plane, primary) ──", node.Name))
-
-	onLine(fmt.Sprintf("  → Draining %s…", node.Name))
-	if _, err := kctl.Run(cfg, "drain", node.Name, "--ignore-daemonsets", "--delete-emptydir-data", "--force"); err != nil {
-		return fmt.Errorf("drain: %w", err)
-	}
-	onLine("  ✓ Drained")
-
-	ver := strings.TrimPrefix(version, "v")
-	installCmd := fmt.Sprintf(
-		`sudo apt-get update -qq && sudo apt-get install -y --allow-change-held-packages kubeadm=%s-* && sudo kubeadm upgrade apply %s --yes`,
-		ver, version,
-	)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-	defer cancel()
-	if err := sshpkg.VMStream(ctx, cfg, ip, installCmd, func(l string) { onLine("  " + l) }); err != nil {
-		return fmt.Errorf("kubeadm upgrade apply: %w", err)
-	}
-
-	if err := upgradeKubelet(cfg, ip, ver, onLine); err != nil {
-		return err
-	}
-
-	onLine(fmt.Sprintf("  → Uncordoning %s…", node.Name))
-	if _, err := kctl.Run(cfg, "uncordon", node.Name); err != nil {
-		return fmt.Errorf("uncordon: %w", err)
-	}
-	onLine("  ✓ Uncordoned")
-	onLine("")
-	return nil
-}
-
-func upgradeNode(cfg core.Config, node NodeInfo, onLine func(string)) error {
-	onLine(fmt.Sprintf("── %s (%s) ──", node.Name, node.Role))
-
-	onLine(fmt.Sprintf("  → Draining %s…", node.Name))
-	if _, err := kctl.Run(cfg, "drain", node.Name, "--ignore-daemonsets", "--delete-emptydir-data", "--force"); err != nil {
-		return fmt.Errorf("drain: %w", err)
-	}
-	onLine("  ✓ Drained")
-
-	ver := strings.TrimPrefix(node.Version, "v")
-	nodeCmd := fmt.Sprintf(
-		`sudo apt-get update -qq && sudo apt-get install -y --allow-change-held-packages kubeadm=%s-* && sudo kubeadm upgrade node`,
-		ver,
-	)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
-	defer cancel()
-	if err := sshpkg.VMStream(ctx, cfg, node.IP, nodeCmd, func(l string) { onLine("  " + l) }); err != nil {
-		return fmt.Errorf("kubeadm upgrade node: %w", err)
-	}
-
-	if err := upgradeKubelet(cfg, node.IP, ver, onLine); err != nil {
-		return err
-	}
-
-	onLine(fmt.Sprintf("  → Uncordoning %s…", node.Name))
-	if _, err := kctl.Run(cfg, "uncordon", node.Name); err != nil {
-		return fmt.Errorf("uncordon: %w", err)
-	}
-	onLine("  ✓ Uncordoned")
-	onLine("")
-	return nil
-}
-
-func upgradeKubelet(cfg core.Config, ip, ver string, onLine func(string)) error {
-	onLine("  → Upgrading kubelet + kubectl…")
-	cmd := fmt.Sprintf(
-		`sudo apt-get install -y --allow-change-held-packages kubelet=%s-* kubectl=%s-* && sudo systemctl daemon-reload && sudo systemctl restart kubelet`,
-		ver, ver,
-	)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
-	if err := sshpkg.VMStream(ctx, cfg, ip, cmd, func(l string) { onLine("  " + l) }); err != nil {
-		return fmt.Errorf("kubelet upgrade: %w", err)
-	}
-	time.Sleep(5 * time.Second)
-	onLine("  ✓ Kubelet upgraded")
-	return nil
 }
 
 // GatherOSUpgradeNodes lists all cluster nodes with their roles and Proxmox VMIDs.

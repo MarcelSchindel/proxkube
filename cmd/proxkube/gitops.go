@@ -14,8 +14,10 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
-func runGitopsStatus(cfg runtimeConfig) error {
-	fmt.Println("GitOps Status")
+func runGitopsStatus(cfg runtimeConfig, asJSON bool) error {
+	if !asJSON {
+		fmt.Println("GitOps Status")
+	}
 
 	restCfg, err := clientcmd.BuildConfigFromFlags("", cfg.KubeconfigPath)
 	if err != nil {
@@ -34,11 +36,20 @@ func runGitopsStatus(cfg runtimeConfig) error {
 		Resource: "applications",
 	}
 	list, err := dc.Resource(gvr).Namespace("argocd").List(ctx, metav1.ListOptions{})
-	if err != nil {
-		fmt.Println("No ArgoCD applications found or ArgoCD unreachable.")
-		return nil
+	if asJSON {
+		out := []gitopsApp{}
+		if err == nil {
+			for _, app := range list.Items {
+				_, auto, _ := unstructured.NestedMap(app.Object, "spec", "syncPolicy", "automated")
+				out = append(out, gitopsApp{Name: app.GetName(), Auto: auto,
+					Sync:   nestedStringDefault(app.Object, "Unknown", "status", "sync", "status"),
+					Health: nestedStringDefault(app.Object, "Unknown", "status", "health", "status")})
+			}
+			sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+		}
+		return printJSON(out)
 	}
-	if len(list.Items) == 0 {
+	if err != nil || len(list.Items) == 0 {
 		fmt.Println("No ArgoCD applications found or ArgoCD unreachable.")
 		return nil
 	}

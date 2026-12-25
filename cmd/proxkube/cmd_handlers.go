@@ -8,6 +8,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -64,15 +65,16 @@ func runEtcdSnapCLI(cfg runtimeConfig, _ string, args []string) error {
 	case "create", "":
 		return createEtcdSnapshot(cfg, func(l string) { fmt.Println(l) })
 	case "list":
-		data, err := gatherEtcdSnapshots(cfg)
-		if err != nil {
-			return fmt.Errorf("list etcd snapshots: %w", err)
+		return listEtcdSnapshots(cfg, hasFlag(args, "--json"))
+	case "delete":
+		name := firstPositional(rest)
+		if name == "" {
+			return fmt.Errorf("usage: proxkube etcd-snap delete <snapshot-name>")
 		}
-		for _, s := range data.Snapshots {
-			fmt.Printf("%-50s  %s  %s\n", s.Name,
-				s.ModTime.Local().Format("2006-01-02 15:04:05"),
-				fmtBytes(uint64(s.Size)))
+		if err := deleteEtcdSnapshot(cfg, name); err != nil {
+			return err
 		}
+		fmt.Println("✓ deleted " + name)
 		return nil
 	case "verify":
 		return etcdpkg.VerifySnapshot(cfg, firstPositional(rest), func(l string) { fmt.Println(l) })
@@ -100,8 +102,28 @@ func runEtcdSnapCLI(cfg runtimeConfig, _ string, args []string) error {
 		}
 		return restoreEtcdSnapshot(cfg, snapName, func(l string) { fmt.Println(l) })
 	default:
-		return fmt.Errorf("unknown etcd-snap subcommand %q — use: create, list, verify [name], restore <name>", sub)
+		return fmt.Errorf("unknown etcd-snap subcommand %q — use: create, list [--json], verify [name], delete <name>, restore <name>", sub)
 	}
+}
+
+func listEtcdSnapshots(cfg runtimeConfig, asJSON bool) error {
+	data, err := gatherEtcdSnapshots(cfg)
+	if err != nil {
+		return fmt.Errorf("list etcd snapshots: %w", err)
+	}
+	if asJSON {
+		out := make([]map[string]any, 0, len(data.Snapshots))
+		for _, s := range data.Snapshots {
+			out = append(out, map[string]any{"name": s.Name, "size": s.Size, "time": s.ModTime.Unix()})
+		}
+		return printJSON(out)
+	}
+	for _, s := range data.Snapshots {
+		fmt.Printf("%-50s  %s  %s\n", s.Name,
+			s.ModTime.Local().Format("2006-01-02 15:04:05"),
+			fmtBytes(uint64(s.Size)))
+	}
+	return nil
 }
 
 // ── vm-snap ───────────────────────────────────────────────────────────────────
@@ -384,7 +406,9 @@ func runGitopsCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 	sub := detectGitopsSubcommand(args)
 	switch sub {
 	case "status", "":
-		return runGitopsStatus(cfg)
+		return runGitopsStatus(cfg, hasFlag(args, "--json"))
+	case "sync", "history", "rollback", "values":
+		return runGitopsApps(cfg, sub, args)
 	case "setup":
 		opts, err := parseGitopsSetupOptions(args)
 		if err != nil {
@@ -392,6 +416,6 @@ func runGitopsCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 		}
 		return runGitopsSetup(cfg, cfgPath, opts)
 	default:
-		return fmt.Errorf("usage: proxkube gitops status | setup")
+		return errors.New(gitopsUsage)
 	}
 }

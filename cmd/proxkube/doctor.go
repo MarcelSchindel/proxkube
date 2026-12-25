@@ -49,9 +49,9 @@ func docStatusToH(s doc.Status) hStatus {
 
 // ── conversion ────────────────────────────────────────────────────────────────
 
-func docDataToLocal(d doc.Data) doctorData {
-	sections := make([]hSection, 0, len(d.Sections))
-	for _, s := range d.Sections {
+func docSectionsToH(list []doc.Section) []hSection {
+	sections := make([]hSection, 0, len(list))
+	for _, s := range list {
 		items := make([]hItem, 0, len(s.Items))
 		for _, it := range s.Items {
 			items = append(items, hItem{
@@ -67,9 +67,13 @@ func docDataToLocal(d doc.Data) doctorData {
 			summary: s.Summary,
 		})
 	}
+	return sections
+}
+
+func docDataToLocal(d doc.Data) doctorData {
 	return doctorData{
 		clusterName: d.ClusterName,
-		sections:    sections,
+		sections:    docSectionsToH(d.Sections),
 		passCount:   d.PassCount,
 		warnCount:   d.WarnCount,
 		failCount:   d.FailCount,

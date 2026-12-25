@@ -330,7 +330,7 @@ func (m menuModel) startInline(e menuEntry) (menuModel, tea.Cmd) {
 		case "addon":
 			return runAddonList(cfg, false)
 		case "gitops":
-			return runGitopsStatus(cfg)
+			return runGitopsStatus(cfg, false)
 		}
 		return fmt.Errorf("not implemented: %s", e.action)
 	})
