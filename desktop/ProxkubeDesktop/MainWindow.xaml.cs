@@ -151,6 +151,7 @@ namespace ProxkubeDesktop
         public void Navigate(string tag, string param = null)
         {
             if (tag == "logs") LogsPage.Pending = param;
+            if (tag == "config") ConfigForm.Pending = param;
             if (tag is "setup-hetzner" or "setup-proxmox") { SetupChoice.Hetzner = tag == "setup-hetzner"; tag = "setup"; }
             Nav.SelectedItem = tag switch
             {

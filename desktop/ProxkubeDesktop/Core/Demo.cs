@@ -137,11 +137,12 @@ namespace ProxkubeDesktop.Core
             var root = w.Root;
             root.Width = Width;
             root.Height = Height;
-            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("rent3").Append("order3").Append("build").Append("build2").Append("build3").Append("qr").Append("vms"))
+            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("rent3").Append("order3").Append("build").Append("build2").Append("build3").Append("config2").Append("qr").Append("vms"))
             {
                 try
                 {
-                    w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "rent3" or "order3" or "build" or "build2" or "build3" => "setup-hetzner", "vms" => "setup-proxmox", "qr" => "addons", _ => tag });
+                    if (tag == "config2") w.Navigate("config", "TAILSCALE_OAUTH_CLIENT_ID");
+                    else w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "rent3" or "order3" or "build" or "build2" or "build3" => "setup-hetzner", "vms" => "setup-proxmox", "qr" => "addons", _ => tag });
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
                     if (tag is "rent3" or "order3") (w.Page as Pages.HetznerSetupPage)?.ShowGroupDemo(tag == "order3");
