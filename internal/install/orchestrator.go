@@ -30,7 +30,7 @@ func PlanSteps(opts Options) []Step {
 		Step{ID: "host_network", Name: "Ensure host bridge and NAT", Timeout: 2 * time.Minute},
 		Step{ID: "preflight_vmid", Name: "Preflight VMID conflicts", Timeout: 45 * time.Second},
 		Step{ID: "template_exists", Name: "Template existence check", Timeout: 45 * time.Second},
-		Step{ID: "create_vms", Name: "Create VMs from template", Timeout: 30 * time.Minute},
+		Step{ID: "create_vms", Name: "Create VMs from template", Timeout: 3 * time.Hour},
 		Step{ID: "start_vms", Name: "Start VMs", Timeout: 5 * time.Minute},
 		Step{ID: "wait_ssh", Name: "Wait for SSH reachability", Timeout: 12 * time.Minute},
 		Step{ID: "setup_lb", Name: "Configure load balancer (HAProxy + keepalived)", Timeout: 12 * time.Minute},
@@ -54,11 +54,8 @@ func PlanSteps(opts Options) []Step {
 // functions, runs them in order with per-step timeouts, and calls the
 // reporter at each lifecycle event.
 func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.Client, deps Deps) error {
-	// templateAutoCreatedThisRun tracks whether we auto-created the cloud-image
-	// template in this run so we can delete it on rollback.
-	templateAutoCreatedThisRun := false
 
-	steps := buildSteps(deps, opts, &templateAutoCreatedThisRun)
+	steps := buildSteps(deps, opts)
 
 	r.Header(cfgPath, opts.Debug, opts.Trace)
 
@@ -86,12 +83,12 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 			Emit(r, Event{T: "step", Idx: i + 1, Total: len(steps), ID: s.ID, Name: s.Name, State: "failed",
 				MS: time.Since(start).Milliseconds(), Error: err.Error()})
 			r.StepEvent("  - installer aborted, running cleanup rollback")
-			cerr := cleanupInstallFailure(deps, cfg, pc, templateAutoCreatedThisRun, r)
+			cerr := cleanupInstallFailure(deps, cfg, pc, r)
 			Emit(r, Event{T: "done", State: "failed"})
 			if cerr != nil {
 				r.StepEvent(fmt.Sprintf("  - rollback warning: %v", cerr))
 			} else {
-				r.StepEvent("  - rollback complete: VMs cleaned")
+				r.StepEvent("  - rollback complete: VMs cleaned, the template stays for the next attempt")
 			}
 			return fmt.Errorf("%s failed after %s: %w", s.ID, time.Since(start).Round(time.Millisecond), err)
 		}
@@ -109,7 +106,7 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 }
 
 // buildSteps constructs the ordered list of install steps.
-func buildSteps(deps Deps, opts Options, templateAutoCreatedThisRun *bool) []Step {
+func buildSteps(deps Deps, opts Options) []Step {
 	steps := []Step{}
 	if opts.Reinstall {
 		steps = append(steps, Step{
@@ -121,8 +118,8 @@ func buildSteps(deps Deps, opts Options, templateAutoCreatedThisRun *bool) []Ste
 		Step{ID: "ensure_ssh_key", Name: "Ensure SSH keypair", Timeout: 30 * time.Second, Run: StepEnsureSSHKey(deps)},
 		Step{ID: "host_network", Name: "Ensure host bridge and NAT", Timeout: 2 * time.Minute, Run: StepEnsureHostNetwork(deps)},
 		Step{ID: "preflight_vmid", Name: "Preflight VMID conflicts", Timeout: 45 * time.Second, Run: StepPreflightVMIDConflicts(deps)},
-		Step{ID: "template_exists", Name: "Template existence check", Timeout: 45 * time.Second, Run: StepTemplateExists(deps, templateAutoCreatedThisRun)},
-		Step{ID: "create_vms", Name: "Create VMs from template", Timeout: 30 * time.Minute, Run: StepCreateVMs(deps)},
+		Step{ID: "template_exists", Name: "Template existence check", Timeout: 45 * time.Second, Run: StepTemplateExists(deps)},
+		Step{ID: "create_vms", Name: "Create VMs from template", Timeout: 3 * time.Hour, Run: StepCreateVMs(deps)},
 		Step{ID: "start_vms", Name: "Start VMs", Timeout: 5 * time.Minute, Run: StepStartVMs(deps)},
 		Step{ID: "wait_ssh", Name: "Wait for SSH reachability", Timeout: 12 * time.Minute, Run: StepWaitForSSH(deps)},
 		Step{ID: "setup_lb", Name: "Configure load balancer (HAProxy + keepalived)", Timeout: 12 * time.Minute, Run: StepSetupLoadBalancer(deps)},
@@ -142,9 +139,9 @@ func buildSteps(deps Deps, opts Options, templateAutoCreatedThisRun *bool) []Ste
 	return steps
 }
 
-// cleanupInstallFailure destroys all cluster VMs and optionally the
-// auto-created template after an install failure.
-func cleanupInstallFailure(deps Deps, cfg core.Config, pc proxmox.Client, deleteTemplate bool, r Reporter) error {
+// cleanupInstallFailure destroys all cluster VMs after an install failure. A
+// finished template stays: building it takes minutes and the next attempt needs it.
+func cleanupInstallFailure(deps Deps, cfg core.Config, pc proxmox.Client, r Reporter) error {
 	var firstErr error
 	for _, vm := range deps.DestroyVMPlan(cfg) {
 		if err := deps.DestroyVMByID(cfg, pc, vm.VMID, vm.Node); err != nil {
@@ -154,13 +151,6 @@ func cleanupInstallFailure(deps Deps, cfg core.Config, pc proxmox.Client, delete
 			continue
 		}
 		Emit(r, Event{T: "vm", VMID: vm.VMID, Node: vm.Node, State: "removed"})
-	}
-	if deleteTemplate {
-		if err := deps.DestroyVMByID(cfg, pc, cfg.TemplateVMID, cfg.ProxmoxNode); err != nil {
-			if firstErr == nil {
-				firstErr = fmt.Errorf("remove auto-created template vmid %d: %w", cfg.TemplateVMID, err)
-			}
-		}
 	}
 	return firstErr
 }

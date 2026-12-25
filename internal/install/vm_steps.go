@@ -312,7 +312,7 @@ add_fwd() {
 
 // StepTemplateExists checks whether the template VM exists and optionally
 // auto-creates it when TEMPLATE_AUTO_CREATE=true.
-func StepTemplateExists(deps Deps, templateAutoCreatedThisRun *bool) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
+func StepTemplateExists(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
 	return func(ctx context.Context, cfg core.Config, pc proxmox.Client, _ Options, r Reporter) error {
 		vms, err := pc.ListQemuVMs(ctx, cfg.ProxmoxNode)
 		if err != nil {
@@ -329,10 +329,11 @@ func StepTemplateExists(deps Deps, templateAutoCreatedThisRun *bool) func(contex
 		}
 		r.StepEvent(fmt.Sprintf("  - template VMID %d not found, auto-creating", cfg.TemplateVMID))
 		if err := deps.CreateTemplateOnProxmox(cfg); err != nil {
+			// half a template would pass for a finished one next time
+			if derr := deps.DestroyVMByID(cfg, pc, cfg.TemplateVMID, cfg.ProxmoxNode); derr != nil {
+				r.StepEvent(fmt.Sprintf("  - warn: could not remove the unfinished template %d: %v", cfg.TemplateVMID, derr))
+			}
 			return err
-		}
-		if templateAutoCreatedThisRun != nil {
-			*templateAutoCreatedThisRun = true
 		}
 		return nil
 	}

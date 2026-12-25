@@ -1190,6 +1190,7 @@
  "Sicherung löschen": "Delete backup",
  "Sicherung testen": "Test backup",
  "Sicherung → Vault → Jetzt entsiegeln (oder automatisch entsiegeln lassen).": "Backup → Vault → Unseal now (or let it unseal automatically).",
+ "Sicherungen": "Backups",
  "Skalieren": "Scale",
  "Snapshot aller VMs": "Snapshot of all VMs",
  "Snapshot anlegen": "Create snapshot",
