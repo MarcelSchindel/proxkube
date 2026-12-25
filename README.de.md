@@ -25,8 +25,8 @@ Du bedienst es als Windows-App, im Terminal oder vom iPhone aus.
 [![Die Windows-App: Übersicht eines Clusters](docs/images/desktop.jpg)](https://proxkube.dev/#windows)
 
 > [!NOTE]
-> **Stand Dezember 2026:** proxkube hat einen hochverfügbaren Cluster auf drei gemieteten Hetzner-Servern eingerichtet. Er hat es überstanden, dass alle Cluster-VMs auf einem davon abgeschaltet wurden: Die Kubernetes-API war nach 7 Sekunden wieder da.
-> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps, der automatische Ausfalltest und das Zurücksetzen auf eine Sicherung bei drei Control-Planes sind bisher nur in der Simulation geprüft.
+> **Stand Dezember 2026:** proxkube hat einen hochverfügbaren Cluster auf drei gemieteten Hetzner-Servern eingerichtet. Er hat alle sechs nachgespielten Ausfälle überstanden: einen Load-Balancer, eine Control-Plane, einen Worker und nacheinander alle Cluster-VMs jedes Servers. Die Kubernetes-API war höchstens 12 Sekunden weg, eine Test-App war nach 53 bis 80 Sekunden umgezogen.
+> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps und das Zurücksetzen auf eine Sicherung bei drei Control-Planes sind bisher nur in der Simulation geprüft.
 
 ## Was es kann
 
