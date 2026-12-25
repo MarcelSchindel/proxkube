@@ -414,6 +414,7 @@ namespace ProxkubeDesktop.Pages
             var id = S(r, "transaction");
             _result.Children.Add(Ui.Hint("Bestellung, Kosten und Kündigung stehen auf der Seite „Hetzner“."));
             Choose("", null);
+            (_chosenText.Text, _chosenText.Foreground) = ($"✓ {o.Title} ist bestellt.", Res.Ok);
             HetznerCosts.Refresh(TimeSpan.Zero);
             if (auto.IsChecked == true && Pk.SafeId(id)) StartSetup(path, "--order " + id);
         }

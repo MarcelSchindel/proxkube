@@ -17,6 +17,7 @@ echo "$IP $(hostname -s).proxkube.internal $(hostname -s)" >> /etc/hosts
 MAC=$(cat "/sys/class/net/$WAN/address")
 printf '[Match]\nMACAddress=%s\nType=ether\n\n[Link]\nName=%s\n' "$MAC" "$WAN" > /etc/systemd/network/10-proxkube-wan.link
 
+command -v curl >/dev/null || { apt-get update -qq; $APT install curl ca-certificates; }
 echo "Adding the Proxmox package source"
 curl -fsSL --retry 5 https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg -o /usr/share/keyrings/proxmox-archive-keyring.gpg
 cat > /etc/apt/sources.list.d/pve-install-repo.sources <<'EOS'

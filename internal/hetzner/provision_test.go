@@ -127,6 +127,10 @@ func TestProvisionFromScratch(t *testing.T) {
 			t.Errorf("install script lacks %q", want)
 		}
 	}
+	// installimage swallows the output of its own post-install step (-x)
+	if strings.Contains(s.configs, " -x /root") || !strings.Contains(s.configs, "chroot target /bin/bash") {
+		t.Error("the new system must be finished by our own script")
+	}
 	if strings.Contains(s.configs, "/dev/sda") || strings.Contains(s.configs, "@@") {
 		t.Error("the unused disk or a placeholder is in the install script")
 	}

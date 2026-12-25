@@ -328,12 +328,20 @@ func (h *hetznerCLI) wait(ctx context.Context) error {
 	return err
 }
 
+// stillWaiting shows a sign of life every five minutes.
+func stillWaiting(minutes int) {
+	if minutes > 0 && minutes%5 == 0 {
+		fmt.Printf("  still waiting for the delivery (%d minutes)\n", minutes)
+	}
+}
+
 func (h *hetznerCLI) waitForDelivery(ctx context.Context, id string) (hetzner.Record, error) {
 	if _, err := h.orders.Find(id); err != nil {
 		return hetzner.Record{}, err
 	}
 	last, misses := "", 0
-	for {
+	for minutes := 0; ; minutes++ {
+		stillWaiting(minutes)
 		_, err := h.orders.Refresh(ctx)
 		if err != nil {
 			var ae *hetzner.APIError

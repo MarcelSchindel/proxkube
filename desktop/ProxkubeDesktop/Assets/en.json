@@ -1402,5 +1402,6 @@
  "✓ Test bestanden: Hetzner würde die Bestellung von {0} annehmen. Es wurde nichts gekauft.": "✓ Test passed: Hetzner would accept the order for {0}. Nothing was bought.",
  "✓ Verbunden mit {0}.": "✓ Connected to {0}.",
  "✓ Verbunden.": "✓ Connected.",
+ "✓ {0} ist bestellt.": "✓ {0} has been ordered.",
  "✗ Im Cluster ": "✗ In the cluster "
 }
