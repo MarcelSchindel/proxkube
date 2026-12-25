@@ -28,7 +28,7 @@ namespace ProxkubeDesktop.Pages
         readonly TextBlock _loginState = new() { TextWrapping = TextWrapping.Wrap };
         readonly TextBox _name = Ui.Input("Clustername", "hetzner", "", 200);
         readonly StackPanel _servers = new() { Spacing = 8 };
-        readonly ComboBox _kind = Ui.Combo("Angebot", new[] { "Serverbörse (gebraucht, stundengenau)", "Neue Server" }, 0, 290);
+        readonly ComboBox _kind = Ui.Combo("Angebot", new[] { "Serverbörse (gebraucht, stundengenau)", "Neue Server" }, 0, 330);
         readonly NumberBox _ram = Ui.Number("RAM ab (GB)", 64, 16, 2048, 130);
         readonly NumberBox _price = Ui.Number("Preis bis (pro Monat)", 80, 1, 5000, 170);
         readonly StackPanel _offers = new() { Spacing = 8 };
