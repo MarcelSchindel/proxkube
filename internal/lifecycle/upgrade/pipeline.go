@@ -186,7 +186,7 @@ func RunUpgrade(cfg core.Config, targetVersion string, onLine func(string), emit
 		run: func(ip, script string, timeout time.Duration, onLine func(string)) error {
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
-			return sshpkg.VMStream(ctx, cfg, ip, "bash -c '"+strings.ReplaceAll(script, "'", `'\''`)+"' 2>&1", onLine)
+			return sshpkg.VMStream(ctx, cfg, ip, core.BashCommand(script)+" 2>&1", onLine)
 		},
 		ready: func(name, version string) error { return waitNode(cfg, name, version, 5*time.Minute) },
 		pause: time.Sleep,

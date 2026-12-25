@@ -179,7 +179,7 @@ func rotateOne(cfg core.Config, ip string, onLine func(string)) error {
 func WaitControlPlane(cfg core.Config, ip string) error { return waitControlPlane(cfg, ip, 150) }
 
 func waitControlPlane(cfg core.Config, ip string, tries int) error {
-	out, err := vm(cfg, ip, fmt.Sprintf("PROXKUBE_WAIT=%d\n%s", tries, ReadyScript))
+	out, err := vm(cfg, ip, core.BashCommand(fmt.Sprintf("PROXKUBE_WAIT=%d\n%s", tries, ReadyScript)))
 	if err != nil {
 		return fmt.Errorf("%s: %w: %s", ip, err, strings.TrimSpace(out))
 	}
