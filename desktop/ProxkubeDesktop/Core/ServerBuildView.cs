@@ -39,7 +39,7 @@ namespace ProxkubeDesktop.Core
         readonly List<Layer> _layers = new();
         readonly List<string> _apps = new();
         readonly StackPanel _facts = new() { Spacing = 9, Width = W - ServerX - ServerW - 60 };
-        readonly Dictionary<string, TextBlock> _factText = new();
+        readonly Dictionary<string, (TextBlock text, StackPanel row)> _factText = new();
         readonly Storyboard _blink = new() { RepeatBehavior = RepeatBehavior.Forever };
         readonly Border _restart;
         readonly Storyboard _spin;
@@ -83,12 +83,13 @@ namespace ProxkubeDesktop.Core
             foreach (var (key, glyph) in new[] { ("ip", "\uE774"), ("place", "\uE707"), ("cpu", "\uE950"), ("disk", "\uEDA2") })
             {
                 var t = new TextBlock { Foreground = White, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = _facts.Width - 30 };
-                _factText[key] = t;
-                _facts.Children.Add(new StackPanel
+                var row = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 10, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform(),
                     Children = { new FontIcon { Glyph = glyph, FontSize = 16, Foreground = Lilac }, t },
-                });
+                };
+                _factText[key] = (t, row);
+                _facts.Children.Add(row);
             }
             Put(_canvas, _facts, ServerX + ServerW + 40, H - ServerH - 44);
 
@@ -165,9 +166,9 @@ namespace ProxkubeDesktop.Core
 
         public void Fact(string key, string text)
         {
-            if (text.Length == 0 || !_factText.TryGetValue(key, out var t)) return;
+            if (text.Length == 0 || !_factText.TryGetValue(key, out var f)) return;
+            var (t, row) = f;   // t.Parent ist null, solange die Zeile nicht im sichtbaren Baum hängt
             t.Text = Lang.T(text);
-            var row = (FrameworkElement)t.Parent;
             if (row.Visibility == Visibility.Visible) return;
             row.Visibility = Visibility.Visible;
             Play(Double(row, "Opacity", 0, 1, 500));

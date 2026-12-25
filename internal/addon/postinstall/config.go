@@ -124,7 +124,8 @@ func traefikValuesYAML(deps *Deps, cfg core.Config) string {
 	if isAddonInstalled(deps, cfg, "metallb") {
 		svcType = "LoadBalancer"
 	}
-	fmt.Fprintf(&b, "service:\n  type: %s\n", svcType)
+	// chart 43 rejects service.type; service.spec is what it was merged into all along
+	fmt.Fprintf(&b, "service:\n  spec:\n    type: %s\n", svcType)
 	if svcType == "NodePort" {
 		b.WriteString("ports:\n  web:\n    nodePort: 30080\n  websecure:\n    nodePort: 30443\n")
 	}
