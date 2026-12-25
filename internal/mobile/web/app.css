@@ -9,7 +9,9 @@
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* As an app on the home screen iOS makes the page shorter than the screen by the
+   height of the status bar, until the content is taller. The tab bar would float. */
+html { -webkit-text-size-adjust: 100%; min-height: calc(100% + env(safe-area-inset-top)); }
 body { background: var(--bg); color: var(--fg); font: 16px/1.4 -apple-system, system-ui, sans-serif; overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; background: none; border: 0; text-align: inherit; cursor: pointer; }
 a { color: var(--accent); text-decoration: none; }
