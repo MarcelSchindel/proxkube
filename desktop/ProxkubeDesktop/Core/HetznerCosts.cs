@@ -30,11 +30,11 @@ namespace ProxkubeDesktop.Core
         /// <summary>Stand holen, wenn ein Zugang gespeichert ist und der letzte älter als maxAge ist.</summary>
         public static async void Refresh(TimeSpan maxAge)
         {
-            if (Demo.On || _busy || DateTime.Now - AsOf < maxAge || !Pk.EngineOk || HetznerPage.Login() is not { } login) return;
+            if (Demo.On || _busy || DateTime.Now - AsOf < maxAge || !Pk.EngineOk || HetznerApi.Login() is not { } login) return;
             _busy = true;
             try
             {
-                var (code, text) = await Task.Run(() => Pk.RunQuick("hetzner costs --json", 90000, config: HetznerPage.EmptyConfig, extraEnv: login));
+                var (code, text) = await Task.Run(() => Pk.RunQuick("hetzner costs --json", 90000, config: HetznerApi.EmptyConfig, extraEnv: login));
                 var start = text.IndexOf('[');
                 if (code != 0 || start < 0) Error = Lang.FromEngine((Remote.FirstLine(text) ?? "keine Antwort").Replace("proxkube: ", ""));
                 else
