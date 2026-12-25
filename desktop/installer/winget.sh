@@ -46,7 +46,8 @@ Publisher: Marcel Schindel
 PublisherUrl: https://github.com/MarcelSchindel
 PackageName: proxkube Desktop
 PackageUrl: https://github.com/${REPO}
-License: Proprietary
+License: MIT
+LicenseUrl: https://github.com/${REPO}/blob/main/LICENSE
 ShortDescription: Kubernetes-Cluster auf Proxmox einrichten und betreiben – mit Add-ons, Apps, Überwachung und Wartung.
 Moniker: proxkube
 Tags:
