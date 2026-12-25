@@ -7,6 +7,7 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
@@ -147,21 +148,111 @@ func GetArgoHistory(cfg core.Config, appName string) ([]ArgoHistory, error) {
 	return result, nil
 }
 
-// TriggerArgoRollback rolls back an ArgoCD Application to a specific history
-// entry by patching the .operation.rollback field.
+// autoSyncAnnotation keeps the automated sync policy of an app while it is paused.
+const autoSyncAnnotation = "proxkube.dev/automated-sync"
+
+// TriggerArgoRollback deploys an earlier history entry again. ArgoCD refuses
+// that while automated sync is on (it would undo it), so the sync is paused
+// first; SetArgoAutoSync turns it on again.
 func TriggerArgoRollback(cfg core.Config, appName string, historyID int64) error {
 	dc, err := argoDynamicClient(cfg)
 	if err != nil {
 		return err
 	}
-	patch := []byte(fmt.Sprintf(
-		`{"operation":{"initiatedBy":{"username":"proxkube"},"rollback":{"id":%d,"prune":false}}}`,
-		historyID,
-	))
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	return argoRollback(dc.Resource(argoAppsGVR).Namespace("argocd"), appName, historyID)
+}
+
+func argoRollback(apps dynamic.ResourceInterface, appName string, historyID int64) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, err = dc.Resource(argoAppsGVR).Namespace("argocd").
-		Patch(ctx, appName, types.MergePatchType, patch, metav1.PatchOptions{})
+	app, err := apps.Get(ctx, appName, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	sync, err := rollbackSync(app.Object, historyID)
+	if err != nil {
+		return err
+	}
+	if err := argoAutoSync(ctx, apps, app, false); err != nil {
+		return fmt.Errorf("pause automated sync: %w", err)
+	}
+	patch, err := json.Marshal(map[string]any{"operation": map[string]any{"initiatedBy": map[string]any{"username": "proxkube"}, "sync": sync}})
+	if err != nil {
+		return err
+	}
+	_, err = apps.Patch(ctx, appName, types.MergePatchType, patch, metav1.PatchOptions{})
+	return err
+}
+
+// rollbackSync builds the sync operation the way ArgoCD's own rollback does:
+// the revision and the source of the history entry.
+func rollbackSync(app map[string]any, historyID int64) (map[string]any, error) {
+	history, _, _ := unstructured.NestedSlice(app, "status", "history")
+	for _, h := range history {
+		entry, ok := h.(map[string]any)
+		if !ok || fmt.Sprint(entry["id"]) != fmt.Sprint(historyID) {
+			continue
+		}
+		sync := map[string]any{"prune": false, "syncStrategy": map[string]any{"apply": map[string]any{}}}
+		for _, k := range []string{"revision", "revisions", "source", "sources"} {
+			if v, ok := entry[k]; ok {
+				sync[k] = v
+			}
+		}
+		if sync["source"] == nil && sync["sources"] == nil {
+			return nil, fmt.Errorf("history entry %d has no source", historyID)
+		}
+		if opts, ok, _ := unstructured.NestedSlice(app, "spec", "syncPolicy", "syncOptions"); ok {
+			sync["syncOptions"] = opts
+		}
+		return sync, nil
+	}
+	return nil, fmt.Errorf("no history entry %d", historyID)
+}
+
+// SetArgoAutoSync pauses the automated sync of an app or turns it on again.
+func SetArgoAutoSync(cfg core.Config, appName string, on bool) error {
+	dc, err := argoDynamicClient(cfg)
+	if err != nil {
+		return err
+	}
+	apps := dc.Resource(argoAppsGVR).Namespace("argocd")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	app, err := apps.Get(ctx, appName, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	return argoAutoSync(ctx, apps, app, on)
+}
+
+func argoAutoSync(ctx context.Context, apps dynamic.ResourceInterface, app *unstructured.Unstructured, on bool) error {
+	cur, active, _ := unstructured.NestedMap(app.Object, "spec", "syncPolicy", "automated")
+	if active == on {
+		return nil
+	}
+	var automated, note any // null removes a field in a merge patch
+	if on {
+		restored := map[string]any{}
+		if saved := app.GetAnnotations()[autoSyncAnnotation]; saved == "" || json.Unmarshal([]byte(saved), &restored) != nil {
+			restored = map[string]any{"prune": true, "selfHeal": false}
+		}
+		automated = restored
+	} else {
+		b, err := json.Marshal(cur)
+		if err != nil {
+			return err
+		}
+		note = string(b)
+	}
+	patch, err := json.Marshal(map[string]any{
+		"metadata": map[string]any{"annotations": map[string]any{autoSyncAnnotation: note}},
+		"spec":     map[string]any{"syncPolicy": map[string]any{"automated": automated}},
+	})
+	if err != nil {
+		return err
+	}
+	_, err = apps.Patch(ctx, app.GetName(), types.MergePatchType, patch, metav1.PatchOptions{})
 	return err
 }
 

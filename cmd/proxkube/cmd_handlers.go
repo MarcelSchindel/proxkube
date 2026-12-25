@@ -407,7 +407,7 @@ func runGitopsCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 	switch sub {
 	case "status", "":
 		return runGitopsStatus(cfg, hasFlag(args, "--json"))
-	case "sync", "history", "rollback", "values":
+	case "sync", "history", "rollback", "auto", "values":
 		return runGitopsApps(cfg, sub, args)
 	case "setup":
 		opts, err := parseGitopsSetupOptions(args)

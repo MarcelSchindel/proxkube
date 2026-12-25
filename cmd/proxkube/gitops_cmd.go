@@ -17,14 +17,15 @@ import (
 const gitopsUsage = `usage: proxkube gitops status [--json] | setup
   proxkube gitops sync <app> | sync --all
   proxkube gitops history <app> [--json]
-  proxkube gitops rollback <app> --id <n>
+  proxkube gitops rollback <app> --id <n>     deploy an earlier state again; pauses the automated sync
+  proxkube gitops auto <app> on|off           automated sync with Git
   proxkube gitops values <addon> [--json] | values <addon> --save - --sha <sha>   (values.yaml in Gitea, new content on stdin)`
 
 type gitopsApp struct {
 	Name   string `json:"name"`
 	Sync   string `json:"sync"`
 	Health string `json:"health"`
-	// Auto: ArgoCD keeps this app in line with Git by itself; a rollback needs that switched off.
+	// Auto: ArgoCD keeps this app in line with Git by itself. Paused after a rollback.
 	Auto bool `json:"auto"`
 }
 
@@ -53,6 +54,19 @@ func runGitopsApps(cfg runtimeConfig, sub string, args []string) error {
 		return printGitopsHistory(cfg, name, asJSON)
 	case "rollback":
 		return gitopsRollback(cfg, name, flagString(args, "--id"))
+	case "auto":
+		mode := ""
+		if len(rest) > 2 {
+			mode = rest[2]
+		}
+		if mode != "on" && mode != "off" {
+			return errors.New(gitopsUsage)
+		}
+		if err := gitopspkg.SetArgoAutoSync(cfg, name, mode == "on"); err != nil {
+			return fmt.Errorf("automated sync of %s: %w", name, err)
+		}
+		fmt.Printf("✓ automated sync of %s: %s\n", name, mode)
+		return nil
 	}
 	return gitopsValues(cfg, name, args, asJSON)
 }
@@ -89,7 +103,7 @@ func gitopsRollback(cfg runtimeConfig, app, id string) error {
 			if err := gitopspkg.TriggerArgoRollback(cfg, app, n); err != nil {
 				return fmt.Errorf("rollback of %s: %w", app, err)
 			}
-			fmt.Printf("✓ rollback of %s to %s (%s) started\n", app, h.Revision, h.DeployedAt.Local().Format("2006-01-02 15:04"))
+			fmt.Printf("✓ rollback of %s to %s (%s) started, automated sync is paused\n", app, h.Revision, h.DeployedAt.Local().Format("2006-01-02 15:04"))
 			return nil
 		}
 	}
