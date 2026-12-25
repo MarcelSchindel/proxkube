@@ -401,6 +401,7 @@ namespace ProxkubeDesktop.Pages
             if (f.Vulns.Count > 150) list.Children.Add(Ui.Hint($"… und {f.Vulns.Count - 150} weitere"));
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = f.Image,
                 Content = new StackPanel
                 {
@@ -566,6 +567,7 @@ namespace ProxkubeDesktop.Pages
             Update();
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = "Was passt noch?",
                 Content = new StackPanel
                 {

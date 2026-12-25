@@ -37,7 +37,7 @@ namespace ProxkubeDesktop.Core
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
                 Margin = new Thickness(14, 10, 14, 10),
-                Foreground = Res.TextSecondary,
+                Foreground = Res.OnDark("TextFillColorSecondaryBrush"),
             };
             _scroll = new ScrollViewer
             {
@@ -58,7 +58,7 @@ namespace ProxkubeDesktop.Core
             Content = new Border
             {
                 Child = _scroll,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(12),
                 Background = Res.ConsoleBg,
                 BorderBrush = Res.CardStroke,
                 BorderThickness = new Thickness(1),
@@ -85,10 +85,10 @@ namespace ProxkubeDesktop.Core
         static Brush BrushFor(string line)
         {
             if (line.Length == 0) return null;
-            if (ErrRx.IsMatch(line)) return Res.Err;
-            if (WarnRx.IsMatch(line)) return Res.Warn;
-            if (HeadRx.IsMatch(line)) return Res.Accent;
-            if (OkRx.IsMatch(line)) return Res.Ok;
+            if (ErrRx.IsMatch(line)) return Res.OnDark("ErrBrush");
+            if (WarnRx.IsMatch(line)) return Res.OnDark("WarnBrush");
+            if (HeadRx.IsMatch(line)) return Res.OnDark("AccentBrush");
+            if (OkRx.IsMatch(line)) return Res.OnDark("OkBrush");
             return null;
         }
 

@@ -96,6 +96,7 @@ namespace ProxkubeDesktop.Pages
             var pw2 = new PasswordBox { Header = "Wiederholen", Width = 320, Visibility = confirm ? Visibility.Visible : Visibility.Collapsed };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = title,
                 Content = new StackPanel { Spacing = 10, Children = { Ui.Hint(hint), pw, pw2 } },
                 PrimaryButtonText = "OK", CloseButtonText = "Abbrechen", DefaultButton = ContentDialogButton.Primary, XamlRoot = XamlRoot,

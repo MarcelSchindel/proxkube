@@ -39,6 +39,14 @@ namespace ProxkubeDesktop.Core
             Main = new StepRunner(dq);
         }
 
+        /// <summary>Beispielcluster statt einer Abfrage (nur für Screenshots).</summary>
+        internal static void ShowDemo(ClusterSnapshot s)
+        {
+            Snapshot = s;
+            SnapshotTime = DateTime.Now;
+            SetConn(ConnState.Ok, "Verbunden");
+        }
+
         public static void SaveConfig()
         {
             try { Cfg.Save(); } catch (Exception ex) { Toast("Einstellungen konnten nicht gespeichert werden: " + ex.Message, InfoBarSeverity.Error); }
@@ -145,7 +153,7 @@ namespace ProxkubeDesktop.Core
         /// <summary>proxkube status + addon list (lokal) und Proxmox-Host per SSH abfragen (im Hintergrund).</summary>
         public static async void RefreshSnapshot(Action<bool> done = null)
         {
-            if (!Pk.EngineOk || Refreshing) { done?.Invoke(false); return; }
+            if (Demo.On || !Pk.EngineOk || Refreshing) { done?.Invoke(false); return; }
             Refreshing = true;
             if (Conn != ConnState.Ok) SetConn(ConnState.Busy, "Verbinde …");
             SnapshotChanged?.Invoke();

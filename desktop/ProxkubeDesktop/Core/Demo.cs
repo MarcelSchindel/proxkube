@@ -1,0 +1,113 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+
+namespace ProxkubeDesktop.Core
+{
+    /// <summary>
+    /// Screenshots mit Beispieldaten für CI und Webseite: --screenshots &lt;Ordner&gt; [--theme light] [--lang en].
+    /// Es wird nichts abgefragt und nichts gespeichert.
+    /// </summary>
+    public static class Demo
+    {
+        const int Width = 1360, Height = 860;
+        static string _dir, _theme = "dark", _lang = "de";
+
+        public static bool On => _dir != null;
+
+        public static void Parse(string[] args)
+        {
+            string Arg(string name, string fallback)
+            {
+                var i = Array.IndexOf(args, name);
+                return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
+            }
+            _dir = Arg("--screenshots", null);
+            _theme = Arg("--theme", _theme);
+            _lang = Arg("--lang", _lang);
+        }
+
+        public static void Fill()
+        {
+            if (!On) return;
+            var c = AppState.Cfg;
+            Directory.CreateDirectory(_dir);
+            c.Theme = _theme;
+            c.Language = _lang;
+            c.SetupDone = true;
+            c.Host = "192.168.1.10";
+            c.Key = Path.Combine(_dir, "demo-key");
+            c.ActiveConfig = Path.Combine(_dir, "homelab.env");
+            File.WriteAllText(c.Key, "");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "proxkube.env.example"), c.ActiveConfig, true);
+            foreach (var (name, days) in new[] { ("Jellyfin installieren", 0), ("Traefik aktualisieren", 1), ("etcd-Snapshot", 2), ("Cluster installieren", 9) })
+                c.History.Add(new HistoryEntry { Name = name, Ok = true, Date = new DateTime(2026, 5, 14, 20, 12, 0).AddDays(-days).ToString("dd.MM.yyyy HH:mm") });
+            c.History.Reverse();
+
+            const long G = 1L << 30;
+            var nodes = new[] { ("homelab-cp-1", "control-plane", "192.168.1.51", 16, 39, 8), ("homelab-worker-1", "worker", "192.168.1.61", 24, 61, 16), ("homelab-worker-2", "worker", "192.168.1.62", 16, 46, 16) };
+            var addons = Pk.Catalog();
+            foreach (var a in addons)
+            {
+                var on = a.Name is "metrics-server" or "metallb" or "cert-manager" or "longhorn" or "traefik" or "tailscale" or "monitoring" or "vaultwarden" or "uptime-kuma" or "homepage" or "mobile";
+                a.Status = on ? "installed" : "not installed";
+                a.Namespace = a.Name;
+            }
+            var snap = new ClusterSnapshot
+            {
+                BinaryOk = true, HostOk = true, ConfigOk = true, K8sReachable = true, AddonsOk = true, Version = AppState.Version, PveVersion = "pve-manager/9.1.4",
+                Env = new() { ["CLUSTER_NAME"] = "homelab", ["CNI_PLUGIN"] = "cilium", ["CLOUDFLARE_DOMAIN"] = "example.net" },
+                Nodes = nodes.Select(n => new NodeRow { Name = n.Item1, Role = n.Item2, Ip = n.Item3, Ready = "Ready", Version = "v1.34.2", Cpu = n.Item4 + "%", Mem = n.Item5 + "%", Pods = "18" }).ToList(),
+                Vms = nodes.Select((n, i) => new VmRow { Vmid = i == 0 ? 200 : 209 + i, Name = n.Item1, Status = "running", Node = i == 2 ? "pve2" : "pve1" }).ToList(),
+                Pods = new[] { "cilium-7xk2p", "coredns-5dd5756b68-2vq8r", "coredns-5dd5756b68-9tzlm", "etcd-homelab-cp-1", "kube-apiserver-homelab-cp-1" }
+                    .Select(p => new PodRow { Name = p, Ready = "1/1", Phase = "Running", Restarts = "0", Node = "homelab-cp-1" }).ToList(),
+                Addons = addons,
+            };
+            AppState.ShowDemo(snap);
+
+            var topo = new Topology
+            {
+                Nodes = nodes.Select(n => new Topology.KNode { Name = n.Item1, Roles = n.Item2, Ip = n.Item3, Ready = true, Version = "v1.34.2", CpuPct = n.Item4, MemPct = n.Item5,
+                    AllocBytes = n.Item6 * G, UsedBytes = n.Item6 * G * n.Item5 / 100, MemCap = n.Item6 + "Gi", CpuCap = "4" }).ToList(),
+            };
+            var i2 = 0;
+            foreach (var app in new[] { "jellyfin", "immich", "nextcloud", "vaultwarden", "homepage", "traefik", "longhorn", "monitoring", "uptime-kuma" })
+                topo.Pods.Add(new Topology.KPod { Ns = app, Name = app + "-0", Phase = "Running", ReadyC = 1, TotalC = 1, Owner = app, OwnerKind = "Deployment", Node = nodes[1 + i2++ % 2].Item1 });
+            ClusterWatch.Guest Vm(int id, string name, string node, double mem, long max, string type = "qemu") =>
+                new() { Vmid = id, Name = name, Node = node, Type = type, Status = "running", Mem = (long)(mem * G), MaxMem = max * G };
+            ClusterWatch.ShowDemo(topo, new ClusterWatch.HostState
+            {
+                Node = "pve1", Mem = 38 * G, MaxMem = 64 * G, Cpu = 0.21, MaxCpu = 16,
+                Nodes = new() { new() { Name = "pve1", Status = "online", Mem = 38 * G, MaxMem = 64 * G, Cpu = 0.21, MaxCpu = 16 }, new() { Name = "pve2", Status = "online", Mem = 24 * G, MaxMem = 64 * G, Cpu = 0.12, MaxCpu = 16 } },
+                Guests = new() { Vm(200, "homelab-cp-1", "pve1", 3.1, 8), Vm(210, "homelab-worker-1", "pve1", 9.8, 16), Vm(300, "homeassistant", "pve1", 2.2, 4), Vm(211, "homelab-worker-2", "pve2", 7.4, 16) },
+                Storages = new() { new() { Name = "local-zfs", Type = "zfspool", Used = 610 * G, Total = 930 * G } },
+            }, new() { new() { Kind = "kubeadm", Name = "apiserver", Days = 213 }, new() { Kind = "tls", Name = "wildcard-tls", Days = 61 } });
+        }
+
+        /// <summary>Jede Seite als PNG speichern, dann beenden.</summary>
+        internal static async void Shoot(MainWindow w)
+        {
+            var root = w.Root;
+            root.Width = Width;
+            root.Height = Height;
+            foreach (var tag in MainWindow.Tags.Distinct())
+            {
+                try
+                {
+                    w.Navigate(tag);
+                    await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
+                    var bmp = new RenderTargetBitmap();
+                    await bmp.RenderAsync(root);
+                    var px = (await bmp.GetPixelsAsync()).ToArray();
+                    using var file = File.Create(Path.Combine(_dir, $"{tag}-{_theme}.png"));
+                    var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
+                    enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)bmp.PixelWidth, (uint)bmp.PixelHeight, 96, 96, px);
+                    await enc.FlushAsync();
+                }
+                catch (Exception ex) { App.Log("Screenshot " + tag, ex); }
+            }
+            Application.Current.Exit();
+        }
+    }
+}

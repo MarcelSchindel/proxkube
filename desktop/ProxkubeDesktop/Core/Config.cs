@@ -98,6 +98,7 @@ namespace ProxkubeDesktop.Core
 
         public void Save()
         {
+            if (Demo.On) return;
             Directory.CreateDirectory(Dir);
             var o = new JsonObject
             {

@@ -91,6 +91,7 @@ namespace ProxkubeDesktop.Pages
             pick.SelectedIndex = 0;
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = "Zurück zu einem Snapshot",
                 Content = new StackPanel
                 {

@@ -58,6 +58,7 @@ namespace ProxkubeDesktop.Pages
             var content = new StackPanel { Spacing = 10, Width = 860, Children = { hint, bar, ownTools, own, generated, deployed, status } };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = $"Werte · {r.Label}",
                 Content = content,
                 PrimaryButtonText = r.Installed ? "Speichern & anwenden" : "Speichern",

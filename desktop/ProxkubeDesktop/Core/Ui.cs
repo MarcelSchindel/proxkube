@@ -44,7 +44,7 @@ namespace ProxkubeDesktop.Core
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (!string.IsNullOrEmpty(glyph)) sp.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
             sp.Children.Add(new TextBlock { Text = text });
-            var b = new Button { Content = sp, MinHeight = 32 };
+            var b = new Button { Content = sp, MinHeight = 36 };
             if (accent) b.Style = St("AccentButtonStyle");
             if (tip != null) ToolTipService.SetToolTip(b, tip);
             b.Click += click;
@@ -110,6 +110,7 @@ namespace ProxkubeDesktop.Core
             }
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = title,
                 Content = sp,
                 PrimaryButtonText = primary,

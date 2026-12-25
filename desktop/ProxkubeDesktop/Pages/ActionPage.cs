@@ -175,6 +175,7 @@ namespace ProxkubeDesktop.Pages
             };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = title,
                 Content = new StackPanel
                 {

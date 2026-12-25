@@ -23,8 +23,8 @@ namespace ProxkubeDesktop.Pages
             CornerRadius = new CornerRadius(11),
             Padding = new Thickness(10, 3, 10, 3),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = Res.Brush("OkBrush", Windows.UI.Color.FromArgb(255, 0x34, 0xD3, 0x99)),
-            Child = new TextBlock { Text = "✓ Aktiver Cluster", FontSize = 12, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x06, 0x2E, 0x1F)) },
+            Background = Res.Frame,
+            Child = new TextBlock { Text = "✓ Aktiver Cluster", FontSize = 12, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) },
         };
         readonly FontIcon _stateIcon = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
@@ -207,6 +207,7 @@ namespace ProxkubeDesktop.Pages
             grid.Children.Add(diffScroll);
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = "Versionen · " + Path.GetFileName(_loadedPath),
                 Content = grid,
                 PrimaryButtonText = "Diese Version wiederherstellen",
@@ -276,6 +277,7 @@ namespace ProxkubeDesktop.Pages
             var box = new TextBox { Header = "Name", PlaceholderText = "z.B. homelab", Text = _file.Items.Count == 0 ? "homelab" : "" };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = "Neuer Cluster",
                 Content = new StackPanel { Spacing = 10, Width = 380, Children = { box, Ui.Hint("Legt eine Konfiguration aus der kommentierten Vorlage an – Clustername, Proxmox-Host und SSH-Schlüssel sind schon eingetragen.") } },
                 PrimaryButtonText = "Anlegen",

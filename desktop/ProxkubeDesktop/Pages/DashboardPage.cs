@@ -10,11 +10,11 @@ namespace ProxkubeDesktop.Pages
     /// <summary>Übersicht: Cluster, Nodes, VMs, System-Pods, Add-ons, letzte Aktionen.</summary>
     public sealed class DashboardPage : Page, IShownPage
     {
-        readonly TextBlock _cluster = new() { FontSize = 28, FontWeight = FontWeights.SemiBold };
-        readonly TextBlock _sub = new() { TextWrapping = TextWrapping.Wrap, Foreground = Res.TextSecondary };
+        readonly TextBlock _cluster = new() { FontFamily = Res.Display, FontSize = 40, LineHeight = 46 };
+        readonly ShelfView _shelf = new() { Margin = new Thickness(0, 18, 0, 0) };
+        readonly TextBlock _sub = new() { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Color(255, 0xE2, 0xDF, 0xFF) };
         readonly InfoBar _warn = new() { IsClosable = false };
         readonly Grid _tiles = new() { ColumnSpacing = 16 };
-        readonly StackPanel _nodes = new() { Spacing = 6 };
         readonly StackPanel _vms = new() { Spacing = 6 };
         readonly StackPanel _host = new() { Spacing = 6 };
         readonly StackPanel _clusters = new() { Spacing = 6 };
@@ -26,7 +26,7 @@ namespace ProxkubeDesktop.Pages
         readonly StackPanel _pods = new() { Spacing = 4 };
         readonly StackPanel _history = new() { Spacing = 4 };
         readonly ProgressRing _ring = new() { Width = 20, Height = 20 };
-        readonly TextBlock _stamp = new() { Style = Ui.St("HintText"), VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBlock _stamp = new() { FontSize = 12, Foreground = Ui.Color(255, 0xCF, 0xCA, 0xFF), VerticalAlignment = VerticalAlignment.Center };
         readonly DispatcherTimerLike _auto;
 
         public DashboardPage()
@@ -38,19 +38,27 @@ namespace ProxkubeDesktop.Pages
                 tip: "Das vollständige proxkube-TUI in einem eigenen Fenster");
             var shell = Ui.Btn("Shell auf dem Host", "", (_, _) => { if (AppState.EnsureHost()) Tools.OpenTerminal(AppState.Cfg, null, "Proxmox"); });
 
+            // Kopf wie auf der Webseite: violett, darunter der Cluster als Regal. Die Fläche ist in beiden Designs dunkel.
             var hero = new Border
             {
-                Style = Ui.St("CardStyle"),
-                Background = Res.Brush("HeroBrush", Windows.UI.Color.FromArgb(40, 0x63, 0x66, 0xF1)),
-                Padding = new Thickness(24, 22, 24, 22),
+                Background = Res.Frame,
+                CornerRadius = new CornerRadius(20),
+                RequestedTheme = ElementTheme.Dark,
                 Child = new StackPanel
                 {
-                    Spacing = 6,
                     Children =
                     {
-                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _cluster, _ring } },
-                        _sub,
-                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0), Children = { refresh, _switch, tui, shell, _stamp } },
+                        new StackPanel
+                        {
+                            Spacing = 6, Padding = new Thickness(28, 24, 28, 0),
+                            Children =
+                            {
+                                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { _cluster, _ring } },
+                                _sub,
+                                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0), Children = { refresh, _switch, tui, shell, _stamp } },
+                            },
+                        },
+                        _shelf,
                     },
                 },
             };
@@ -60,7 +68,7 @@ namespace ProxkubeDesktop.Pages
             var lists = new Grid { ColumnSpacing = 16 };
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var left = new StackPanel { Spacing = 16, Children = { Ui.Card("Kubernetes-Nodes", null, _nodes), Ui.Card("Alle Cluster", "Jede Konfiguration unter Konfiguration – Klick wechselt den aktiven Cluster.", _clusters), Ui.Card("System-Pods (kube-system)", null, _pods) } };
+            var left = new StackPanel { Spacing = 16, Children = { Ui.Card("Alle Cluster", "Jede Konfiguration unter Konfiguration – Klick wechselt den aktiven Cluster.", _clusters), Ui.Card("System-Pods (kube-system)", null, _pods) } };
             var right = new StackPanel { Spacing = 16, Children = { Ui.Card("Proxmox-Host", "Auslastung und Gäste – bei mehreren Hosts je Host.", _host), Ui.Card("VMs auf Proxmox", null, _vms), Ui.Card("Letzte Aktionen", null, _history) } };
             Grid.SetColumn(right, 1);
             lists.Children.Add(left);
@@ -82,7 +90,7 @@ namespace ProxkubeDesktop.Pages
 
         public void Shown()
         {
-            if (Pk.EngineOk && (AppState.Snapshot == null || DateTime.Now - AppState.SnapshotTime > TimeSpan.FromSeconds(30))) AppState.RefreshSnapshot();
+            if (!Demo.On && Pk.EngineOk && (AppState.Snapshot == null || DateTime.Now - AppState.SnapshotTime > TimeSpan.FromSeconds(30))) AppState.RefreshSnapshot();
             _auto.Start();
         }
 
@@ -155,19 +163,17 @@ namespace ProxkubeDesktop.Pages
             if (s != null)
             {
                 var ready = s.Nodes.Count(n => n.IsReady);
-                Tile(0, "Nodes bereit", s.K8sReachable ? $"{ready}/{s.Nodes.Count}" : "–", s.K8sReachable && ready == s.Nodes.Count && ready > 0 ? Res.Ok : Res.Warn);
+                Tile(0, "Nodes bereit", s.K8sReachable ? $"{ready}/{s.Nodes.Count}" : "–", s.K8sReachable && ready == s.Nodes.Count && ready > 0);
                 var running = s.Vms.Count(v => v.Status.StartsWith("running"));
-                Tile(1, "VMs laufen", s.Vms.Count > 0 ? $"{running}/{s.Vms.Count}" : "–", running == s.Vms.Count && running > 0 ? Res.Ok : Res.Warn);
+                Tile(1, "VMs laufen", s.Vms.Count > 0 ? $"{running}/{s.Vms.Count}" : "–", running == s.Vms.Count && running > 0);
                 var podsOk = s.Pods.Count(p => p.Phase == "Running" || p.Phase == "Succeeded");
-                Tile(2, "System-Pods ok", s.K8sReachable ? $"{podsOk}/{s.Pods.Count}" : "–", podsOk == s.Pods.Count && podsOk > 0 ? Res.Ok : Res.Warn);
+                Tile(2, "System-Pods ok", s.K8sReachable ? $"{podsOk}/{s.Pods.Count}" : "–", podsOk == s.Pods.Count && podsOk > 0);
                 var inst = s.Addons.Count(a => a.Installed);
-                Tile(3, "Add-ons installiert", s.AddonsOk ? $"{inst}" : "–", Res.Accent, "addons");
+                Tile(3, "Add-ons installiert", s.AddonsOk ? $"{inst}/{s.Addons.Count}" : "–", true, "addons");
             }
 
             // Listen
-            _nodes.Children.Clear();
-            if (s != null) foreach (var n in s.Nodes) _nodes.Children.Add(Line(n.StateBrush, n.Name, n.Ready, n.Sub + (n.ResText.Length > 0 ? "\n" + n.ResText : "")));
-            if (_nodes.Children.Count == 0) _nodes.Children.Add(Ui.Hint(s == null ? "Noch nicht geladen." : "Keine Nodes (Cluster nicht erreichbar)."));
+            _shelf.Update(s?.Nodes ?? new(), ShelfIcons(s));
 
             _vms.Children.Clear();
             if (s != null) foreach (var v in s.Vms.OrderBy(v => v.Vmid)) _vms.Children.Add(Line(v.StateBrush, v.Name.Length > 0 ? v.Name : "VM " + v.Vmid, v.Status, "VMID " + v.Vmid + (v.Node.Length > 0 ? " · " + v.Node : "")));
@@ -184,6 +190,18 @@ namespace ProxkubeDesktop.Pages
                 if (s.PodsTrimmed > 0) _pods.Children.Add(Ui.Hint($"… und {s.PodsTrimmed} weitere"));
             }
             if (_pods.Children.Count == 0) _pods.Children.Add(Ui.Hint("–"));
+        }
+
+        /// <summary>Was auf den Servern steht: zuerst Apps, die man benutzt, dann Add-ons mit Oberfläche, dann der Unterbau.</summary>
+        static List<string> ShelfIcons(ClusterSnapshot s)
+        {
+            if (s == null) return new();
+            var addons = s.Addons.Where(a => a.Installed).ToList();
+            var known = Pk.Catalog().Select(a => a.Name).ToHashSet();
+            var apps = (ClusterWatch.Latest?.Pods ?? new()).Select(p => p.Ns).Distinct().Where(n => !known.Contains(n));
+            return apps.OrderBy(n => n)
+                .Concat(addons.OrderBy(a => a.Category == "Infrastruktur" ? 2 : WebUi.HasUi(a.Name) ? 0 : 1).ThenBy(a => a.Order).Select(a => a.Name))
+                .Where(AppIcons.Has).Distinct().ToList();
         }
 
         /// <summary>Alle Cluster-Konfigurationen mit Kurzstatus (kubectl get nodes, alle 5 Minuten).</summary>
@@ -321,6 +339,7 @@ namespace ProxkubeDesktop.Pages
             ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = $"{h.Name} · {h.Date} · {(h.Ok ? "ok" : "Fehler")}",
                 Content = new StackPanel { Width = 900, Spacing = 8, Children = { box, Ui.Hint(h.Log) } },
                 CloseButtonText = "Schließen",
@@ -342,11 +361,11 @@ namespace ProxkubeDesktop.Pages
             _warn.IsOpen = true;
         }
 
-        void Tile(int col, string label, string value, Brush accent, string nav = null)
+        void Tile(int col, string label, string value, bool good, string nav = null)
         {
             var sp = new StackPanel { Spacing = 4 };
             sp.Children.Add(new TextBlock { Text = label, Style = Ui.St("HintText") });
-            sp.Children.Add(new TextBlock { Text = value, FontSize = 30, FontWeight = FontWeights.SemiBold, Foreground = accent });
+            sp.Children.Add(new TextBlock { Text = value, FontFamily = Res.Display, FontSize = 32, Foreground = good ? Res.Text : Res.Warn });
             var b = new Border { Style = Ui.St("CardStyle"), Child = sp };
             if (nav != null) b.Tapped += (_, _) => AppState.Window?.Navigate(nav);
             Grid.SetColumn(b, col);

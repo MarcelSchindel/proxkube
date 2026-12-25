@@ -359,6 +359,7 @@ namespace ProxkubeDesktop.Pages
                 Suggest();
                 var dlg = new ContentDialog
                 {
+                    RequestedTheme = Res.Theme,
                     Title = "Cloudflare-Token ist gültig ✓",
                     Content = new StackPanel { Spacing = 12, Children = { zoneBox, domainBox, Ui.Hint("Beispiel: Zone schindel.xyz, Cluster-Domain k8s.schindel.xyz → Headlamp unter headlamp.k8s.schindel.xyz") } },
                     PrimaryButtonText = "Übernehmen",

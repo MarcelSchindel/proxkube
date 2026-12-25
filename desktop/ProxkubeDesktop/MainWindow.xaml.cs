@@ -25,13 +25,18 @@ namespace ProxkubeDesktop
             Title = "proxkube Desktop";
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
-            try { SystemBackdrop = new MicaBackdrop(); } catch { }
 
             try
             {
                 AppWindow.Resize(new Windows.Graphics.SizeInt32(1360, 880));
                 var ico = Path.Combine(AppContext.BaseDirectory, "Assets", "ProxkubeDesktop.ico");
                 if (File.Exists(ico)) AppWindow.SetIcon(ico);
+                var tb = AppWindow.TitleBar;   // Fensterknöpfe hell auf dem violetten Rahmen
+                tb.ButtonBackgroundColor = tb.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+                tb.ButtonForegroundColor = tb.ButtonHoverForegroundColor = tb.ButtonPressedForegroundColor = Microsoft.UI.Colors.White;
+                tb.ButtonInactiveForegroundColor = Windows.UI.Color.FromArgb(255, 0xCF, 0xCA, 0xFF);
+                tb.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 0x5D, 0x53, 0xDB);
+                tb.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 0x3D, 0x33, 0xB4);
             }
             catch { }
 
@@ -43,7 +48,7 @@ namespace ProxkubeDesktop
             Closed += (_, _) => { WebUi.StopAll(); Tray.Remove(); };   // Portweiterleitungen der Add-on-Oberflächen beenden
 
             // Infobereich: Schließen versteckt das Fenster, die Überwachung (Benachrichtigungen) läuft weiter
-            if (!Environment.GetCommandLineArgs().Contains("--selftest"))
+            if (!Demo.On && !Environment.GetCommandLineArgs().Contains("--selftest"))
             {
                 Tray.Init(WinRT.Interop.WindowNative.GetWindowHandle(this), Path.Combine(AppContext.BaseDirectory, "Assets", "ProxkubeDesktop.ico"));
                 Tray.ShowWindow = () => DispatcherQueue.TryEnqueue(RestoreFromTray);
@@ -68,6 +73,7 @@ namespace ProxkubeDesktop
             _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast.IsOpen = false; };
 
             ApplyTheme();
+            PageArea.ActualThemeChanged += (_, _) => ThemeChanged();
 
             // Strg+K: Befehlspalette
             var acc = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
@@ -86,6 +92,7 @@ namespace ProxkubeDesktop
         {
             if (_started) return;
             _started = true;
+            if (Demo.On) { Demo.Shoot(this); return; }
             if (Environment.GetCommandLineArgs().Contains("--selftest")) { SelfTest(); return; }
             CheckUpdates(false);
             if (!AppState.Cfg.Ready || !AppState.Cfg.SetupDone || !AppState.Cfg.HasConfig)
@@ -100,10 +107,13 @@ namespace ProxkubeDesktop
             }
         }
 
+        internal static readonly string[] Tags = { "dash", "cluster", "arch", "addons", "apps", "access", "ops", "gitops", "maint", "diag", "logs", "setup", "ha", "config", "update", "settings", "dash" };
+        internal FrameworkElement Root => RootGrid;
+
         /// <summary>CI-Starttest: jede Seite einmal öffnen, Ergebnis in selftest.txt, dann beenden (Absturz = Exitcode ≠ 0).</summary>
         async void SelfTest()
         {
-            var tags = new[] { "dash", "cluster", "arch", "addons", "apps", "access", "ops", "gitops", "maint", "diag", "logs", "setup", "ha", "config", "update", "settings", "dash" };
+            var tags = Tags;
             var log = new List<string>();
             foreach (var t in tags)
             {
@@ -321,12 +331,24 @@ namespace ProxkubeDesktop
         /// <summary>Design aus den Einstellungen anwenden (dark / light / system).</summary>
         public void ApplyTheme()
         {
-            RootGrid.RequestedTheme = AppState.Cfg?.Theme switch
+            PageArea.RequestedTheme = AppState.Cfg?.Theme switch
             {
                 "light" => ElementTheme.Light,
-                "system" => ElementTheme.Default,
+                "system" => Res.SystemTheme,
                 _ => ElementTheme.Dark,
             };
+            Res.Light = PageArea.RequestedTheme == ElementTheme.Light;
+        }
+
+        /// <summary>Die Seiten holen ihre Farben beim Aufbau – nach einem Wechsel zwischen hell und dunkel neu aufbauen.</summary>
+        void ThemeChanged()
+        {
+            Res.Light = PageArea.ActualTheme == ElementTheme.Light;
+            var current = ContentHost.Content?.GetType();
+            (ContentHost.Content as IShownPage)?.Hidden();
+            ContentHost.Content = null;
+            if (!AppState.Main.Busy) _pages.Clear();   // laufende Ausgabe nicht verlieren
+            if (current != null) Show(current);
         }
 
         // ------------------------------------------------------------ Befehlspalette (Strg+K)
@@ -406,6 +428,7 @@ namespace ProxkubeDesktop
 
             dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = "Befehle",
                 Content = new StackPanel { Spacing = 10, Width = 460, Children = { box, list } },
                 CloseButtonText = "Schließen",

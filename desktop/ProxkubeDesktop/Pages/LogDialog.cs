@@ -37,6 +37,7 @@ namespace ProxkubeDesktop.Pages
             var reload = Ui.Btn("Neu laden", "\uE72C", (_, _) => Load());
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = "Logs · " + ns,
                 Content = new StackPanel { Spacing = 10, Width = 900, Children = { Ui.Inline(pick, previous, reload), text } },
                 CloseButtonText = "Schließen",

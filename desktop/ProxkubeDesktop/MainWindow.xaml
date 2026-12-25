@@ -5,7 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="proxkube Desktop">
 
-    <Grid x:Name="RootGrid">
+    <!-- Rahmen (Titelleiste + Navigation) immer violett mit heller Schrift; nur der Inhalt folgt dem Design -->
+    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="{StaticResource FrameBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -19,26 +20,24 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Width="26" Height="26" CornerRadius="7" VerticalAlignment="Center" Background="#0F1525"
-                    BorderBrush="{StaticResource IndigoBrush}" BorderThickness="1.5">
-                <TextBlock Text="pk" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" />
-            </Border>
+            <Viewbox Width="22" Height="24" VerticalAlignment="Center">
+                <Path Data="M15,2 L27.5,9 L27.5,23 L15,30 L2.5,23 L2.5,9 Z M2.5,9 L15,16 L27.5,9 M15,16 L15,30"
+                      Stroke="White" StrokeThickness="2.8" StrokeLineJoin="Round" />
+            </Viewbox>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="8">
-                <TextBlock Text="proxkube Desktop" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                <TextBlock Text="proxkube" FontFamily="{StaticResource DisplayFont}" FontSize="16" VerticalAlignment="Center" />
                 <TextBlock x:Name="TxtVersion" Text="v1.0" FontSize="12" VerticalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                           Foreground="#CFCAFF" />
             </StackPanel>
 
             <!-- Verbindungs-Pille -->
             <Border Grid.Column="3" CornerRadius="13" Padding="12,4,14,4" VerticalAlignment="Center"
-                    Background="{ThemeResource LayerFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    Background="{StaticResource FrameDeepBrush}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Ellipse x:Name="ConnDot" Width="9" Height="9" VerticalAlignment="Center" Fill="{StaticResource MutedBrush}" />
                     <TextBlock x:Name="ConnText" Text="Nicht verbunden" FontSize="12" VerticalAlignment="Center" />
                     <TextBlock x:Name="ConnHost" Text="" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                               Foreground="#CFCAFF" />
                 </StackPanel>
             </Border>
         </Grid>
@@ -50,6 +49,25 @@
                         IsPaneToggleButtonVisible="True"
                         OpenPaneLength="220"
                         SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.Resources>
+                <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="#6F66DE" />
+                <SolidColorBrush x:Key="NavigationViewItemForeground" Color="#F0EEFF" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundPointerOver" Color="White" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundPressed" Color="White" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#15103A" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#15103A" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPressed" Color="#15103A" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#5D53DB" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundPressed" Color="#3D33B4" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="White" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#E2DFFF" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#CFCAFF" />
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Übersicht" Tag="dash" x:Name="NavDash">
                     <NavigationViewItem.Icon>
@@ -66,6 +84,7 @@
                         <FontIcon Glyph="&#xE9D2;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Add-ons" Tag="addons" x:Name="NavAddons">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE71D;" />
@@ -86,6 +105,7 @@
                         <FontIcon Glyph="&#xE8D7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Betrieb" Tag="ops" x:Name="NavOps">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9F5;" />
@@ -106,6 +126,7 @@
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Einrichtung" Tag="setup" x:Name="NavSetup">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE82D;" />
@@ -128,7 +149,7 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
-            <Grid>
+            <Grid x:Name="PageArea" Background="{ThemeResource PageBackgroundBrush}" CornerRadius="16,0,0,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />

@@ -97,7 +97,7 @@ namespace ProxkubeDesktop.Pages
             _loading = true;
             _error = null;
             Render();
-            var (code, json) = await Task.Run(() => Pk.RunQuick("app list --json", 90000));
+            var (code, json) = await Task.Run(() => Pk.RunQuick(Demo.On ? "app-catalog" : "app list --json", 90000));
             _loading = false;
             var start = json.IndexOf('{');
             if (code != 0 || start < 0)
@@ -355,6 +355,7 @@ namespace ProxkubeDesktop.Pages
             var keep = new CheckBox { Content = "Daten behalten (Volumes und Anmeldedaten bleiben, eine spätere Installation übernimmt sie)", IsChecked = true };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = $"{a.Label} entfernen",
                 Content = new StackPanel
                 {
@@ -408,6 +409,7 @@ namespace ProxkubeDesktop.Pages
             var box = new TextBox { Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = $"{a.Label} – Anmeldung",
                 Content = new StackPanel { Spacing = 10, Children = { box, Ui.Hint("Gespeichert im Secret " + a.Name + "-secrets (Namespace " + a.Name + ").") } },
                 PrimaryButtonText = "Kopieren",
