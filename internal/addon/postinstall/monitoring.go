@@ -181,7 +181,7 @@ func installLokiAndAlerts(deps *Deps, cfg core.Config) {
 	if f, err := values.OverrideFile("loki"); err != nil {
 		fmt.Printf("  monitoring: warn: %v\n", err)
 	} else if f != "" {
-		fmt.Printf("  monitoring: eigene Loki-Werte: %s\n", f)
+		fmt.Printf("  monitoring: own Loki values: %s\n", f)
 		lokiArgs = append(lokiArgs, "--values", f)
 	}
 	lokiCtx, lokiCancel := context.WithTimeout(context.Background(), 10*time.Minute)

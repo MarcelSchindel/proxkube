@@ -140,7 +140,7 @@ namespace ProxkubeDesktop.Pages
                             "Gespeichert in " + rep.OverridePath + (r.Installed ? "" : " – sie gelten bei der Installation.");
                 own.Text = rep.Override.Replace("\r\n", "\n");
                 generated.Text = Fmt(rep.Generated, rep.GeneratedError, "(keine – proxkube übergibt die Standardwerte des Charts)");
-                deployed.Text = Fmt(rep.Deployed, rep.DeployedError, "(keine eigenen Werte im Release)");
+                deployed.Text = Fmt(rep.Deployed, rep.DeployedError == "not installed" ? "nicht installiert" : rep.DeployedError, "(keine eigenen Werte im Release)");
                 if (rep.OverrideError.Length > 0) ShowStatus("Die gespeicherte Datei ist ungültig: " + rep.OverrideError, true);
                 template.IsEnabled = rep.Generated.Length > 0;
                 dlg.IsPrimaryButtonEnabled = dlg.IsSecondaryButtonEnabled = true;
