@@ -89,6 +89,7 @@ func CreateTemplateOnProxmox(deps Deps, cfg core.Config) error {
 		deps.Eventf("  - clean image ready — VMs will use apt-get at runtime (no pre-baked packages)")
 	}
 
+	deps.Eventf("  - creating the template VM")
 	createCmd := fmt.Sprintf(
 		"qm create %d --name %s --memory 2048 --cores 2 --net0 virtio,bridge=%s --ostype l26 --machine q35 --bios ovmf --efidisk0 %s:0,efitype=4m 2>/dev/null || qm create %d --name %s --memory 2048 --cores 2 --net0 virtio,bridge=%s --ostype l26",
 		cfg.TemplateVMID, install.ShellEscape(templateName), netdev, install.ShellEscape(cfg.ProxmoxStorage),
@@ -97,6 +98,7 @@ func CreateTemplateOnProxmox(deps Deps, cfg core.Config) error {
 	if _, err := deps.PveSSH(cfg, createCmd); err != nil {
 		return fmt.Errorf("qm create template vm: %w", err)
 	}
+	deps.Eventf("  - copying the image to the VM storage (can take a few minutes)")
 	if _, err := deps.PveSSH(cfg, fmt.Sprintf(
 		"qm importdisk %d %s %s --format %s",
 		cfg.TemplateVMID, install.ShellEscape(imgFile), install.ShellEscape(cfg.ProxmoxStorage), install.ShellEscape(cfg.DiskFormat),
