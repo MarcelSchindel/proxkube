@@ -338,7 +338,7 @@ namespace ProxkubeDesktop.Core
                     now[$"oom:{p.Ns}/{p.Name}:{p.LastTermAt:HHmm}"] = ($"{p.Ns}: {p.Name} wegen Speichermangel beendet", "OOMKilled – der Container hat sein Speicherlimit oder der Node seinen RAM überschritten.", true);
                 var vault = t.Pods.FirstOrDefault(p => p.Ns == "vault" && p.Name == "vault-0");
                 if (vault != null && vault.Phase == "Running" && vault.ReadyC < vault.TotalC)
-                    now["vault"] = ("Vault ist versiegelt", "Wartung → Vault → Entsiegeln (oder Auto-Unseal einschalten).", false);
+                    now["vault"] = ("Vault ist versiegelt", "Sicherung → Vault → Jetzt entsiegeln (oder automatisch entsiegeln lassen).", false);
             }
             foreach (var d in Disks.Where(d => d.Pct >= 85))
                 now["disk:" + d.Kind + ":" + d.Name] = ($"{(d.Kind == "node" ? "Platte von " + d.Name : "Volume " + d.Name)} zu {d.Pct:0} % voll",
@@ -346,7 +346,7 @@ namespace ProxkubeDesktop.Core
             foreach (var st in (host ?? Host)?.Storages.Where(x => x.Pct >= 85) ?? Enumerable.Empty<Storage>())
                 now["storage:" + st.Name] = ($"Proxmox-Speicher {st.Name} zu {st.Pct:0} % voll", "Wird er voll, bleiben VMs stehen. Alte Snapshots/Backups löschen oder Speicher erweitern.", false);
             foreach (var c in Certs?.Where(c => c.Days >= 0 && c.Days < 30) ?? Enumerable.Empty<CertInfo>())
-                now["cert:" + c.Name] = ($"Zertifikat läuft in {c.Days} Tagen ab", $"{c.Name}{(c.Detail.Length > 0 ? " (" + c.Detail + ")" : "")} – unter Betrieb → Zertifikate erneuern.", c.Days < 7);
+                now["cert:" + c.Name] = ($"Zertifikat läuft in {c.Days} Tagen ab", $"{c.Name}{(c.Detail.Length > 0 ? " (" + c.Detail + ")" : "")} – unter Zustand → Zertifikate erneuern.", c.Days < 7);
             if (host != null && host.Error.Length == 0 && host.MemPct >= 90)
                 now["host-mem"] = ($"Proxmox-Host: Arbeitsspeicher {host.MemPct:0} %", "Alle VMs (auch Home Assistant) teilen sich diesen Speicher – eine VM verkleinern oder ein Add-on entfernen.", false);
 

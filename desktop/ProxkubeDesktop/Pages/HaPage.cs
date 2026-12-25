@@ -17,12 +17,11 @@ namespace ProxkubeDesktop.Pages
     public sealed class HaPage : ActionPage
     {
         protected override bool TwoColumns => false;
+        readonly SetupChoice _where = new(SetupWay.Hosts);
 
         // ── Daten aus proxkube ha … ─────────────────────────────────────────
         class Node { public string Name = "", Ip = ""; public bool Online, Local; public long MemTotal, MemUsed; public int Cpus; public long FreeMiB => (MemTotal - MemUsed) / 1048576; }
         class Guest { public int Vmid; public string Name = "", Node = ""; }
-        class Impact { public string Host = "", Verdict = ""; public List<string> Lost = new(), Notes = new(); public int EtcdLeft, EtcdTotal; public bool ApiOk, AppsOk, PveQuorumOk; }
-        class Report { public bool Tolerates; public string Summary = ""; public List<string> Advice = new(); public List<Impact> Impacts = new(); }
 
         List<Node> _nodes = new();
         List<Guest> _guests = new();
@@ -33,7 +32,7 @@ namespace ProxkubeDesktop.Pages
         HostProbe.Facts _net;
 
         List<string> _cpNodes = new(), _lbNodes = new(), _workerNodes = new();
-        Report _planReport;
+        HaReport _planReport;
 
         // 1 · Proxmox-Cluster
         readonly StackPanel _discover = new() { Spacing = 6 };
@@ -55,12 +54,11 @@ namespace ProxkubeDesktop.Pages
         readonly TextBox _wIp = Ui.Input("Erste Worker-IP", "", "", 140);
         readonly TextBox _lbRange = Ui.Input("MetalLB-Bereich", "", "", 220);
         readonly StackPanel _plan = new() { Spacing = 6 };
-        // 5 · laufender Cluster
-        readonly StackPanel _status = new() { Spacing = 6 };
 
-        public HaPage() : base("Hochverfügbarkeit",
+        public HaPage() : base("Einrichtung",
             "Ein Cluster über mehrere Proxmox-Hosts, der den Ausfall eines Rechners übersteht – geplant, geprüft und eingerichtet.")
         {
+            Add(_where.Card());
             Add(Ui.Card("1 · Proxmox-Cluster erkennen",
                 "Alle Hosts müssen in einem Proxmox-Cluster sein (Rechenzentrum → Cluster) und im selben Netz hängen. Gemeinsamer Speicher ist nicht nötig: " +
                 "VMs für andere Hosts werden auf dem ersten geklont und einmal hinüber migriert.",
@@ -88,11 +86,6 @@ namespace ProxkubeDesktop.Pages
                 "und nimmt die dritte Control-Plane auf. Läuft im Hintergrund weiter, auch wenn die App geschlossen wird.",
                 Act("Hochverfügbaren Cluster einrichten", "", Create, accent: true)));
 
-            Add(Ui.Card("Laufender Cluster: Ausfallsicherheit",
-                "Prüft den aktiven Cluster dort, wo seine VMs wirklich laufen. Die Ausfallprobe schaltet die Cluster-VMs eines Hosts hart ab " +
-                "(wie ein Stromausfall), prüft ob die Kubernetes-API weiter antwortet, und startet sie danach wieder.",
-                Act("Jetzt prüfen", "", Status), _status));
-
             Add(Ui.Card("Zurücksetzen",
                 "Löscht alle VMs dieses Clusters auf allen Proxmox-Hosts – auch Reste abgebrochener Versuche mit anderen VM-Nummern – " +
                 "sowie Konfiguration, kubeconfig und Installationsstand auf diesem PC. Die VM-Vorlage (9000) bleibt für den nächsten Versuch.",
@@ -102,6 +95,7 @@ namespace ProxkubeDesktop.Pages
         public override void Shown()
         {
             base.Shown();
+            _where.Reset();
             UpdateDevCmd();
         }
 
@@ -169,19 +163,6 @@ namespace ProxkubeDesktop.Pages
             _guests = d.TryGetProperty("guests", out var g) && g.ValueKind == JsonValueKind.Array
                 ? g.EnumerateArray().Select(x => new Guest { Vmid = (int)L(x, "vmid"), Name = S(x, "name"), Node = S(x, "node") }).ToList() : new();
         }
-
-        static Report ReadReport(JsonElement r) => new()
-        {
-            Tolerates = B(r, "tolerates"), Summary = Lang.FromEngine(S(r, "summary")), Advice = Strs(r, "advice").Select(Lang.FromEngine).ToList(),
-            Impacts = r.TryGetProperty("impacts", out var im) && im.ValueKind == JsonValueKind.Array
-                ? im.EnumerateArray().Select(i => new Impact
-                {
-                    Host = S(i, "host"), Verdict = Lang.FromEngine(S(i, "verdict")), Lost = Strs(i, "lost").Select(Lang.FromEngine).ToList(),
-                    Notes = Strs(i, "notes").Select(Lang.FromEngine).ToList(),
-                    EtcdLeft = (int)L(i, "etcdLeft"), EtcdTotal = (int)L(i, "etcdTotal"),
-                    ApiOk = B(i, "apiOk"), AppsOk = B(i, "appsOk"), PveQuorumOk = B(i, "pveQuorumOk"),
-                }).ToList() : new(),
-        };
 
         // ── 1 · erkennen ────────────────────────────────────────────────────
 
@@ -290,7 +271,7 @@ namespace ProxkubeDesktop.Pages
                 var problems = Strs(p, "problems").Select(Lang.FromEngine).ToList();
                 var perHost = p.GetProperty("perHostMiB").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt64());
                 var free = p.GetProperty("freeMiB").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt64());
-                _planReport = ReadReport(doc.RootElement.GetProperty("report"));
+                _planReport = HaReport.Read(doc.RootElement.GetProperty("report"));
                 RenderPlan(perHost, free, problems);
             }
             catch (Exception ex)
@@ -316,7 +297,7 @@ namespace ProxkubeDesktop.Pages
             if (DeviceIsCp) _plan.Children.Add(HostBar(_devIp.Text.Trim() + " (Gerät)", "CP-3 (extern)" + (DeviceIsQ ? " · QDevice" : ""), 0, 0));
             foreach (var pr in problems)
                 _plan.Children.Add(new TextBlock { Text = "⚠ " + pr, Foreground = Res.Warn, TextWrapping = TextWrapping.Wrap });
-            _plan.Children.Add(ImpactView(_planReport));
+            _plan.Children.Add(_planReport.View());
         }
 
         static UIElement HostBar(string host, string vms, long needMiB, long freeMiB)
@@ -344,50 +325,6 @@ namespace ProxkubeDesktop.Pages
             Grid.SetColumn(t, 2);
             g.Children.Add(t);
             return g;
-        }
-
-        /// <summary>„Was passiert, wenn Host X ausfällt?“ – je Host eine Zeile mit Ampel und Erklärung.</summary>
-        UIElement ImpactView(Report r, bool withDrill = false)
-        {
-            var sp = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
-            if (r == null) return sp;
-            sp.Children.Add(new TextBlock
-            {
-                Text = (r.Tolerates ? "✓ " : "✗ ") + r.Summary, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-                Foreground = r.Tolerates ? Res.Ok : Res.Err,
-            });
-            foreach (var i in r.Impacts)
-            {
-                var brush = i.Verdict == "ok" ? Res.Ok : i.Verdict == "degraded" ? Res.Warn : Res.Err;
-                var word = i.Verdict == "ok" ? "läuft weiter" : i.Verdict == "degraded" ? "läuft eingeschränkt" : "fällt aus";
-                var row = new Grid { ColumnSpacing = 10 };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 10, Height = 10, Fill = brush, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) });
-                var text = new StackPanel();
-                text.Children.Add(new TextBlock
-                {
-                    Text = $"Fällt {i.Host} aus → Cluster {word}" + (i.EtcdTotal > 0 ? $" · etcd {i.EtcdLeft}/{i.EtcdTotal}" : ""),
-                    FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-                });
-                if (i.Lost.Count > 0) text.Children.Add(Ui.Hint("betroffen: " + string.Join(", ", i.Lost)));
-                foreach (var n in i.Notes) text.Children.Add(new TextBlock { Text = "• " + n, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Res.TextSecondary });
-                Grid.SetColumn(text, 1);
-                row.Children.Add(text);
-                if (withDrill && i.Lost.Count > 0 && !i.Host.StartsWith("extern"))
-                {
-                    var host = i.Host;
-                    var b = Ui.Btn("Ausfallprobe", "", (_, _) => Drill(host, i.Verdict == "down"), tip: $"Cluster-VMs auf {host} hart abschalten, Ergebnis prüfen, wieder starten");
-                    b.VerticalAlignment = VerticalAlignment.Top;
-                    Grid.SetColumn(b, 2);
-                    row.Children.Add(b);
-                }
-                sp.Children.Add(row);
-            }
-            foreach (var a in r.Advice)
-                sp.Children.Add(new TextBlock { Text = "→ " + a, TextWrapping = TextWrapping.Wrap, Foreground = Res.Accent });
-            return sp;
         }
 
         // ── 4 · einrichten ──────────────────────────────────────────────────
@@ -498,7 +435,6 @@ namespace ProxkubeDesktop.Pages
                     if (other != null) AppState.Cfg.ActiveConfig = other;
                     AppState.SaveConfig();
                 }
-                _status.Children.Clear();
                 AppState.RefreshSnapshot();
                 AppState.Toast(ok ? $"„{cluster}“ ist gelöscht – du kannst neu einrichten." : "Nicht alles ließ sich löschen – Details in der Ausgabe.",
                     ok ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
@@ -554,9 +490,9 @@ namespace ProxkubeDesktop.Pages
             RunSteps("Hochverfügbarer Cluster " + ClusterName, steps, ok =>
             {
                 AppState.RefreshSnapshot();
-                AppState.Toast(ok ? $"Cluster „{ClusterName}“ läuft – unten „Jetzt prüfen“ zeigt die Ausfallsicherheit." : "Die Einrichtung ist nicht durchgelaufen – Details in der Ausgabe.",
+                AppState.Toast(ok ? $"Cluster „{ClusterName}“ läuft – die Ausfallsicherheit steht unter „Zustand“." : "Die Einrichtung ist nicht durchgelaufen – Details in der Ausgabe.",
                     ok ? InfoBarSeverity.Success : InfoBarSeverity.Error);
-                if (ok) Status();
+                if (ok) AppState.Window?.Navigate("health");
             });
         }
 
@@ -618,37 +554,6 @@ namespace ProxkubeDesktop.Pages
         {
             var p = ip.Split('.');
             return p.Length == 4 && int.TryParse(p[3], out var l) && l - below > 0 ? $"{p[0]}.{p[1]}.{p[2]}.{l - below}" : ip;
-        }
-
-        // ── laufender Cluster ───────────────────────────────────────────────
-
-        async void Status()
-        {
-            if (!AppState.Cfg.HasConfig) { AppState.Toast("Kein aktiver Cluster.", InfoBarSeverity.Warning); return; }
-            _status.Children.Clear();
-            _status.Children.Add(Ui.Hint("Prüfe, wo die VMs laufen und was ein Ausfall bedeuten würde …"));
-            try
-            {
-                using var doc = await RunJson("ha status --json", AppState.Cfg.ActiveConfig);
-                _status.Children.Clear();
-                _status.Children.Add(Ui.Hint("Cluster: " + Path.GetFileNameWithoutExtension(AppState.Cfg.ActiveConfig)));
-                _status.Children.Add(ImpactView(ReadReport(doc.RootElement), withDrill: true));
-            }
-            catch (Exception ex)
-            {
-                _status.Children.Clear();
-                _status.Children.Add(new TextBlock { Text = "Fehler: " + ex.Message, Foreground = Res.Err, TextWrapping = TextWrapping.Wrap });
-            }
-        }
-
-        async void Drill(string host, bool fatal)
-        {
-            var msg = $"Alle Cluster-VMs auf {host} werden hart abgeschaltet (wie ein Stromausfall). proxkube prüft, ob die Kubernetes-API weiter antwortet, " +
-                      "und startet die VMs danach wieder.\n\nApps auf diesem Host sind für einige Minuten weg, bis Kubernetes sie umzieht.";
-            if (fatal) msg += "\n\nAchtung: Laut Analyse übersteht der Cluster diesen Ausfall NICHT – die Steuerung steht dann, bis die VMs wieder laufen.";
-            if (!await Confirm("Ausfallprobe " + host, msg, "Ausfallprobe starten", fatal ? host : null)) return;
-            RunSteps("Ausfallprobe " + host, new List<Step> { Pk.JobStep("Ausfallprobe " + host, "ha", $"ha test --node {host}" + (fatal ? " --yes" : "")) },
-                _ => Status());
         }
     }
 }

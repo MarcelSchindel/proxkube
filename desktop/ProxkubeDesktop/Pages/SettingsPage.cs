@@ -15,17 +15,16 @@ namespace ProxkubeDesktop.Pages
         readonly ComboBox _theme = Ui.Combo("Design", new[] { "Dunkel", "Hell", "Wie Windows" }, 0, 180);
         readonly ComboBox _lang = Ui.Combo("Sprache / Language", new[] { "Wie Windows / Like Windows", "Deutsch", "English" }, 0, 220);
 
-        public SettingsPage() : base("Einstellungen", "Proxmox-Host und SSH-Schlüssel. proxkube läuft in der App auf diesem PC und nutzt diesen Schlüssel für Proxmox und die Cluster-VMs.")
+        public SettingsPage() : base("Einstellungen", "Verbindung zum Proxmox-Host, Aussehen und Benachrichtigungen.")
         {
-            Add(Ui.Card("1 · Proxmox-Host", null,
-                Ui.Hint("Beim Speichern werden Host, Benutzer und Schlüssel auch in die aktive Cluster-Konfiguration geschrieben " +
-                        "(PROXMOX_HOST, PROXMOX_USER, PROXMOX_SSH_KEY, TEMPLATE_SSH_KEY_FILE)."),
+            Add(Ui.Card("Proxmox-Host", null,
+                Ui.Hint("Gilt auch für den aktiven Cluster."),
                 Ui.Inline(_host, _user),
                 Ui.Row(
                     Ui.Btn("Speichern", "", (_, _) => Save(), true),
                     Act("Verbindung testen", "", Test))));
 
-            Add(Ui.Card("2 · SSH-Schlüssel",
+            Add(Ui.Card("SSH-Schlüssel",
                 "Die App meldet sich mit einem eigenen ed25519-Schlüssel an. Den öffentlichen Teil einmal auf dem Host hinterlegen – " +
                 "entweder per Passwort-Anmeldung im Terminal oder den Befehl in der Proxmox-Weboberfläche (Node → Shell) einfügen.",
                 _keyState,
@@ -34,10 +33,6 @@ namespace ProxkubeDesktop.Pages
                     Ui.Btn("Mit Passwort übertragen", "", (_, _) => CopyKeyWithPassword(), tip: "Öffnet ein Terminal, fragt einmal nach dem root-Passwort"),
                     Ui.Btn("Befehl kopieren", "", (_, _) => CopySetupCmd())),
                 _setupCmd));
-
-            Add(Ui.Card("3 · Cluster-Konfiguration",
-                "Die .env mit Proxmox-Token, IP-Bereichen, Node-Größen und Add-ons liegt auf diesem PC. Mehrere Cluster: eine Datei je Cluster.",
-                Ui.Btn("Zur Konfiguration", "\uE70F", (_, _) => AppState.Window?.Navigate("config"), true)));
 
             Add(Ui.Card("Design & Sprache", null,
                 Ui.Inline(_theme, _lang),
@@ -151,14 +146,14 @@ namespace ProxkubeDesktop.Pages
 
         static ToggleSwitch AutostartToggle()
         {
-            var t = new ToggleSwitch { Header = "Mit Windows starten (nur im Infobereich – für Benachrichtigungen und das Wartungsfenster)", IsOn = Installation.Autostart };
+            var t = new ToggleSwitch { OnContent = "An", OffContent = "Aus", Header = "Mit Windows starten (nur im Infobereich – für Benachrichtigungen und das Wartungsfenster)", IsOn = Installation.Autostart };
             t.Toggled += (_, _) => Installation.Autostart = t.IsOn;
             return t;
         }
 
         static ToggleSwitch Toggle(string text, Func<Config, bool> get, Action<Config, bool> set)
         {
-            var t = new ToggleSwitch { Header = text, IsOn = get(AppState.Cfg) };
+            var t = new ToggleSwitch { OnContent = "An", OffContent = "Aus", Header = text, IsOn = get(AppState.Cfg) };
             t.Toggled += (_, _) =>
             {
                 if (get(AppState.Cfg) == t.IsOn) return;

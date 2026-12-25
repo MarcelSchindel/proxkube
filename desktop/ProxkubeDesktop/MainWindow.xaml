@@ -106,19 +106,14 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItemSeparator />
-                <NavigationViewItem Content="Betrieb" Tag="ops" x:Name="NavOps">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE9F5;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Wartung" Tag="maint" x:Name="NavMaint">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE90F;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Diagnose" Tag="diag" x:Name="NavDiag">
+                <NavigationViewItem Content="Zustand" Tag="health" x:Name="NavHealth">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE95E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Sicherung" Tag="backup" x:Name="NavBackup">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE81C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="Logs" Tag="logs" x:Name="NavLogs">
@@ -135,11 +130,6 @@
                 <NavigationViewItem Content="Hetzner" Tag="hetzner" x:Name="NavHetzner">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE753;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Hochverfügbarkeit" Tag="ha" x:Name="NavHa">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8F1;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="Konfiguration" Tag="config" x:Name="NavConfig">

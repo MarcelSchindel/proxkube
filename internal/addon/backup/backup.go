@@ -3,7 +3,9 @@
 package backup
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
@@ -337,6 +339,9 @@ func RunCLI(deps Deps, cfg core.Config, args []string) error {
 		if err != nil {
 			return err
 		}
+		if slices.Contains(args, "--json") {
+			return printStatusJSON(items)
+		}
 		fmt.Println("Backup schedule — " + cfg.ClusterName)
 		for _, it := range items {
 			state := "disabled"
@@ -361,4 +366,17 @@ func RunCLI(deps Deps, cfg core.Config, args []string) error {
 		return RemoveVMSchedule(deps, cfg, func(l string) { fmt.Println(l) })
 	}
 	return fmt.Errorf("unknown backup-schedule subcommand %q — use: status, enable-etcd, disable-etcd, enable-vm, disable-vm", sub)
+}
+
+func printStatusJSON(items []Status) error {
+	out := make([]map[string]any, 0, len(items))
+	for _, it := range items {
+		out = append(out, map[string]any{"kind": it.Kind.String(), "host": it.Host, "installed": it.Installed, "schedule": it.Schedule, "keep": it.Retention, "error": it.Err})
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(b))
+	return nil
 }

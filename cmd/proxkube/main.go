@@ -45,10 +45,16 @@ var cmdRegistry = map[string]cmdDef{
 	"status":       {run: func(cfg runtimeConfig, _ string, args []string) error { return runStatus(cfg, hasFlag(args, "--json")) }},
 	"list":         {run: func(cfg runtimeConfig, _ string, _ []string) error { return runList(cfg) }},
 	"cluster-info": {run: func(cfg runtimeConfig, _ string, _ []string) error { return runClusterInfo(cfg) }},
-	"health":       {run: func(cfg runtimeConfig, _ string, _ []string) error { return runHealth(cfg) }},
-	"audit":        {run: func(cfg runtimeConfig, _ string, args []string) error { return runAudit(cfg, parseAuditArgs(args)) }},
-	"check-urls":   {run: func(cfg runtimeConfig, _ string, _ []string) error { return runCheckURLs(cfg) }},
-	"diagram":      {run: func(cfg runtimeConfig, _ string, _ []string) error { return runDiagram(cfg) }},
+	"health": {run: func(cfg runtimeConfig, _ string, args []string) error {
+		if hasFlag(args, "--json") {
+			d, err := gatherHealthData(cfg)
+			return printChecks(d.sections, err)
+		}
+		return runHealth(cfg)
+	}},
+	"audit":      {run: func(cfg runtimeConfig, _ string, args []string) error { return runAudit(cfg, parseAuditArgs(args)) }},
+	"check-urls": {run: func(cfg runtimeConfig, _ string, _ []string) error { return runCheckURLs(cfg) }},
+	"diagram":    {run: func(cfg runtimeConfig, _ string, _ []string) error { return runDiagram(cfg) }},
 	"secrets": {run: func(cfg runtimeConfig, _ string, args []string) error {
 		if hasFlag(args, "--json") {
 			return runSecretsJSON(cfg)
@@ -60,8 +66,20 @@ var cmdRegistry = map[string]cmdDef{
 	"cost":              {run: runCostCLI},
 
 	// ── security ───────────────────────────────────────────────────────────────
-	"security": {run: func(cfg runtimeConfig, _ string, _ []string) error { return runSecurityOverview(cfg) }},
-	"doctor":   {run: func(cfg runtimeConfig, _ string, _ []string) error { return runDoctorCLI(cfg) }},
+	"security": {run: func(cfg runtimeConfig, _ string, args []string) error {
+		if hasFlag(args, "--json") {
+			d, err := gatherSecurityData(cfg)
+			return printChecks(d.sections, err)
+		}
+		return runSecurityOverview(cfg)
+	}},
+	"doctor": {run: func(cfg runtimeConfig, _ string, args []string) error {
+		if hasFlag(args, "--json") {
+			d, err := gatherDoctorData(cfg)
+			return printChecks(d.sections, err)
+		}
+		return runDoctorCLI(cfg)
+	}},
 
 	// ── maintenance ────────────────────────────────────────────────────────────
 	"cert-rotate": {run: runCertRotateCLI},
@@ -69,6 +87,7 @@ var cmdRegistry = map[string]cmdDef{
 	"backup-schedule": {run: func(cfg runtimeConfig, _ string, args []string) error {
 		return runBackupScheduleCLI(cfg, collectCommandArgs(args, "backup-schedule"))
 	}},
+	"upgrade":           {run: runUpgradeCLI},
 	"upgrade-preflight": {run: func(cfg runtimeConfig, _ string, _ []string) error { return runUpgradePreflightCLI(cfg) }},
 	"etcd-snap":         {run: runEtcdSnapCLI},
 	"vm-snap":           {run: runVMSnapCLI},
@@ -191,7 +210,7 @@ func runMenuAndDispatch(args []string) error {
 		"health":            func() error { return runHealth(cfg) },
 		"list":              func() error { return runList(cfg) },
 		"addon":             func() error { return runAddonList(cfg, false) },
-		"gitops":            func() error { return runGitopsStatus(cfg) },
+		"gitops":            func() error { return runGitopsStatus(cfg, false) },
 		"logs":              func() error { return runLogs(cfg, "", 100, false) },
 		"security":          func() error { return runSecurityOverview(cfg) },
 		"doctor":            func() error { return runDoctorCLI(cfg) },
@@ -219,7 +238,7 @@ Cluster Management:
   reinstall    Tear down and recreate cluster
   destroy      Delete all cluster VMs
   scale        Add or remove worker nodes  (add <n> | remove <name> | prune [--dry-run] [--yes])
-  upgrade            (TUI only) Guided Kubernetes version upgrade
+  upgrade            Kubernetes upgrade, node by node  (--plan [--json] | --to v1.38.0 [--yes])
   upgrade-preflight  Scan for deprecated APIs, node readiness, kubelet version skew
 
 Monitoring:
@@ -238,7 +257,7 @@ Diagnostics:
   doctor     Pre-flight checks — Proxmox API, template, storage, VMID/IP, DNS
 
 Maintenance:
-  etcd-snap        Manage etcd snapshots  (create | list | restore <name> [--yes])
+  etcd-snap        Manage etcd snapshots  (create | list | verify [name] | delete <name> | restore <name> [--yes])
   vm-snap          Manage VM snapshots    (list | create [name])
   cert-rotate      Renew kubeadm certificates on all control planes  [--yes]  (alias: cert-renew)
   backup-schedule  Schedule etcd + VM snapshots via cron  (status | enable-etcd | disable-etcd | enable-vm | disable-vm)
@@ -249,7 +268,7 @@ Applications:
   vault      HashiCorp Vault bootstrap / unseal  (init [--export <file>] | unseal [--from <file>] | status | auto-unseal <enable|disable> [--schedule "*/1 * * * *"])
 
 GitOps:
-  gitops     Manage GitOps / ArgoCD  (status | setup)
+  gitops     Manage GitOps / ArgoCD  (status | setup | sync | history | rollback | values)
   logs       Stream addon logs
 
 Other:

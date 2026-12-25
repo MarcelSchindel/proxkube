@@ -5,53 +5,63 @@ using ProxkubeDesktop.Core;
 namespace ProxkubeDesktop.Pages
 {
     /// <summary>Cluster anlegen, skalieren, aktualisieren und abbauen.</summary>
-    public sealed class ClusterPage : ActionPage
+    public sealed partial class ClusterPage : ActionPage
     {
         readonly NumberBox _addCount = Ui.Number("Anzahl", 1, 1, 20, 120);
         readonly ComboBox _worker = new() { Header = "Worker", Width = 240, IsEditable = true, PlaceholderText = "z.B. homelab-worker-3" };
-        readonly CheckBox _debug = new() { Content = "Ausführliches Protokoll (--debug)" };
+        readonly CheckBox _debug = new() { Content = "Bei der nächsten Installation ausführlich protokollieren" };
+        readonly Border _installCard;
 
-        public ClusterPage() : base("Cluster", "VMs auf Proxmox anlegen, Kubernetes installieren, Worker hinzufügen oder entfernen, Upgrades vorbereiten.")
+        public ClusterPage() : base("Cluster", "Kubernetes-Version, Nodes und ihre Größe.")
         {
-            Add(Ui.Card("Installation",
-                "Legt die VMs aus der Vorlage an, richtet HAProxy/keepalived (HA), kubeadm, CNI und die eingeschalteten Add-ons ein. " +
-                "Dauert 15–30 Minuten und läuft im Hintergrund weiter, auch wenn die App geschlossen wird (der PC muss an bleiben).",
-                _debug,
+            Add(_installCard = Ui.Card("Cluster installieren",
+                "Legt die VMs an, richtet Kubernetes ein und dauert 15 bis 30 Minuten. Läuft weiter, auch wenn die App geschlossen wird, der PC muss an bleiben.",
                 Ui.Row(
-                    Act("Cluster installieren", "", Install, true),
-                    Act("Neu installieren", "", Reinstall, tip: "Bestehenden Cluster abbauen und neu aufsetzen"),
-                    Act("Letzte Ausgabe", "", () => { UseInstallView(); RunSteps("Installation (Ausgabe)", new List<Step> { Pk.JobAttachStep("Installation (Ausgabe)", "install") }, refreshAfter: false); })),
-                Ui.Row(
-                    Act("Vorab-Prüfung (doctor)", "", () => Run("Vorab-Prüfung", "doctor", refreshAfter: false),
-                        tip: "Proxmox-API, Vorlage, Speicher, VMIDs/IPs, DNS prüfen"),
-                    Act("Konfiguration bearbeiten", "", () => AppState.Window?.Navigate("config")))));
+                    Act("Cluster installieren", "\uE768", Install, true),
+                    Ui.Btn("Vorab prüfen", "\uE9D9", (_, _) => { if (AppState.EnsureReady()) Rows.CheckDialog(XamlRoot, "Vorab-Prüfung", "doctor --json"); }, tip: "Proxmox-Zugang, Vorlage, Speicher, freie Nummern und Adressen, DNS"),
+                    Ui.Btn("Konfiguration", "\uE70F", (_, _) => AppState.Window?.Navigate("config")))));
 
-            Add(Ui.Card("Skalieren", "Worker-VMs hinzufügen oder entfernen. Entfernte Worker werden vorher geleert (drain).",
-                Ui.Inline(_addCount, Act("Worker hinzufügen", "", AddWorkers)),
-                Ui.Inline(_worker, Act("Worker entfernen", "", RemoveWorker)),
-                Ui.Row(
-                    Act("Verwaiste VMs suchen", "", () => Run("Verwaiste VMs suchen", "scale prune --dry-run", refreshAfter: false)),
-                    Act("Verwaiste VMs löschen", "", PruneOrphans))));
+            Add(UpgradeCard());
 
-            Add(Ui.Card("Kubernetes-Upgrade",
-                "Vor einem Upgrade veraltete APIs, Node-Bereitschaft und Versionsabstände prüfen. Das geführte Upgrade selbst läuft im proxkube-Menü.",
-                Ui.Row(
-                    Act("Upgrade-Vorabprüfung", "", () => Run("Upgrade-Vorabprüfung", "upgrade-preflight", refreshAfter: false)),
-                    Act("Versionsstand prüfen", "", () => Run("Versionsstand", "check-updates", refreshAfter: false)),
-                    Act("Geführtes Upgrade (Terminal)", "", GuidedUpgrade))));
+            Add(Ui.Card("Worker", "Mehr Worker bringen mehr Platz und Ausweichmöglichkeiten. Vor dem Entfernen ziehen die Apps auf andere Nodes um.",
+                Ui.Inline(_addCount, Act("Hinzufügen", "\uE710", AddWorkers)),
+                Ui.Inline(_worker, Act("Entfernen", "\uE738", RemoveWorker))));
 
-            Add(Ui.Card("Informationen", null,
-                Ui.Row(
-                    Act("Cluster-Info", "", () => Run("Cluster-Info", "cluster-info", refreshAfter: false)),
-                    Act("Diagramm", "", () => Run("Cluster-Diagramm", "diagram", refreshAfter: false)),
-                    Act("Bekannte Cluster", "", () => Run("Bekannte Cluster", "list", refreshAfter: false)))));
+            Add(ResizeCard());
+            Add(JoinCard());
 
-            Add(Ui.Card("Cluster abbauen",
-                "Löscht ALLE VMs des Clusters, DNS-Einträge, Tailscale-Geräte und die kubeconfig. Das lässt sich nicht rückgängig machen.",
-                Act("Cluster löschen …", "", Destroy)));
+            Add(Ui.Card("Cluster löschen", "Löscht alle VMs des Clusters, seine DNS-Einträge, Tailscale-Geräte und den Zugang auf diesem PC. Das lässt sich nicht rückgängig machen.",
+                Act("Cluster löschen …", "\uE74D", Destroy),
+                new Expander
+                {
+                    Header = new TextBlock { Text = "Selten gebraucht" }, HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch, HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+                    Content = new StackPanel
+                    {
+                        Spacing = 10,
+                        Children =
+                        {
+                            Ui.Row(
+                                Act("Neu installieren …", "\uE72C", Reinstall, tip: "Bestehenden Cluster abbauen und neu aufsetzen"),
+                                Act("Letzte Installation ansehen", "\uE81C", () => { UseInstallView(); RunSteps("Installation (Ausgabe)", new List<Step> { Pk.JobAttachStep("Installation (Ausgabe)", "install") }, refreshAfter: false); })),
+                            Ui.Row(
+                                Act("Verwaiste VMs suchen", "\uE721", () => Run("Verwaiste VMs suchen", "scale prune --dry-run", refreshAfter: false), tip: "VMs mit dem Namen des Clusters, die zu keinem Node gehören"),
+                                Act("Verwaiste VMs löschen …", "\uE74D", PruneOrphans)),
+                            _debug,
+                        },
+                    },
+                }));
 
             AppState.SnapshotChanged += FillWorkers;
             FillWorkers();
+        }
+
+        public override void Shown()
+        {
+            base.Shown();
+            FillWorkers();
+            ResetPlan();
+            if (Demo.On) { ShowUpgradeDemo(false); return; }
+            if (_resizeNodes.Count == 0 && AppState.Snapshot?.K8sReachable == true && AppState.Cfg.Ready) LoadResizeNodes();
         }
 
         string ClusterName => AppState.Snapshot?.ClusterName ?? "";
@@ -65,6 +75,8 @@ namespace ProxkubeDesktop.Pages
             foreach (var n in nodes.Where(n => !n.Role.Contains("control-plane")))
                 _worker.Items.Add(n.Name);
             _worker.Text = text;
+            // steht der Cluster schon, wäre „Installieren“ nur eine Falle
+            _installCard.Visibility = AppState.Snapshot?.K8sReachable == true ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
         }
 
         async void Install()
@@ -118,21 +130,6 @@ namespace ProxkubeDesktop.Pages
                     "Endgültig löschen", ClusterName)) return;
             // proxkube destroy fragt den Clusternamen auf stdin ab
             RunSteps("Cluster löschen", new List<Step> { Pk.JobStep("Cluster löschen", "destroy", "destroy", ClusterName) });
-        }
-
-        /// <summary>Vor dem geführten Kubernetes-Upgrade (läuft im proxkube-Menü) auf Wunsch einen VM-Snapshot anlegen.</summary>
-        async void GuidedUpgrade()
-        {
-            if (!AppState.EnsureReady()) return;
-            var snap = await ConfirmWithSnapshot("Kubernetes-Upgrade",
-                "Das geführte Upgrade läuft im proxkube-Menü in einem eigenen Terminal-Fenster.", "Weiter", "k8s-upgrade");
-            if (snap == null) return;
-            if (snap.Length == 0) { Pk.OpenTui(); return; }
-            RunSteps("Snapshot vor dem Upgrade", WithSnapshot(snap), ok =>
-            {
-                if (ok) Pk.OpenTui();
-                else AppState.Toast("Snapshot fehlgeschlagen – Upgrade nicht gestartet. Ohne Snapshot: Häkchen im Dialog entfernen.", InfoBarSeverity.Warning);
-            }, refreshAfter: false);
         }
     }
 }

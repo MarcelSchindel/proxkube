@@ -3,48 +3,52 @@ using ProxkubeDesktop.Core;
 
 namespace ProxkubeDesktop.Pages
 {
+    /// <summary>Wege der Einrichtung.</summary>
+    public enum SetupWay { Proxmox, Hosts, Hetzner }
+
     /// <summary>
-    /// Erste Frage der Einrichtung: eigener Proxmox (SetupPage) oder Hetzner-Server (HetznerSetupPage). Beide Wege sind eigene
-    /// Seiten unter demselben Menüpunkt; diese Karte steht auf beiden oben und wechselt zwischen ihnen.
+    /// Erste Frage der Einrichtung: ein Proxmox-Host (SetupPage), mehrere Hosts (HaPage) oder Hetzner (HetznerSetupPage). Jeder
+    /// Weg ist eine eigene Seite unter demselben Menüpunkt; diese Karte steht auf allen oben und wechselt zwischen ihnen.
     /// </summary>
     public sealed class SetupChoice
     {
-        static bool? _picked;
+        static SetupWay? _picked;
 
         /// <summary>Gewählter Weg. Ohne Wahl: Hetzner nur, wenn dort schon ein Zugang, aber kein eigener Proxmox eingetragen ist.</summary>
-        public static bool Hetzner
+        public static SetupWay Way
         {
-            get => _picked ?? (!Demo.On && !AppState.Cfg.HasHost && HetznerApi.Login() != null);
+            get => _picked ?? (!Demo.On && !AppState.Cfg.HasHost && HetznerApi.Login() != null ? SetupWay.Hetzner : SetupWay.Proxmox);
             set => _picked = value;
         }
 
-        public static Type Page => Hetzner ? typeof(HetznerSetupPage) : typeof(SetupPage);
+        public static Type Page => Way switch { SetupWay.Hetzner => typeof(HetznerSetupPage), SetupWay.Hosts => typeof(HaPage), _ => typeof(SetupPage) };
 
-        readonly bool _hetzner;
-        readonly RadioButton _own, _rent;
+        readonly SetupWay _way;
+        readonly RadioButton[] _buttons;
         bool _resetting;
 
-        public SetupChoice(bool hetzner)
+        public SetupChoice(SetupWay way)
         {
-            _hetzner = hetzner;
-            _own = new() { Content = "Auf meinem Proxmox", GroupName = "where" + hetzner };
-            _rent = new() { Content = "Auf einem Hetzner-Server", GroupName = "where" + hetzner };
+            _way = way;
+            RadioButton B(string text, string tag)
+            {
+                var b = new RadioButton { Content = text, GroupName = "where" + way };
+                b.Checked += (_, _) => { if (!_resetting) AppState.Window?.Navigate(tag); };
+                return b;
+            }
+            _buttons = new[] { B("Auf einem Proxmox-Host", "setup-proxmox"), B("Auf mehreren Proxmox-Hosts (hochverfügbar)", "ha"), B("Auf Servern von Hetzner", "setup-hetzner") };
             Reset();
-            _own.Checked += (_, _) => Go("setup-proxmox");
-            _rent.Checked += (_, _) => Go("setup-hetzner");
         }
-
-        void Go(string tag) { if (!_resetting) AppState.Window?.Navigate(tag); }
 
         /// <summary>Beim Anzeigen der Seite wieder ihren eigenen Weg markieren.</summary>
         public void Reset()
         {
             _resetting = true;
-            (_hetzner ? _rent : _own).IsChecked = true;
+            _buttons[(int)_way].IsChecked = true;
             _resetting = false;
         }
 
         public Border Card() => Ui.Card("Wo soll dein Cluster laufen?",
-            "Zu Hause auf einem Rechner mit Proxmox VE oder auf einem Server, den du bei Hetzner mietest.", Ui.Inline(_own, _rent));
+            "Zu Hause mit Proxmox VE oder auf Servern, die du bei Hetzner mietest.", Ui.Inline(_buttons));
     }
 }

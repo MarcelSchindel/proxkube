@@ -108,7 +108,7 @@ namespace ProxkubeDesktop
             }
         }
 
-        internal static readonly string[] Tags = { "dash", "cluster", "arch", "addons", "apps", "access", "ops", "gitops", "maint", "diag", "logs", "setup", "setup-hetzner", "hetzner", "ha", "config", "update", "settings", "dash" };
+        internal static readonly string[] Tags = { "dash", "cluster", "arch", "addons", "apps", "access", "health", "gitops", "backup", "logs", "setup", "setup-hetzner", "hetzner", "ha", "config", "update", "settings", "dash" };
         internal FrameworkElement Root => RootGrid;
         internal object Page => ContentHost.Content;
 
@@ -152,21 +152,23 @@ namespace ProxkubeDesktop
         {
             if (tag == "logs") LogsPage.Pending = param;
             if (tag == "config") ConfigForm.Pending = param;
-            if (tag is "setup-hetzner" or "setup-proxmox") { SetupChoice.Hetzner = tag == "setup-hetzner"; tag = "setup"; }
+            if (tag is "setup-hetzner" or "setup-proxmox" or "ha")
+            {
+                SetupChoice.Way = tag switch { "setup-hetzner" => SetupWay.Hetzner, "ha" => SetupWay.Hosts, _ => SetupWay.Proxmox };
+                tag = "setup";
+            }
             Nav.SelectedItem = tag switch
             {
                 "cluster" => NavCluster,
                 "arch" => NavArch,
                 "access" => NavAccess,
-                "ops" => NavOps,
+                "health" => NavHealth,
                 "addons" => NavAddons,
                 "apps" => NavApps,
                 "setup" => NavSetup,
                 "hetzner" => NavHetzner,
-                "ha" => NavHa,
                 "gitops" => NavGitops,
-                "maint" => NavMaint,
-                "diag" => NavDiag,
+                "backup" => NavBackup,
                 "logs" => NavLogs,
                 "config" => NavConfig,
                 "update" => NavUpdate,
@@ -193,15 +195,13 @@ namespace ProxkubeDesktop
                     "cluster" => typeof(ClusterPage),
                     "arch" => typeof(ArchitecturePage),
                     "access" => typeof(AccessPage),
-                    "ops" => typeof(OperationsPage),
+                    "health" => typeof(HealthPage),
                     "addons" => typeof(AddonsPage),
                     "apps" => typeof(AppsPage),
                     "setup" => SetupChoice.Page,
                     "hetzner" => typeof(HetznerPage),
-                    "ha" => typeof(HaPage),
                     "gitops" => typeof(GitOpsPage),
-                    "maint" => typeof(MaintenancePage),
-                    "diag" => typeof(DiagnosticsPage),
+                    "backup" => typeof(BackupPage),
                     "logs" => typeof(LogsPage),
                     "config" => typeof(ConfigPage),
                     "update" => typeof(UpdatesPage),
@@ -225,7 +225,7 @@ namespace ProxkubeDesktop
                     nameof(ClusterPage) => new ClusterPage(),
                     nameof(ArchitecturePage) => new ArchitecturePage(),
                     nameof(AccessPage) => new AccessPage(),
-                    nameof(OperationsPage) => new OperationsPage(),
+                    nameof(HealthPage) => new HealthPage(),
                     nameof(AddonsPage) => new AddonsPage(),
                     nameof(AppsPage) => new AppsPage(),
                     nameof(SetupPage) => new SetupPage(),
@@ -233,8 +233,7 @@ namespace ProxkubeDesktop
                     nameof(HetznerPage) => new HetznerPage(),
                     nameof(HaPage) => new HaPage(),
                     nameof(GitOpsPage) => new GitOpsPage(),
-                    nameof(MaintenancePage) => new MaintenancePage(),
-                    nameof(DiagnosticsPage) => new DiagnosticsPage(),
+                    nameof(BackupPage) => new BackupPage(),
                     nameof(LogsPage) => new LogsPage(),
                     nameof(ConfigPage) => new ConfigPage(),
                     nameof(UpdatesPage) => new UpdatesPage(),
@@ -375,26 +374,25 @@ namespace ProxkubeDesktop
             return new List<PaletteCmd>
             {
                 new("Übersicht", "Seite", "", () => Navigate("dash")),
-                new("Cluster", "Seite · installieren, skalieren, abbauen", "", () => Navigate("cluster")),
+                new("Cluster", "Seite · Kubernetes-Version, Nodes, VM-Größe", "", () => Navigate("cluster")),
                 new("Architektur", "Seite · Live-Diagramm der laufenden Umgebung", "\uE9D2", () => Navigate("arch")),
                 new("Zugänge", "Seite · Adressen, Benutzer und Passwörter aller Add-ons", "\uE8D7", () => Navigate("access")),
-                new("Betrieb", "Seite · Zertifikate, Speicherplatz, Updates, Sicherheits-Scan, Backup-Test, VM-Größe", "\uE9F5", () => Navigate("ops")),
+                new("Zustand", "Seite · Prüfung, Zertifikate, Speicherplatz, Ausfallsicherheit, Updates, Sicherheits-Scan", "\uE95E", () => Navigate("health")),
                 new("Add-ons", "Seite · installieren, aktualisieren, entfernen", "", () => Navigate("addons")),
                 new("Apps", "Seite · Jellyfin, Immich, Paperless, Nextcloud … · Pakete · eigene Container", "\uE71E", () => Navigate("apps")),
                 new("Einrichtung", "Seite · Assistent vom leeren Proxmox zum Cluster · Spielwiese (Test-Cluster)", "\uE82D", () => Navigate("setup")),
                 new("Hetzner", "Seite · laufende Kosten · automatisch kündigen · Bestellungen", "\uE753", () => Navigate("hetzner")),
                 new("Hetzner-Server einrichten oder mieten", "Einrichtung · vorhandener Server oder Angebot aus der Serverbörse", "\uE753", () => Navigate("setup-hetzner")),
-                new("Hochverfügbarkeit", "Seite · Cluster über mehrere Proxmox-Hosts planen, einrichten, Ausfallprobe", "\uE8F1", () => Navigate("ha")),
+                new("Hochverfügbaren Cluster einrichten", "Einrichtung · über mehrere Proxmox-Hosts", "\uE8F1", () => Navigate("ha")),
                 new("GitOps", "Seite · Gitea + ArgoCD", "", () => Navigate("gitops")),
-                new("Wartung", "Seite · Snapshots, Zertifikate, Backups, Vault", "", () => Navigate("maint")),
-                new("Diagnose", "Seite · Audit, Health, Doctor", "", () => Navigate("diag")),
+                new("Sicherung", "Seite · Zeitpläne, Sicherungen, Snapshots, Wartungsfenster, Vault", "\uE81C", () => Navigate("backup")),
                 new("Logs", "Seite · Add-on-Logs live", "", () => Navigate("logs")),
                 new("Konfiguration", "Seite · Cluster-.env bearbeiten", "", () => Navigate("config")),
                 new("Updates", "Seite · App samt proxkube, kubectl, helm", "", () => Navigate("update")),
                 new("Einstellungen", "Seite", "", () => Navigate("settings")),
                 new("Status aktualisieren", "proxkube status + addon list", "", () => AppState.RefreshSnapshot()),
-                new("proxkube-Menü öffnen", "TUI in eigenem Fenster", "", () => { if (AppState.EnsureReady()) Pk.OpenTui(); }),
-                new("Shell auf dem Host", "SSH im Terminal", "", () => { if (AppState.EnsureHost()) Tools.OpenTerminal(AppState.Cfg, null, "Proxmox"); }),
+                new("proxkube im Terminal", "Textoberfläche in eigenem Fenster", "", () => { if (AppState.EnsureReady()) Pk.OpenTui(); }),
+                new("Terminal auf dem Proxmox-Host", "SSH in eigenem Fenster", "", () => { if (AppState.EnsureHost()) Tools.OpenTerminal(AppState.Cfg, null, "Proxmox"); }),
                 new("etcd-Snapshot erstellen", "etcd-snap create", "", () => Quick("etcd-Snapshot erstellen", "etcd-snap create")),
                 new("Nach Updates suchen", "GitHub", "", () => CheckUpdates(true)),
             };

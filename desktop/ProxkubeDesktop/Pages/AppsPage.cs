@@ -193,7 +193,7 @@ namespace ProxkubeDesktop.Pages
             {
                 var rest = (free - needMiB - 300) / 1024.0;
                 (text, brush) = rest < 0 ? (text + " · zu wenig frei", Res.Err) : rest < 1 ? (text + " · knapp", Res.Warn) : (text + " · passt", Res.Ok);
-                tip += $" Im Cluster frei: {free / 1024.0:0.0} GB." + (rest < 0 ? " proxkube bricht die Installation ab – VM vergrößern (Betrieb → VM-Größe) oder etwas entfernen." : "");
+                tip += $" Im Cluster frei: {free / 1024.0:0.0} GB." + (rest < 0 ? " proxkube bricht die Installation ab – VM vergrößern (Cluster → VM-Größe) oder etwas entfernen." : "");
             }
             var badge = new Border
             {
