@@ -23,6 +23,7 @@ import (
 
 const hetznerUsage = `usage:
   proxkube hetzner servers [--json]
+  proxkube hetzner details --server <number> [--json]   hardware, network cards, addresses
   proxkube hetzner setup  --server <number> | --order <id>  [--name <cluster>] [--confirm <ip>] [--reinstall] [--install]
   proxkube hetzner offers [--auction] [--min-ram GB] [--max-hourly EUR] [--max-price EUR] [--ssd] [--no-setup-fee] [--country DE|FI] [--limit N] [--json]
   proxkube hetzner order  --product <id> [--auction] [--location FSN1] [--buy] [--another] [--cancel-after HOURS] [--json]
@@ -61,7 +62,7 @@ func runHetznerCLI(cfgPath string, args []string) error {
 		return err
 	}
 	run, ok := map[string]func(context.Context) error{
-		"servers": h.servers, "setup": h.setup, "offers": h.offers, "order": h.order, "orders": h.listOrders, "wait": h.wait, "costs": h.costs,
+		"servers": h.servers, "setup": h.setup, "offers": h.offers, "order": h.order, "orders": h.listOrders, "wait": h.wait, "costs": h.costs, "details": h.details,
 		"cancel": h.cancel, "cancel-due": h.cancelDue,
 	}[rest[0]]
 	if !ok {
@@ -281,6 +282,64 @@ func (h *hetznerCLI) costs(ctx context.Context) error {
 	return nil
 }
 
+func remoteFor(srv hetzner.Server, key string) *hetzner.SSH {
+	return &hetzner.SSH{
+		Host: srv.IP, Key: key,
+		KnownHosts: filepath.Join(filepath.Dir(hetzner.DefaultLedgerPath()), fmt.Sprintf("hetzner-%d.known_hosts", srv.Number)),
+	}
+}
+
+func (h *hetznerCLI) details(ctx context.Context) error {
+	n, err := strconv.Atoi(h.flag("--server"))
+	if err != nil || n <= 0 {
+		return errors.New(hetznerUsage)
+	}
+	srv, err := h.client.Server(ctx, n)
+	if err != nil {
+		return err
+	}
+	key, _, err := h.sshKey(ctx)
+	if err != nil {
+		return err
+	}
+	var remote hetzner.Remote
+	if ssh := remoteFor(srv, key); ssh.Known() {
+		remote = ssh
+	}
+	d, err := h.client.Details(ctx, n, remote)
+	if err != nil {
+		return err
+	}
+	if h.json {
+		return printJSON(d)
+	}
+	printDetails(d)
+	return nil
+}
+
+func printDetails(d hetzner.Details) {
+	fmt.Printf("%s #%d, %s\n  IPv4 %s\n  IPv6 %s\n", d.Name, d.Server, d.Location, strings.Join(d.IPv4, ", "), strings.Join(d.IPv6, ", "))
+	m := d.Machine
+	if m == nil {
+		fmt.Println("  " + d.Problem)
+		return
+	}
+	fmt.Printf("  %s, %d threads, %d GB RAM\n  %s, kernel %s", m.CPU, m.Threads, m.RAMGB, m.OS, m.Kernel)
+	if m.Proxmox != "" {
+		fmt.Printf(", Proxmox VE %s", m.Proxmox)
+	}
+	fmt.Println()
+	for _, x := range m.Disks {
+		fmt.Printf("  %-8s %s %d GB %s\n", x.Name, x.Kind, x.GB, x.Model)
+	}
+	for _, r := range m.RAID {
+		fmt.Printf("  %-8s %s healthy=%v syncing=%v\n", r.Name, r.Level, r.Healthy, r.Syncing)
+	}
+	for _, x := range m.NICs {
+		fmt.Printf("  %-8s up=%v %d Mbit/s %s %s %s\n", x.Name, x.Up, x.Mbit, x.MAC, strings.Join(x.Addresses, " "), x.Model)
+	}
+}
+
 func (h *hetznerCLI) cancel(ctx context.Context) error {
 	if hasFlag(h.args, "--now") {
 		n, err := strconv.Atoi(h.flag("--server"))
@@ -404,10 +463,7 @@ func (h *hetznerCLI) setup(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	remote := &hetzner.SSH{
-		Host: srv.IP, Key: key,
-		KnownHosts: filepath.Join(filepath.Dir(hetzner.DefaultLedgerPath()), fmt.Sprintf("hetzner-%d.known_hosts", srv.Number)),
-	}
+	remote := remoteFor(srv, key)
 	p := &hetzner.Provisioner{Client: h.client, Remote: remote, PublicKey: pub, Log: func(s string) { fmt.Println(s) }, Emit: emitServer}
 	host, err := p.Run(ctx, req)
 	if errors.Is(err, hetzner.ErrNeedsConfirmation) && req.Confirm == "" && stdinIsTerminal() {
