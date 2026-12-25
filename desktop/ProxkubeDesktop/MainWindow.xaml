@@ -81,18 +81,18 @@
                 </NavigationViewItem>
                 <NavigationViewItem Content="Architektur" Tag="arch" x:Name="NavArch">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE9D2;" />
+                        <FontIcon Glyph="&#xE81E;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Add-ons" Tag="addons" x:Name="NavAddons">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE71D;" />
+                        <FontIcon Glyph="&#xEA86;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="Apps" Tag="apps" x:Name="NavApps">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE71E;" />
+                        <FontIcon Glyph="&#xE71D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="GitOps" Tag="gitops" x:Name="NavGitops">

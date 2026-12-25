@@ -13,6 +13,8 @@ namespace ProxkubeDesktop.Pages
     /// </summary>
     public sealed class AppsPage : ActionPage
     {
+        protected override bool TwoColumns => false;
+
         public class AppInfo
         {
             public string Name = "", Label = "", Description = "", Category = "", Login = "", Note = "", Web = "", Pods = "", Url = "";

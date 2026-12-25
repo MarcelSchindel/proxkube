@@ -91,11 +91,13 @@ namespace ProxkubeDesktop.Core
             var root = w.Root;
             root.Width = Width;
             root.Height = Height;
-            foreach (var tag in MainWindow.Tags.Distinct())
+            foreach (var tag in MainWindow.Tags.Distinct().Append("run"))
             {
                 try
                 {
-                    w.Navigate(tag);
+                    w.Navigate(tag == "run" ? "cluster" : tag);
+                    if (tag == "run" && w.Page is Pages.ActionPage page)
+                        page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
                     var bmp = new RenderTargetBitmap();
                     await bmp.RenderAsync(root);

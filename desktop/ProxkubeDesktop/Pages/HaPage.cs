@@ -16,6 +16,8 @@ namespace ProxkubeDesktop.Pages
     /// </summary>
     public sealed class HaPage : ActionPage
     {
+        protected override bool TwoColumns => false;
+
         // ── Daten aus proxkube ha … ─────────────────────────────────────────
         class Node { public string Name = "", Ip = ""; public bool Online, Local; public long MemTotal, MemUsed; public int Cpus; public long FreeMiB => (MemTotal - MemUsed) / 1048576; }
         class Guest { public int Vmid; public string Name = "", Node = ""; }

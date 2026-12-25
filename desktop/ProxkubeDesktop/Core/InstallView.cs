@@ -61,7 +61,7 @@ namespace ProxkubeDesktop.Core
         static readonly (string label, string glyph)[] Phases =
         {
             ("Vorbereitung", ""), ("Vorlage", ""), ("VMs", ""),
-            ("Load-Balancer", ""), ("Kubernetes", ""), ("Abschluss", ""), ("Add-ons", "\uE71E"),
+            ("Load-Balancer", ""), ("Kubernetes", ""), ("Abschluss", ""), ("Add-ons", "\uEA86"),
         };
 
         static readonly Regex StepStart = new(@"^\[(\d+)/(\d+)\] (.+?) \.\.\.$");

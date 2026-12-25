@@ -18,6 +18,7 @@ namespace ProxkubeDesktop.Pages
         readonly StackPanel _vms = new() { Spacing = 6 };
         readonly StackPanel _host = new() { Spacing = 6 };
         readonly StackPanel _clusters = new() { Spacing = 6 };
+        readonly Border _clustersCard;
         readonly StackPanel _issues = new();
         Border _issuesCard;
         string _issuesKey = "";
@@ -68,7 +69,8 @@ namespace ProxkubeDesktop.Pages
             var lists = new Grid { ColumnSpacing = 16 };
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var left = new StackPanel { Spacing = 16, Children = { Ui.Card("Alle Cluster", "Jede Konfiguration unter Konfiguration – Klick wechselt den aktiven Cluster.", _clusters), Ui.Card("System-Pods (kube-system)", null, _pods) } };
+            _clustersCard = Ui.Card("Alle Cluster", "Jede Konfiguration unter Konfiguration – Klick wechselt den aktiven Cluster.", _clusters);
+            var left = new StackPanel { Spacing = 16, Children = { _clustersCard, Ui.Card("System-Pods (kube-system)", null, _pods) } };
             var right = new StackPanel { Spacing = 16, Children = { Ui.Card("Proxmox-Host", "Auslastung und Gäste – bei mehreren Hosts je Host.", _host), Ui.Card("VMs auf Proxmox", null, _vms), Ui.Card("Letzte Aktionen", null, _history) } };
             Grid.SetColumn(right, 1);
             lists.Children.Add(left);
@@ -230,6 +232,7 @@ namespace ProxkubeDesktop.Pages
             }
             if (configs.Count == 0) _clusters.Children.Add(Ui.Hint("Noch keine Cluster-Konfiguration."));
             _switch.Flyout = fly;
+            _clustersCard.Visibility = configs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             _switch.Visibility = configs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         }
 

@@ -14,6 +14,8 @@ namespace ProxkubeDesktop.Pages
     /// </summary>
     public sealed class SetupPage : ActionPage
     {
+        protected override bool TwoColumns => false;
+
         public const string PlaygroundName = "spielwiese";
         static string PlaygroundEnv => Path.Combine(Config.ClustersDir, PlaygroundName + ".env");
 

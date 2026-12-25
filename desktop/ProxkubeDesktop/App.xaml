@@ -11,6 +11,10 @@
 
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="CardBrush" Color="#1C1644" />
+                    <SolidColorBrush x:Key="CardLineBrush" Color="#2E2766" />
+                    <SolidColorBrush x:Key="SoftTextBrush" Color="#CDC9F0" />
+                    <SolidColorBrush x:Key="FaintTextBrush" Color="#A9A3D6" />
                     <SolidColorBrush x:Key="PageBackgroundBrush" Color="#120D2E" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#B9B3FF" />
                     <SolidColorBrush x:Key="OkBrush" Color="#5FE0A5" />
@@ -35,6 +39,10 @@
                     <SolidColorBrush x:Key="ToolTipBackgroundBrush" Color="#261F58" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardLineBrush" Color="#DFDBFA" />
+                    <SolidColorBrush x:Key="SoftTextBrush" Color="#4A4478" />
+                    <SolidColorBrush x:Key="FaintTextBrush" Color="#67618F" />
                     <SolidColorBrush x:Key="PageBackgroundBrush" Color="#F5F4FF" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#4A3FD0" />
                     <SolidColorBrush x:Key="OkBrush" Color="#137A4B" />
@@ -83,8 +91,8 @@
             <CornerRadius x:Key="OverlayCornerRadius">14</CornerRadius>
 
             <Style x:Key="CardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="Background" Value="{ThemeResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardLineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="16" />
                 <Setter Property="Padding" Value="22,20,22,20" />
@@ -106,12 +114,12 @@
             </Style>
 
             <Style x:Key="PageSubtitle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource SoftTextBrush}" />
                 <Setter Property="Margin" Value="0,0,0,20" />
             </Style>
 
             <Style x:Key="HintText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource FaintTextBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
         </ResourceDictionary>

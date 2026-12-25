@@ -120,8 +120,12 @@ namespace ProxkubeDesktop.Core
             AppendRuns(t);
         }
 
+        /// <summary>Es kommt Text an (evtl. aus einem Hintergrund-Thread).</summary>
+        public event Action Written;
+
         public void AppendLine(string line)
         {
+            Written?.Invoke();
             _pending.Append(line).Append('\n');
             if (_timer == null) Flush();
         }

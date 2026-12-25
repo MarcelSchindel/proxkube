@@ -51,23 +51,31 @@ namespace ProxkubeDesktop.Core
             var slot = W / count;
             var width = Math.Min(320, slot * 0.8);
             var perRow = Math.Max(1, (int)((width - 14) / Step));
+            // Apps zuerst auf die Worker verteilen, die Control-Plane bekommt den Rest
+            bool Tall(int i) => i >= shown.Count || shown[i].Role.Contains("control", StringComparison.OrdinalIgnoreCase);
+            var onServer = new List<string>[count];
             var next = 0;
+            var order = Enumerable.Range(0, count).OrderBy(i => Tall(i) ? 1 : 0).ToList();
+            for (var o = 0; o < count; o++)
+            {
+                var room = perRow + (Tall(order[o]) ? 0 : 1);
+                onServer[order[o]] = icons.Skip(next).Take(Math.Min(room, (int)Math.Ceiling((icons.Count - next) / (double)(count - o)))).ToList();
+                next += onServer[order[o]].Count;
+            }
             for (var i = 0; i < count; i++)
             {
                 var node = i < shown.Count ? shown[i] : null;
-                var tall = node == null || node.Role.Contains("control", StringComparison.OrdinalIgnoreCase);
+                var tall = Tall(i);
                 var x = i * slot + (slot - width) / 2;
                 var height = tall ? 142.0 : 96.0;
                 if (i + 1 < count) Wire(x + width, x + slot);
                 Server(x, H - height, width, height, tall, node == null ? Off : node.IsReady ? Good : Bad);
 
-                // Apps reihum auf die Server stellen; auf den flachen passt noch eine in die zweite Reihe
-                var room = perRow + (tall ? 0 : 1);
-                var mine = icons.Skip(next).Take(Math.Min(room, (int)Math.Ceiling((icons.Count - next) / (double)(count - i)))).ToList();
-                next += mine.Count;
+                // auf den flachen Servern steht die letzte App schräg in der zweiten Reihe
+                var mine = onServer[i];
                 for (var k = 0; k < mine.Count; k++)
                 {
-                    var top = k >= perRow;
+                    var top = !tall && mine.Count > 2 && k == mine.Count - 1;
                     var tile = AppIcons.Tile(mine[k], TileSize);
                     ToolTipService.SetToolTip(tile, mine[k]);
                     if (top) { tile.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5); tile.RenderTransform = new RotateTransform { Angle = -7 }; }

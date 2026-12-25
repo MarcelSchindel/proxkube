@@ -92,6 +92,7 @@ namespace ProxkubeDesktop
         {
             if (_started) return;
             _started = true;
+            if (Nav.SettingsItem is NavigationViewItem set) set.Content = Lang.T("Einstellungen");   // sonst „Settings“
             if (Demo.On) { Demo.Shoot(this); return; }
             if (Environment.GetCommandLineArgs().Contains("--selftest")) { SelfTest(); return; }
             CheckUpdates(false);
@@ -109,6 +110,7 @@ namespace ProxkubeDesktop
 
         internal static readonly string[] Tags = { "dash", "cluster", "arch", "addons", "apps", "access", "ops", "gitops", "maint", "diag", "logs", "setup", "ha", "config", "update", "settings", "dash" };
         internal FrameworkElement Root => RootGrid;
+        internal object Page => ContentHost.Content;
 
         /// <summary>CI-Starttest: jede Seite einmal öffnen, Ergebnis in selftest.txt, dann beenden (Absturz = Exitcode ≠ 0).</summary>
         async void SelfTest()
@@ -246,11 +248,11 @@ namespace ProxkubeDesktop
             ConnHost.Text = c == null || !c.HasHost ? "" : (s != null ? s.ClusterName + " · " : "") + c.Target;
             ConnDot.Fill = AppState.Conn switch
             {
-                ConnState.Ok when s != null && (!s.BinaryOk || !s.ConfigOk || !s.K8sReachable || s.Nodes.Any(n => !n.IsReady)) => Res.Warn,
-                ConnState.Ok => Res.Ok,
-                ConnState.Error => Res.Err,
-                ConnState.Busy => Res.Warn,
-                _ => Res.Muted,
+                ConnState.Ok when s != null && (!s.BinaryOk || !s.ConfigOk || !s.K8sReachable || s.Nodes.Any(n => !n.IsReady)) => Res.OnDark("WarnBrush"),
+                ConnState.Ok => Res.OnDark("OkBrush"),
+                ConnState.Error => Res.OnDark("ErrBrush"),
+                ConnState.Busy => Res.OnDark("WarnBrush"),
+                _ => Res.OnDark("MutedBrush"),
             };
         }
 

@@ -8,6 +8,8 @@ namespace ProxkubeDesktop.Pages
     /// <summary>Alle Add-ons mit Status; installieren, aktualisieren, entfernen, freigeben (public/tailnet), Logs.</summary>
     public sealed class AddonsPage : ActionPage
     {
+        protected override bool TwoColumns => false;
+
         /// <summary>Add-ons mit Log-Selektor in proxkube (internal/cluster/logs).</summary>
         public static readonly HashSet<string> WithLogs = new()
         {
