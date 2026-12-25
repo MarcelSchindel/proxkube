@@ -30,11 +30,11 @@ namespace ProxkubeDesktop.Core
         /// <summary>Stand holen, wenn ein Zugang gespeichert ist und der letzte älter als maxAge ist.</summary>
         public static async void Refresh(TimeSpan maxAge)
         {
-            if (Demo.On || _busy || DateTime.Now - AsOf < maxAge || !Pk.EngineOk || HetznerPage.Login() is not { } login) return;
+            if (Demo.On || _busy || DateTime.Now - AsOf < maxAge || !Pk.EngineOk || HetznerApi.Login() is not { } login) return;
             _busy = true;
             try
             {
-                var (code, text) = await Task.Run(() => Pk.RunQuick("hetzner costs --json", 90000, config: HetznerPage.EmptyConfig, extraEnv: login));
+                var (code, text) = await Task.Run(() => Pk.RunQuick("hetzner costs --json", 90000, config: HetznerApi.EmptyConfig, extraEnv: login));
                 var start = text.IndexOf('[');
                 if (code != 0 || start < 0) Error = Lang.FromEngine((Remote.FirstLine(text) ?? "keine Antwort").Replace("proxkube: ", ""));
                 else
@@ -140,9 +140,9 @@ namespace ProxkubeDesktop.Core
             var running = HetznerCosts.Items.Where(i => i.Known && !i.Ended).ToList();
             if (running.Count > 0) _sum.Text = HetznerCosts.Money(running.Sum(i => i.MonthAt(now)), running[0].Currency, "0.0000");
             foreach (var (i, text) in _live)
-                text.Text = !i.Known ? "Preis unbekannt, nicht über proxkube bestellt"
+                text.Text = Lang.T(!i.Known ? "Preis unbekannt, nicht über proxkube bestellt"
                     : i.Ended ? $"beendet · insgesamt {HetznerCosts.Money(i.Total, i.Currency)}"
-                    : $"seit {i.Start:dd.MM.yyyy HH:mm} insgesamt {HetznerCosts.Money(i.TotalAt(now), i.Currency)} · {HetznerCosts.Place(i.Location)}" + (i.Cancelled ? " · gekündigt" : i.CancelAt is { } at ? $" · wird am {at:dd.MM.yyyy} um {at:HH:mm} gekündigt" : "");
+                    : $"seit {i.Start:dd.MM.yyyy HH:mm} insgesamt {HetznerCosts.Money(i.TotalAt(now), i.Currency)} · {HetznerCosts.Place(i.Location)}" + (i.Cancelled ? " · gekündigt" : i.CancelAt is { } at ? $" · wird am {at:dd.MM.yyyy} um {at:HH:mm} gekündigt" : ""));
         }
     }
 }

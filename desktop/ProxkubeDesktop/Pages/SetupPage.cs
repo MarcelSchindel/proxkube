@@ -21,8 +21,6 @@ namespace ProxkubeDesktop.Pages
 
         HostProbe.Facts _facts;
         HostProbe.Plan _plan;
-        List<(string name, string label, List<string> items)> _bundles = new();
-        Dictionary<string, (string label, long mem)> _catalog = new();
 
         // 1 · verbinden
         readonly TextBox _host = Ui.Input("Proxmox-Host", "", "IP oder Name, z. B. 192.168.1.10", 240);
@@ -38,7 +36,8 @@ namespace ProxkubeDesktop.Pages
         readonly NumberBox _wMem = Ui.Number("RAM Worker (MB)", 4096, 2048, 65536, 150);
         readonly ComboBox _storage = Ui.Combo("Speicher", Array.Empty<string>(), 0, 200);
         readonly TextBox _ip = Ui.Input("IP des ersten Nodes", "", "leer = automatisch (.200)", 180);
-        readonly ComboBox _bundle = Ui.Combo("Apps dazu", new[] { "Nur die Basis (Traefik, Speicher, Homepage)" }, 0, 330);
+        readonly BundlePicker _apps = new();
+        readonly SetupChoice _where = new(hetzner: false);
         readonly TextBlock _fit = new() { TextWrapping = TextWrapping.Wrap };
         // Spielwiese
         readonly TextBlock _pgState = new() { TextWrapping = TextWrapping.Wrap };
@@ -46,6 +45,8 @@ namespace ProxkubeDesktop.Pages
 
         public SetupPage() : base("Einrichtung", "In vier Schritten vom leeren Proxmox zum laufenden Cluster – mit Größen, die zu deinem Host passen.")
         {
+            Add(_where.Card());
+
             Add(Ui.Card("1 · Proxmox verbinden",
                 "Die App meldet sich per SSH-Schlüssel am Host an. Der Schlüssel wird einmal mit dem root-Passwort hinterlegt.",
                 Ui.Inline(_host, _user),
@@ -53,18 +54,17 @@ namespace ProxkubeDesktop.Pages
                     Act("Schlüssel erzeugen", "", CreateKey),
                     Ui.Btn("Schlüssel hinterlegen (Passwort)", "", (_, _) => CopyKey(), tip: "Öffnet ein Terminal und fragt einmal nach dem root-Passwort"),
                     Act("Verbindung testen", "", TestConnection, accent: true)),
-                _connState,
-                Ui.Btn("Noch keinen eigenen Server? Einen bei Hetzner nutzen", "\uE753", (_, _) => AppState.Window?.Navigate("hetzner"))));
+                _connState));
 
             Add(Ui.Card("2 · Host prüfen", "Liest RAM, Kerne, Speicher, Netz und die vorhandenen VMs/Container – daraus kommt der Größenvorschlag.",
                 Act("Host analysieren", "", Analyze, accent: true), _hostInfo));
 
             foreach (var nb in new[] { _cpMem, _cpCores, _workers, _wMem }) nb.ValueChanged += (_, _) => UpdateFit();
-            _bundle.SelectionChanged += (_, _) => UpdateFit();
+            _apps.Changed += UpdateFit;
             Add(Ui.Card("3 · Cluster festlegen", "Vorschlag aus Schritt 2 – anpassen geht jederzeit, später auch unter Konfiguration.",
                 Ui.Inline(_name, _storage, _ip),
                 Ui.Inline(_cpMem, _cpCores, _workers, _wMem),
-                _bundle, _fit,
+                _apps.Box, _fit,
                 Ui.Btn("Mehrere Proxmox-Hosts? Zum Hochverfügbarkeits-Assistenten", "\uE8F1", (_, _) => AppState.Window?.Navigate("ha"))));
 
             Add(Ui.Card("4 · Einrichten",
@@ -81,12 +81,13 @@ namespace ProxkubeDesktop.Pages
         public override void Shown()
         {
             base.Shown();
+            _where.Reset();
             var c = AppState.Cfg;
             if (_host.Text.Length == 0) _host.Text = c.Host;
             if (c.User.Length > 0) _user.Text = c.User;
             UpdateConnState();
             UpdatePlayground();
-            if (_catalog.Count == 0) LoadCatalog();
+            _apps.Load();
         }
 
         // ── 1 · verbinden ───────────────────────────────────────────────────────
@@ -227,42 +228,6 @@ namespace ProxkubeDesktop.Pages
 
         // ── 3 · Pakete / Passt es? ──────────────────────────────────────────────
 
-        async void LoadCatalog()
-        {
-            if (!Pk.EngineOk) return;
-            var (code, json) = await Task.Run(() => Pk.RunQuick("app-catalog", 30000, withConfig: false));
-            var start = json.IndexOf('{');
-            if (code != 0 || start < 0) return;
-            try
-            {
-                using var doc = JsonDocument.Parse(json.Substring(start));
-                foreach (var a in doc.RootElement.GetProperty("apps").EnumerateArray())
-                    _catalog[a.GetProperty("name").GetString() ?? ""] = (a.GetProperty("label").GetString() ?? "", a.GetProperty("memMiB").GetInt64());
-                _bundles = doc.RootElement.GetProperty("bundles").EnumerateArray().Select(b => (
-                    b.GetProperty("name").GetString() ?? "", b.GetProperty("label").GetString() ?? "",
-                    b.GetProperty("items").EnumerateArray().Select(i => i.GetString() ?? "").ToList())).ToList();
-            }
-            catch (JsonException) { return; }
-            _bundle.Items.Clear();
-            _bundle.Items.Add("Nur die Basis (Traefik, Speicher, Homepage)");
-            foreach (var b in _bundles) _bundle.Items.Add($"Paket {b.label}: {string.Join(", ", b.items.Select(Label))}");
-            _bundle.SelectedIndex = _bundles.FindIndex(b => b.name == "homelab-basis") + 1;
-            UpdateFit();
-        }
-
-        string Label(string item) => _catalog.TryGetValue(item, out var c) ? c.label : AddonOf(item)?.Label ?? item;
-
-        static AddonRow AddonOf(string name) => Pk.Catalog().FirstOrDefault(a => a.Name == name);
-
-        long MemOf(string item) =>
-            _catalog.TryGetValue(item, out var c) && c.mem > 0 ? c.mem :
-            AddonGraph.Cached != null && AddonGraph.Cached.TryGetValue(item, out var i) ? i.MemMiB :
-            item switch { "homepage" => 150, "uptime-kuma" => 200, "gitea" => 600, "woodpecker" => 300, "harbor" => 1100, _ => 250 };
-
-        List<string> BundleItems => _bundle.SelectedIndex > 0 && _bundle.SelectedIndex - 1 < _bundles.Count
-            ? _bundles[_bundle.SelectedIndex - 1].items.Where(i => i != "homepage").ToList()   // Homepage kommt mit der Basis
-            : new List<string>();
-
         int Workers => (int)(double.IsNaN(_workers.Value) ? 0 : _workers.Value);
 
         void UpdateFit()
@@ -271,7 +236,7 @@ namespace ProxkubeDesktop.Pages
             var wm = (int)(double.IsNaN(_wMem.Value) ? 0 : _wMem.Value);
             _wMem.IsEnabled = Workers > 0;
             var plan = new HostProbe.Plan(cp, 0, Workers, wm, 0, "");
-            var need = BundleItems.Sum(MemOf);
+            var need = _apps.MemMiB;
             var lines = new List<string>();
             var ok = true;
             if (_facts != null)
@@ -344,11 +309,11 @@ namespace ProxkubeDesktop.Pages
             if (File.Exists(path)) { AppState.Toast($"Eine Konfiguration „{name}“ gibt es schon – anderen Namen wählen.", InfoBarSeverity.Warning); return; }
             var ip = _ip.Text.Trim();
             if (ip.Length > 0 && !System.Net.IPAddress.TryParse(ip, out _)) { AppState.Toast("IP-Adresse ungültig.", InfoBarSeverity.Warning); return; }
-            var items = BundleItems;
+            var items = _apps.Items;
             var summary = $"Cluster „{name}“ auf {_facts.Node}: 1 Node mit {_cpMem.Value / 1024:0.#} GB / {_cpCores.Value} vCPU" +
                           (Workers > 0 ? $" + {Workers} Worker mit je {_wMem.Value / 1024:0.#} GB" : "") +
                           $", Speicher {_storage.SelectedItem}, IP {(ip.Length > 0 ? ip : "automatisch")}." +
-                          (items.Count > 0 ? "\n\nDanach: " + string.Join(", ", items.Select(Label)) + "." : "") +
+                          (items.Count > 0 ? "\n\nDanach: " + string.Join(", ", items.Select(_apps.Label)) + "." : "") +
                           "\n\nDauer ca. 15–25 Minuten; die Ausgabe erscheint rechts.";
             if (!await Confirm("Cluster einrichten", summary, "Einrichten")) return;
             var token = await CreateToken(name);
@@ -361,7 +326,7 @@ namespace ProxkubeDesktop.Pages
             AppState.SaveConfig();
             var steps = new List<Step> { Pk.JobStep("Cluster installieren", "install", "install") };
             steps.AddRange(AddonSteps(new[] { "local-path", "metrics-server", "traefik", "homepage" }));
-            steps.AddRange(items.Select(i => Pk.JobStep($"{Label(i)} installieren", "app", $"app install {i}")));
+            steps.AddRange(_apps.Steps());
             UseInstallView();
             RunSteps("Einrichtung " + name, steps, ok =>
             {

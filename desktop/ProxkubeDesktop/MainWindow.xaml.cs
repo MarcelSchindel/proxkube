@@ -108,7 +108,7 @@ namespace ProxkubeDesktop
             }
         }
 
-        internal static readonly string[] Tags = { "dash", "cluster", "arch", "addons", "apps", "access", "ops", "gitops", "maint", "diag", "logs", "setup", "hetzner", "ha", "config", "update", "settings", "dash" };
+        internal static readonly string[] Tags = { "dash", "cluster", "arch", "addons", "apps", "access", "ops", "gitops", "maint", "diag", "logs", "setup", "setup-hetzner", "hetzner", "ha", "config", "update", "settings", "dash" };
         internal FrameworkElement Root => RootGrid;
         internal object Page => ContentHost.Content;
 
@@ -151,6 +151,7 @@ namespace ProxkubeDesktop
         public void Navigate(string tag, string param = null)
         {
             if (tag == "logs") LogsPage.Pending = param;
+            if (tag is "setup-hetzner" or "setup-proxmox") { SetupChoice.Hetzner = tag == "setup-hetzner"; tag = "setup"; }
             Nav.SelectedItem = tag switch
             {
                 "cluster" => NavCluster,
@@ -171,6 +172,8 @@ namespace ProxkubeDesktop
                 "settings" => Nav.SettingsItem,
                 _ => NavDash,
             };
+            // beide Wege der Einrichtung teilen sich einen Menüpunkt – der ist beim Wechsel schon gewählt
+            if (tag == "setup") Show(SetupChoice.Page);
             // gleiche Seite erneut gewählt (z.B. Logs mit anderem Add-on) -> Shown trotzdem auslösen
             if (tag == "logs" && ContentHost.Content is LogsPage lp && param != null) lp.Shown();
         }
@@ -192,7 +195,7 @@ namespace ProxkubeDesktop
                     "ops" => typeof(OperationsPage),
                     "addons" => typeof(AddonsPage),
                     "apps" => typeof(AppsPage),
-                    "setup" => typeof(SetupPage),
+                    "setup" => SetupChoice.Page,
                     "hetzner" => typeof(HetznerPage),
                     "ha" => typeof(HaPage),
                     "gitops" => typeof(GitOpsPage),
@@ -225,6 +228,7 @@ namespace ProxkubeDesktop
                     nameof(AddonsPage) => new AddonsPage(),
                     nameof(AppsPage) => new AppsPage(),
                     nameof(SetupPage) => new SetupPage(),
+                    nameof(HetznerSetupPage) => new HetznerSetupPage(),
                     nameof(HetznerPage) => new HetznerPage(),
                     nameof(HaPage) => new HaPage(),
                     nameof(GitOpsPage) => new GitOpsPage(),
@@ -377,7 +381,8 @@ namespace ProxkubeDesktop
                 new("Add-ons", "Seite · installieren, aktualisieren, entfernen", "", () => Navigate("addons")),
                 new("Apps", "Seite · Jellyfin, Immich, Paperless, Nextcloud … · Pakete · eigene Container", "\uE71E", () => Navigate("apps")),
                 new("Einrichtung", "Seite · Assistent vom leeren Proxmox zum Cluster · Spielwiese (Test-Cluster)", "\uE82D", () => Navigate("setup")),
-                new("Hetzner", "Seite · gemieteten Server einrichten · Server suchen und bestellen", "\uE753", () => Navigate("hetzner")),
+                new("Hetzner", "Seite · laufende Kosten · automatisch kündigen · Bestellungen", "\uE753", () => Navigate("hetzner")),
+                new("Hetzner-Server einrichten oder mieten", "Einrichtung · vorhandener Server oder Angebot aus der Serverbörse", "\uE753", () => Navigate("setup-hetzner")),
                 new("Hochverfügbarkeit", "Seite · Cluster über mehrere Proxmox-Hosts planen, einrichten, Ausfallprobe", "\uE8F1", () => Navigate("ha")),
                 new("GitOps", "Seite · Gitea + ArgoCD", "", () => Navigate("gitops")),
                 new("Wartung", "Seite · Snapshots, Zertifikate, Backups, Vault", "", () => Navigate("maint")),

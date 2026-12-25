@@ -1,4 +1,3 @@
-using ProxkubeDesktop.Pages;
 
 namespace ProxkubeDesktop.Core
 {
@@ -39,8 +38,8 @@ namespace ProxkubeDesktop.Core
         {
             try
             {
-                if (!Pk.EngineOk || HetznerPage.Login() is not { } login) return;
-                var (code, output) = Pk.RunQuick("hetzner cancel-due", 300000, config: HetznerPage.EmptyConfig, extraEnv: login);
+                if (!Pk.EngineOk || HetznerApi.Login() is not { } login) return;
+                var (code, output) = Pk.RunQuick("hetzner cancel-due", 300000, config: HetznerApi.EmptyConfig, extraEnv: login);
                 if (code != 0) App.Log("Hetzner-Kündigung", new InvalidOperationException(output.Trim()));
                 if (output.Split('\n').Any(l => l.Trim() == "open: 0")) Unschedule();
             }
