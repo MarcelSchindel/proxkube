@@ -17,6 +17,8 @@
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
 </head>
 <body>
 <header class="wrap top"><a class="logo" href="/"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
@@ -50,7 +52,8 @@
 
 <section class="wrap" id="windows">
   <div class="row"><div><h2>On Windows</h2><p>Set up your cluster and install apps with a few clicks.</p></div><a class="btn" href="https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe">Download</a></div>
-  <img class="screen" src="img/desktop.webp" width="1800" height="1073" loading="lazy" alt="Cluster overview in the Windows app">
+  <div class="demo" id="demo"><noscript><img class="screen" src="img/desktop.webp" width="1800" height="1138" alt="Cluster overview in the Windows app"></noscript></div>
+  <p class="demo-note">Try it: this is a demo with sample data. The real setup takes about an hour for three servers.</p>
 </section>
 
 <section class="wrap" id="linux">
