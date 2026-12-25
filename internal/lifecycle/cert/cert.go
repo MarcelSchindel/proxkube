@@ -3,7 +3,11 @@ package cert
 
 import (
 	"context"
+	_ "embed"
+	"encoding/base64"
 	"fmt"
+	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -12,6 +16,22 @@ import (
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
+)
+
+// ReadyScript waits on a control plane until that one works again.
+//
+//go:embed scripts/ready.sh
+var ReadyScript string
+
+//go:embed scripts/restart.sh
+var restartScript string
+
+const restartScriptPath = "/usr/local/bin/proxkube-cert-restart.sh"
+
+// replaced by tests
+var (
+	vm  = sshpkg.VM
+	pve = sshpkg.Run
 )
 
 // ExpirySnapshot holds the parsed "kubeadm certs check-expiration" output for
@@ -94,66 +114,139 @@ func MinDaysInCheckExpiration(lines []string) int {
 	return minVal
 }
 
-// Rotate renews every kubeadm-managed certificate on every CP then bounces the
-// control-plane static pods so the new material is picked up. Calls onLine for
-// live progress output.
+// Rotate renews every kubeadm-managed certificate on every CP then restarts
+// the control plane there, so that the new ones are used. The next CP follows
+// only when this one works again, else etcd would lose its majority.
 func Rotate(cfg core.Config, onLine func(string)) error {
 	if cfg.CPCount < 1 {
 		return fmt.Errorf("CP_COUNT must be ≥ 1 (got %d)", cfg.CPCount)
 	}
-
-	for i := 0; i < cfg.CPCount; i++ {
+	onLine("→ Checking that every control plane works…")
+	for i := range cfg.CPCount {
+		if err := waitControlPlane(cfg, core.IncrementIPv4(cfg.CPIPStart, i), 5); err != nil {
+			return fmt.Errorf("nothing was changed, cp-%d is not healthy: %w", i+1, err)
+		}
+	}
+	for i := range cfg.CPCount {
 		ip := core.IncrementIPv4(cfg.CPIPStart, i)
 		onLine("")
 		onLine(fmt.Sprintf("═══ cp-%d (%s) ═══", i+1, ip))
-
-		onLine("→ kubeadm certs renew all")
-		out, err := sshpkg.VM(cfg, ip, "sudo kubeadm certs renew all 2>&1")
-		for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-			if l != "" {
-				onLine("  " + l)
-			}
+		if err := rotateOne(cfg, ip, onLine); err != nil {
+			return fmt.Errorf("cp-%d (%s): %w", i+1, ip, err)
 		}
-		if err != nil {
-			return fmt.Errorf("cp-%d (%s): kubeadm certs renew: %w", i+1, ip, err)
-		}
-
-		onLine("→ Restarting control-plane static pods…")
-		restart := "" +
-			"set -e; " +
-			"cd /etc/kubernetes/manifests; " +
-			"ts=$(date -u +%Y%m%d-%H%M%S); " +
-			"tmp=/tmp/proxkube-cert-rotate-${ts}; " +
-			"sudo mkdir -p ${tmp}; " +
-			"sudo mv *.yaml ${tmp}/; " +
-			"sleep 10; " +
-			"sudo mv ${tmp}/*.yaml /etc/kubernetes/manifests/; " +
-			"sudo rmdir ${tmp} 2>/dev/null || true; " +
-			"echo pods-bounced"
-		if out, err := sshpkg.VM(cfg, ip, restart); err != nil {
-			return fmt.Errorf("cp-%d (%s): static pod restart: %w\n%s", i+1, ip, err, out)
-		}
-
-		onLine("→ Restarting kubelet…")
-		if _, err := sshpkg.VM(cfg, ip, "sudo systemctl restart kubelet"); err != nil {
-			return fmt.Errorf("cp-%d (%s): restart kubelet: %w", i+1, ip, err)
-		}
-
-		onLine("→ Waiting for API server /healthz…")
-		if err := WaitAPIServerHealthy(cfg, 120*time.Second); err != nil {
-			return fmt.Errorf("cp-%d (%s): API server did not return to healthy: %w", i+1, ip, err)
-		}
-		onLine("  ✓ API server healthy")
 	}
 
 	onLine("")
 	onLine("✓ Certificates renewed on all control planes.")
-	onLine("  Note: any kubeconfig copied off the CP (admin.conf on your workstation)")
-	onLine("  is now stale if the client cert was embedded — re-copy /etc/kubernetes/admin.conf.")
+	if err := refreshKubeconfigs(cfg, onLine); err != nil {
+		onLine("  ⚠ The kubeconfig keeps its old certificate, it is valid until its own expiry: " + err.Error())
+	}
 
 	bouncePostRotation(cfg, onLine)
 	return nil
 }
+
+func rotateOne(cfg core.Config, ip string, onLine func(string)) error {
+	onLine("→ kubeadm certs renew all")
+	out, err := vm(cfg, ip, "sudo kubeadm certs renew all 2>&1")
+	for _, l := range strings.Split(out, "\n") {
+		// only the first control plane has a super-admin.conf
+		if strings.TrimSpace(l) != "" && !strings.Contains(l, "MISSING! certificate embedded in the kubeconfig file for the super-admin") {
+			onLine("  " + l)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("kubeadm certs renew: %w", err)
+	}
+	onLine("→ Restarting the control plane…")
+	b64 := base64.StdEncoding.EncodeToString([]byte(restartScript))
+	if out, err := vm(cfg, ip, fmt.Sprintf("echo '%s' | base64 -d | sudo tee %s >/dev/null && sudo bash %s 2>&1", b64, restartScriptPath, restartScriptPath)); err != nil {
+		return fmt.Errorf("restart: %w: %s", err, strings.TrimSpace(out))
+	}
+	onLine("→ Waiting until this control plane works again…")
+	if err := WaitControlPlane(cfg, ip); err != nil {
+		return err
+	}
+	onLine("  ✓ API server and etcd healthy")
+	return nil
+}
+
+// WaitControlPlane waits up to five minutes until the API server and the etcd
+// of one control plane work again.
+func WaitControlPlane(cfg core.Config, ip string) error { return waitControlPlane(cfg, ip, 150) }
+
+func waitControlPlane(cfg core.Config, ip string, tries int) error {
+	out, err := vm(cfg, ip, fmt.Sprintf("PROXKUBE_WAIT=%d\n%s", tries, ReadyScript))
+	if err != nil {
+		return fmt.Errorf("%s: %w: %s", ip, err, strings.TrimSpace(out))
+	}
+	return nil
+}
+
+// refreshKubeconfigs puts the renewed admin certificate into the kubeconfigs
+// on this computer and on the Proxmox host. The old one stays valid, but only
+// until the date it had before.
+func refreshKubeconfigs(cfg core.Config, onLine func(string)) error {
+	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
+	fresh, err := vm(cfg, cp1, "sudo cat /etc/kubernetes/admin.conf")
+	if err != nil {
+		return err
+	}
+	local := core.ExpandHome(strings.TrimSpace(cfg.KubeconfigPath))
+	old, err := os.ReadFile(local)
+	if err != nil {
+		return err
+	}
+	updated, err := withClientCert(string(old), fresh)
+	if err != nil {
+		return fmt.Errorf("%s: %w", local, err)
+	}
+	if err := os.WriteFile(local, []byte(updated), 0o600); err != nil {
+		return err
+	}
+	onLine("  ✓ kubeconfig updated: " + local)
+
+	for _, f := range []string{"/root/.kube/config-" + cfg.ClusterName, "/root/.kube/config"} {
+		old, err := pve(cfg, "cat "+shellEscape(f)+" 2>/dev/null")
+		if err != nil {
+			continue // not there
+		}
+		updated, err := withClientCert(old, fresh)
+		if err != nil {
+			continue // another cluster, or none of ours
+		}
+		b64 := base64.StdEncoding.EncodeToString([]byte(updated))
+		if _, err := pve(cfg, fmt.Sprintf("echo '%s' | base64 -d > %s", b64, shellEscape(f))); err != nil {
+			return fmt.Errorf("%s on the Proxmox host: %w", f, err)
+		}
+	}
+	return nil
+}
+
+var (
+	clientCert = regexp.MustCompile(`(?m)^(\s*client-certificate-data:\s*)(\S+)`)
+	clientKey  = regexp.MustCompile(`(?m)^(\s*client-key-data:\s*)(\S+)`)
+	clusterCA  = regexp.MustCompile(`(?m)^\s*certificate-authority-data:\s*(\S+)`)
+)
+
+// withClientCert replaces the client certificate in a kubeconfig of the same
+// cluster (same CA) and leaves the rest, such as the server address.
+func withClientCert(old, fresh string) (string, error) {
+	oldCA, newCA := clusterCA.FindAllStringSubmatch(old, -1), clusterCA.FindStringSubmatch(fresh)
+	if len(oldCA) != 1 || newCA == nil || oldCA[0][1] != newCA[1] {
+		return "", fmt.Errorf("not a kubeconfig of this cluster alone")
+	}
+	for _, re := range []*regexp.Regexp{clientCert, clientKey} {
+		f := re.FindStringSubmatch(fresh)
+		if f == nil || len(re.FindAllString(old, -1)) != 1 {
+			return "", fmt.Errorf("no single client certificate in it")
+		}
+		old = re.ReplaceAllString(old, "${1}"+f[2])
+	}
+	return old, nil
+}
+
+func shellEscape(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // RunCLI is the non-TUI entry point: prints check-expiration, asks for
 // confirmation unless confirmed=true, then runs rotation with line-by-line output.
@@ -249,6 +342,10 @@ func bounceLonghornInstanceManagers(cfg core.Config, onLine func(string)) {
 			continue
 		}
 		onLine(fmt.Sprintf("  → %s (on %s)", pod, node))
+		if bad := waitVolumesHealthy(cfg, 10*time.Minute); bad != "" {
+			onLine("    ⚠ stopped here, these volumes do not have all their copies yet: " + bad)
+			return
+		}
 
 		delCtx, delCancel := context.WithTimeout(context.Background(), 15*time.Second)
 		derr := client.CoreV1().Pods("longhorn-system").Delete(delCtx, pod, metav1.DeleteOptions{})
@@ -264,6 +361,33 @@ func bounceLonghornInstanceManagers(cfg core.Config, onLine func(string)) {
 			onLine("    ⚠ timed out waiting for replacement IM on " + node)
 		}
 	}
+}
+
+// waitVolumesHealthy waits until all volumes in use have all their copies.
+// Restarting the next node earlier could take the last good copy away. It
+// returns the volumes that are still incomplete.
+func waitVolumesHealthy(cfg core.Config, timeout time.Duration) string {
+	for deadline := time.Now().Add(timeout); ; time.Sleep(5 * time.Second) {
+		out, err := kctl.Run(cfg, "-n", "longhorn-system", "get", "volumes.longhorn.io", "--no-headers", "-o",
+			"custom-columns=N:.metadata.name,S:.status.state,R:.status.robustness")
+		bad := incompleteVolumes(out)
+		if err != nil {
+			bad = "unknown (" + strings.TrimSpace(out) + ")"
+		}
+		if bad == "" || time.Now().After(deadline) {
+			return bad
+		}
+	}
+}
+
+func incompleteVolumes(out string) string {
+	var bad []string
+	for _, l := range strings.Split(out, "\n") {
+		if f := strings.Fields(l); len(f) >= 2 && f[1] != "detached" && (len(f) < 3 || f[2] != "healthy") {
+			bad = append(bad, f[0])
+		}
+	}
+	return strings.Join(bad, ", ")
 }
 
 func waitLonghornIMReady(cfg core.Config, node, oldName string, timeout time.Duration) bool {
@@ -292,29 +416,4 @@ func waitLonghornIMReady(cfg core.Config, node, oldName string, timeout time.Dur
 		time.Sleep(3 * time.Second)
 	}
 	return false
-}
-
-// WaitAPIServerHealthy polls kubectl get --raw /healthz until it returns OK or
-// the deadline expires.
-func WaitAPIServerHealthy(cfg core.Config, timeout time.Duration) error {
-	client, err := core.NewK8sClient(cfg)
-	if err != nil {
-		return err
-	}
-	deadline := time.Now().Add(timeout)
-	var lastErr error
-	for time.Now().Before(deadline) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		raw, perr := client.Discovery().RESTClient().Get().AbsPath("/healthz").DoRaw(ctx)
-		cancel()
-		if perr == nil && strings.TrimSpace(string(raw)) == "ok" {
-			return nil
-		}
-		lastErr = perr
-		time.Sleep(3 * time.Second)
-	}
-	if lastErr == nil {
-		lastErr = fmt.Errorf("last probe did not return 'ok'")
-	}
-	return lastErr
 }

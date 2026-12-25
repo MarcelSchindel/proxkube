@@ -14,6 +14,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
+	certpkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/cert"
 	doc "github.com/MarcelSchindel/proxkube/internal/observability/doctor"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
@@ -275,6 +276,9 @@ func (p *pipeline) node(n NodeInfo, all []NodeInfo, apply bool, state func(strin
 
 	state("kubelet")
 	script := installScript("kubelet kubectl", ver) + "sudo systemctl daemon-reload && sudo systemctl restart kubelet"
+	if isControlPlane(n) {
+		script += "\n" + certpkg.ReadyScript // its etcd too, before the next one stops
+	}
 	if err := p.run(n.IP, script, 15*time.Minute, indent); err != nil {
 		return fmt.Errorf("kubelet: %w", err)
 	}
