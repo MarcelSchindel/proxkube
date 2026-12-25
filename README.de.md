@@ -26,7 +26,7 @@ Du bedienst es als Windows-App, im Terminal oder vom iPhone aus.
 
 > [!NOTE]
 > **Stand Dezember 2026:** proxkube hat einen hochverfügbaren Cluster auf drei gemieteten Hetzner-Servern eingerichtet. Er hat es überstanden, dass alle Cluster-VMs auf einem davon abgeschaltet wurden: Die Kubernetes-API war nach 7 Sekunden wieder da.
-> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps und der automatische Ausfalltest sind bisher nur in der Simulation geprüft.
+> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps, der automatische Ausfalltest und das Zurücksetzen auf eine Sicherung bei drei Control-Planes sind bisher nur in der Simulation geprüft.
 
 ## Was es kann
 

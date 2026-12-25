@@ -26,7 +26,7 @@ You use it as a Windows app, in the terminal or from your iPhone.
 
 > [!NOTE]
 > **As of December 2026:** proxkube has set up a highly available cluster on three rented Hetzner servers, and it survived switching off all cluster VMs on one of them: the Kubernetes API was back after 7 seconds.
-> The Kubernetes upgrade, the return to an earlier state in GitOps and the automatic failure test have so far only been tested in simulation.
+> The Kubernetes upgrade, the return to an earlier state in GitOps, the automatic failure test and the reset to a backup with three control planes have so far only been tested in simulation.
 
 ## What it does
 

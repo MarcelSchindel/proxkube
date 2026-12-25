@@ -28,7 +28,7 @@ namespace ProxkubeDesktop.Pages
 
         public BackupPage() : base("Sicherung", "Was gesichert wird, wann das passiert und wie du zu einem früheren Stand zurückkommst.")
         {
-            Add(Ui.Card("Automatisch sichern", "Läuft auf dem Proxmox-Host, auch wenn dieser PC aus ist. Ältere Sicherungen werden gelöscht, sobald die Zahl unter „Behalten“ erreicht ist.",
+            Add(Ui.Card("Automatisch sichern", "Läuft auf den Servern, auch wenn dieser PC aus ist. Den Cluster-Zustand sichert jede Control-Plane bei sich. Ältere Sicherungen werden gelöscht, sobald die Zahl unter „Behalten“ erreicht ist.",
                 Ui.Strong("Cluster-Zustand (etcd)"), _etcdPlan.View,
                 Ui.Strong("Ganze VMs (Snapshots)"), _vmPlan.View,
                 Act("Zeitpläne speichern", "\uE74E", SavePlans, accent: true), _planState));
@@ -110,7 +110,7 @@ namespace ProxkubeDesktop.Pages
                 var on = HetznerApi.B(s, "installed");
                 if (on || HetznerApi.S(s, "schedule").Length > 0) (etcd ? _etcdPlan : _vmPlan).Set(on, HetznerApi.S(s, "schedule"), (int)HetznerApi.D(s, "keep"));
                 else (etcd ? _etcdPlan : _vmPlan).On.IsOn = false;
-                if (HetznerApi.S(s, "error").Length > 0) problems.Add(HetznerApi.S(s, "error"));
+                if (HetznerApi.S(s, "error").Length > 0) problems.Add(Lang.FromEngine(HetznerApi.S(s, "error")));
             }
             _planState.Text = problems.Count > 0 ? string.Join("\n", problems) : _etcdPlan.On.IsOn || _vmPlan.On.IsOn ? "" : "Noch wird nichts automatisch gesichert.";
         }
@@ -145,7 +145,8 @@ namespace ProxkubeDesktop.Pages
                 var name = HetznerApi.S(s, "name");
                 if (!Pk.SafeName(name)) continue;
                 var when = $"{DateTimeOffset.FromUnixTimeSeconds((long)HetznerApi.D(s, "time")).LocalDateTime:dd.MM.yyyy HH:mm}";
-                var row = Item(when, Gb((long)HetznerApi.D(s, "size")),
+                var copies = (int)HetznerApi.D(s, "copies");
+                var row = Item(when, Gb((long)HetznerApi.D(s, "size")) + (copies > 1 ? " · " + $"{copies} Kopien" : ""),
                     Act("Testen", "\uE9D5", () => Run("Sicherung testen", $"etcd-snap verify {name}", refreshAfter: false)),
                     Act("Wiederherstellen …", "\uE777", () => RestoreEtcd(name, when)),
                     Act("", "\uE74D", () => DeleteEtcd(name, when), tip: "Diese Sicherung löschen"));
@@ -157,7 +158,7 @@ namespace ProxkubeDesktop.Pages
 
         async void RestoreEtcd(string name, string when)
         {
-            if (!await Confirm("Cluster zurücksetzen", $"Den Cluster auf den Stand von {when} zurücksetzen? Alles, was seitdem in Kubernetes geändert wurde, geht verloren.", "Wiederherstellen", AppState.Cfg.ConfigLabel)) return;
+            if (!await Confirm("Cluster zurücksetzen", $"Den Cluster auf den Stand von {when} zurücksetzen? Alles, was seitdem in Kubernetes geändert wurde, geht verloren. Kubernetes lässt sich dabei ein paar Minuten nicht steuern, laufende Apps bleiben an. Klappt etwas nicht, kommt der jetzige Stand zurück.", "Wiederherstellen", AppState.Cfg.ConfigLabel)) return;
             RunSteps("Cluster zurücksetzen", new List<Step> { Pk.JobStep("Cluster zurücksetzen", "maint", $"etcd-snap restore {name} --yes") });
         }
 
@@ -275,7 +276,7 @@ namespace ProxkubeDesktop.Pages
             long T(int days) => DateTimeOffset.Now.AddDays(-days).ToUnixTimeSeconds();
             JsonElement J(object o) => JsonSerializer.SerializeToElement(o);
             ShowPlans(J(new[] { new { kind = "etcd", installed = true, schedule = "0 3 * * *", keep = 7, error = "" }, new { kind = "vm", installed = true, schedule = "0 4 * * 0", keep = 4, error = "" } }));
-            ShowEtcd(J(new[] { 0, 1, 2 }.Select(d => new { name = $"etcd-{DateTime.Now.AddDays(-d):yyyyMMdd}-030000.db", size = 48_300_000 + d * 700_000, time = T(d) })));
+            ShowEtcd(J(new[] { 0, 1, 2 }.Select(d => new { name = $"etcd-{DateTime.Now.AddDays(-d):yyyyMMdd}-030000.db", size = 48_300_000 + d * 700_000, time = T(d), copies = 3 })));
             ShowVms(J(new { vms = new[] { 1, 2, 3 }.Select(_ => new { snapshots = new[] { new { name = "pre-traefik-261225-1549", snaptime = T(1), description = "" }, new { name = "auto-20261220", snaptime = T(5), description = "" } } }) }));
         }
     }
