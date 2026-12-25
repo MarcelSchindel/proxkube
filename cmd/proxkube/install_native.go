@@ -59,7 +59,7 @@ func buildInstallDeps() install.Deps {
 			return newPVERunner(cfg)
 		},
 		WriteRemoteFile:         writeRemoteFile,
-		WaitForTCP:              waitForTCP,
+		WaitVM:                  sshpkg.WaitVM,
 		VerifyVMCloudInitAccess: verifyVMCloudInitAccess,
 		SetVMSSHKey: func(pve install.PVERunner, cfg runtimeConfig, node string, vmid int, pubKey string) error {
 			return setVMSSHKeyOnNode(pve.(PVERunner), cfg, node, vmid, pubKey)

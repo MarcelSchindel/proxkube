@@ -6,7 +6,9 @@ package proxmox
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -124,9 +126,7 @@ func New(cfg core.Config) (Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid PROXMOX_API_URL: %w", err)
 	}
-	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: cfg.ProxmoxInsecureTLS}, //nolint:gosec
-	}
+	transport := &http.Transport{TLSClientConfig: tlsConfig(cfg)}
 	return &client{
 		baseURL:     strings.TrimSuffix(u.String(), "/"),
 		tokenID:     strings.TrimSpace(cfg.ProxmoxTokenID),
@@ -136,6 +136,28 @@ func New(cfg core.Config) (Client, error) {
 			Transport: transport,
 		},
 	}, nil
+}
+
+// tlsConfig pins the host's public key when one is configured: Proxmox has a
+// self-signed certificate, and over the internet "skip the check" would hand
+// the API token to anyone in between. Renewed certificates keep their key.
+func tlsConfig(cfg core.Config) *tls.Config {
+	pin := strings.ToLower(strings.TrimSpace(cfg.EnvString("PROXMOX_API_TLS_SHA256")))
+	if pin == "" {
+		return &tls.Config{InsecureSkipVerify: cfg.ProxmoxInsecureTLS} //nolint:gosec // the user's choice
+	}
+	return &tls.Config{
+		InsecureSkipVerify: true, //nolint:gosec // replaced by the stricter check below
+		VerifyConnection: func(s tls.ConnectionState) error {
+			if len(s.PeerCertificates) > 0 {
+				sum := sha256.Sum256(s.PeerCertificates[0].RawSubjectPublicKeyInfo)
+				if hex.EncodeToString(sum[:]) == pin {
+					return nil
+				}
+			}
+			return fmt.Errorf("the Proxmox certificate does not match PROXMOX_API_TLS_SHA256 (replaced certificate, or someone is intercepting the connection)")
+		},
+	}
 }
 
 func (c *client) ListNodes(ctx context.Context) ([]NodeStatus, error) {

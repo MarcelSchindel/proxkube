@@ -8,6 +8,7 @@ import (
 	"time"
 
 	scalepkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/scale"
+	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
 // Type aliases so all callers in scale_ui*.go compile unchanged.
@@ -25,7 +26,7 @@ func newRealScaleDeps(cfg runtimeConfig, pc ProxmoxClient) scalepkg.Deps {
 		SSH: newVMSSHRunner(cfg),
 		PVE: newPVERunner(cfg),
 		WaitSSH: func(ctx context.Context, ip string) error {
-			return waitForTCP(ctx, ip, 22, 8*time.Minute, 5*time.Second)
+			return sshpkg.WaitVM(ctx, cfg, ip, 8*time.Minute, 5*time.Second)
 		},
 		Kubectl:     func(args ...string) (string, error) { return kubectlRun(cfg, args...) },
 		K8sVersion:  latestStableKubernetesVersion,

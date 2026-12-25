@@ -186,6 +186,25 @@ func StepPreflightVMIDConflicts(deps Deps) func(context.Context, core.Config, pr
 	}
 }
 
+// HetznerIngressIP is the VM that receives ports 80/443 of the public address:
+// the first worker, or the control plane of a single-node cluster.
+func HetznerIngressIP(cfg core.Config) string {
+	privateNet := strings.TrimSpace(cfg.EnvString("HETZNER_PRIVATE_NET"))
+	if privateNet == "" {
+		privateNet = "10.10.10"
+	}
+	first := func(key, fallback string) string {
+		if v := strings.TrimSpace(cfg.EnvString(key)); v != "" {
+			return v
+		}
+		return privateNet + fallback
+	}
+	if cfg.WorkerCount == 0 {
+		return first("CP_IP_START", ".200")
+	}
+	return first("WORKER_IP_START", ".210")
+}
+
 // StepEnsureHostNetwork configures vmbr1 and NAT on the Proxmox host for
 // Hetzner deployments (no-op for non-Hetzner targets).
 func StepEnsureHostNetwork(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
@@ -218,7 +237,7 @@ ifup vmbr1 2>/dev/null || true
 			return fmt.Errorf("ensure vmbr1: %w", err)
 		}
 		natCmd := fmt.Sprintf(
-			`bash -lc 'echo 1 > /proc/sys/net/ipv4/ip_forward; grep -q "^net.ipv4.ip_forward=1" /etc/sysctl.conf || echo "net.ipv4.ip_forward=1" >> /etc/sysctl.conf; iptables -t nat -C POSTROUTING -s %s.0/24 ! -o vmbr1 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s %s.0/24 ! -o vmbr1 -j MASQUERADE; iptables -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -I FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu; iptables-save > /etc/iptables/rules.v4 2>/dev/null || true'`,
+			`bash -lc 'echo 1 > /proc/sys/net/ipv4/ip_forward; echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-proxkube.conf; mkdir -p /etc/iptables; iptables -t nat -C POSTROUTING -s %s.0/24 ! -o vmbr1 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s %s.0/24 ! -o vmbr1 -j MASQUERADE; iptables -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -I FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu; iptables-save > /etc/iptables/rules.v4 2>/dev/null || true'`,
 			privateNet, privateNet,
 		)
 		if _, err := deps.PveSSH(cfg, natCmd); err != nil {
@@ -226,10 +245,7 @@ ifup vmbr1 2>/dev/null || true
 		}
 		r.StepEvent(fmt.Sprintf("  - vmbr1, NAT and MSS-clamping ready (%s.0/24)", privateNet))
 
-		workerIP := fmt.Sprintf("%s.%d", privateNet, 210)
-		if workerIPStart := strings.TrimSpace(cfg.EnvString("WORKER_IP_START")); workerIPStart != "" {
-			workerIP = workerIPStart
-		}
+		workerIP := HetznerIngressIP(cfg)
 		cp1IP := core.IncrementIPv4(cfg.CPIPStart, 0)
 		lbOrCP1IP := cp1IP
 		if cfg.LBEnabled && strings.TrimSpace(cfg.LBIP) != "" {
@@ -557,7 +573,7 @@ func recoverStoppedVMs(ctx context.Context, r Reporter, pc proxmox.Client, plans
 // waitForSSHOnVM blocks until SSH is reachable and authenticates on the VM.
 func waitForSSHOnVM(ctx context.Context, deps Deps, r Reporter, cfg core.Config, p VMPlan) error {
 	r.StepEvent(fmt.Sprintf("  - waiting for ssh on %s (%s)", p.Name, p.IP))
-	if err := deps.WaitForTCP(ctx, p.IP, 22, 8*time.Minute, 5*time.Second); err != nil {
+	if err := deps.WaitVM(ctx, cfg, p.IP, 8*time.Minute, 5*time.Second); err != nil {
 		return fmt.Errorf("port not reachable: %w", err)
 	}
 	authDeadline := time.Now().Add(2 * time.Minute)

@@ -5,38 +5,10 @@ package main
 // and Proxmox storage selection.
 
 import (
-	"context"
 	"fmt"
 	"net"
-	"strconv"
 	"strings"
-	"time"
 )
-
-// waitForTCP polls addr:port until it accepts a connection or the deadline passes.
-func waitForTCP(ctx context.Context, host string, port int, timeout, interval time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	var lastErr error
-	for {
-		dialer := net.Dialer{Timeout: 4 * time.Second}
-		conn, err := dialer.DialContext(ctx, "tcp", addr)
-		if err == nil {
-			_ = conn.Close()
-			return nil
-		}
-		lastErr = err
-		if time.Now().After(deadline) {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(interval):
-		}
-	}
-	return fmt.Errorf("timeout after %s: %w", timeout, lastErr)
-}
 
 // detectProxmoxStorage returns the best available Proxmox storage pool for VM images.
 func detectProxmoxStorage(cfg runtimeConfig) (string, error) {

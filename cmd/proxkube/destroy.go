@@ -57,6 +57,9 @@ func runDestroy(cfg runtimeConfig, cfgPath string) error {
 		fmt.Printf("  warn: tailscale cleanup: %v\n", err)
 	}
 	fmt.Printf("Cluster %s deleted.\n", cfg.ClusterName)
+	if note := hetznerCostNote(cfg); note != "" {
+		fmt.Println(note)
+	}
 	return nil
 }
 
@@ -100,4 +103,13 @@ func cleanupCloudflareRecords(cfg runtimeConfig) ([]string, error) {
 }
 func cleanupTailscaleDevices(cfg runtimeConfig) error {
 	return destroypkg.CleanupTailscaleDevices(cfg, 10*time.Second)
+}
+
+// hetznerCostNote reminds that a rented server goes on without the cluster.
+func hetznerCostNote(cfg runtimeConfig) string {
+	n := strings.TrimSpace(cfg.EnvString("HETZNER_SERVER_NUMBER"))
+	if n == "" {
+		return ""
+	}
+	return "NOTE: Hetzner server " + n + " keeps running and COSTS MONEY until you cancel it: https://robot.hetzner.com/server"
 }

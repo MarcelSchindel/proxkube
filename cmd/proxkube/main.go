@@ -99,6 +99,7 @@ var cmdRegistry = map[string]cmdDef{
 	"completion":       {skipCfg: true, run: func(_ runtimeConfig, _ string, args []string) error { return runCompletion(args) }},
 	"update":           {skipCfg: true, run: func(_ runtimeConfig, _ string, args []string) error { return runSelfUpdate(args) }},
 	"config-schema":    {skipCfg: true, run: func(_ runtimeConfig, _ string, _ []string) error { return runConfigSchema() }},
+	"hetzner":          {skipCfg: true, run: func(_ runtimeConfig, cfgPath string, args []string) error { return runHetznerCLI(cfgPath, args) }},
 	"app-catalog":      {skipCfg: true, run: func(_ runtimeConfig, _ string, _ []string) error { return runAppCatalog() }},
 	"cert-status":      {run: func(cfg runtimeConfig, _ string, _ []string) error { return runCertStatus(cfg) }},
 	"addon-outdated":   {run: func(cfg runtimeConfig, _ string, _ []string) error { return runAddonOutdated(cfg) }},
@@ -262,6 +263,7 @@ Other:
   velero-check Test-restore a namespace from the newest Velero backup  --namespace <ns>
   uptime-kuma-sync Add Uptime Kuma monitors for addons that have none yet
   ha           High availability over several Proxmox hosts: discover | suggest | check | status | qdevice | test
+  hetzner      Turn a Hetzner dedicated server into a Proxmox host, or order one: servers | setup | offers | order | orders
   app-catalog  App catalog and bundles as JSON (no cluster needed)
   app          Homelab apps: list | install <name> | deploy --image/--compose | login <name> | remove <name>
   addon-outdated Installed vs. newest chart version of every addon as JSON

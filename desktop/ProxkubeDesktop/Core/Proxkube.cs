@@ -183,7 +183,8 @@ namespace ProxkubeDesktop.Core
         }
 
         /// <summary>proxkube kurz ausführen und die Ausgabe zurückgeben (im Hintergrund-Thread aufrufen).</summary>
-        public static (int code, string output) RunQuick(string args, int timeoutMs = 120000, bool withConfig = true, string config = null)
+        public static (int code, string output) RunQuick(string args, int timeoutMs = 120000, bool withConfig = true, string config = null,
+                                                          IDictionary<string, string> extraEnv = null)
         {
             var psi = new System.Diagnostics.ProcessStartInfo(Exe)
             {
@@ -198,6 +199,7 @@ namespace ProxkubeDesktop.Core
             foreach (var a in withConfig ? Argv(args, config) : Split(args)) psi.ArgumentList.Add(a);
             var env = new Dictionary<string, string>();
             ApplyEnv(env);
+            if (extraEnv != null) foreach (var kv in extraEnv) env[kv.Key] = kv.Value;
             foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
             using var p = System.Diagnostics.Process.Start(psi);
             p.StandardInput.Close();
@@ -233,7 +235,8 @@ namespace ProxkubeDesktop.Core
         /// Die Ausgabe landet in jobs\&lt;job&gt;.log und wird live mitgelesen; erfolgreich, wenn proxkube mit 0 endet.
         /// Läuft der Job schon, wird nur angehängt. stdinText beantwortet Rückfragen (z.B. Clustername bei destroy).
         /// </summary>
-        public static Step JobStep(string title, string job, string args, string stdinText = null, string config = null) =>
+        public static Step JobStep(string title, string job, string args, string stdinText = null, string config = null,
+                                   IDictionary<string, string> extraEnv = null) =>
             new(title, async (log, ct) =>
             {
                 Directory.CreateDirectory(JobDir);
@@ -253,6 +256,7 @@ namespace ProxkubeDesktop.Core
                     var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /v:on /s /c \"" + line + "\"") { UseShellExecute = false, CreateNoWindow = true };
                     var env = new Dictionary<string, string>();
                     ApplyEnv(env);
+                    if (extraEnv != null) foreach (var kv in extraEnv) env[kv.Key] = kv.Value;
                     foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
                     p = System.Diagnostics.Process.Start(psi);
                     File.WriteAllText(pidFile, $"{p.Id}|{p.StartTime.Ticks}");
@@ -333,6 +337,9 @@ namespace ProxkubeDesktop.Core
         }
 
         /// <summary>Gültiger Add-on-/Node-Name.</summary>
+        /// <summary>Kennung ohne Sonderzeichen (z. B. Bestellnummer), sicher auf der Befehlszeile.</summary>
+        public static bool SafeId(string s) => Regex.IsMatch(s ?? "", @"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$");
+
         public static bool SafeName(string s) => Regex.IsMatch(s ?? "", @"^[a-z0-9][a-z0-9._-]{0,62}$");
 
         // -------------------------------------------------------------- Konfiguration (.env)

@@ -82,6 +82,26 @@ jobs:
           go test ./internal/core/ -run DPAPI -v -count=1
           if ($LASTEXITCODE -ne 0) { throw "DPAPI-Test fehlgeschlagen" }
 
+      # VMs auf einem Hetzner-Server erreicht die Engine nur über den Host (ProxyCommand). Wie ssh.exe den Befehl startet,
+      # lässt sich nur hier prüfen – mit einem Schlüsselpfad, der ein Leerzeichen enthält.
+      - name: SSH-Sprung über den Host
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        run: |
+          if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) { Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null }
+          $dir = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'mit leer')
+          $key = Join-Path $dir 'id'
+          cmd /c "ssh-keygen -q -t ed25519 -N `"`" -f `"$key`""
+          Start-Service sshd
+          $auth = 'C:\ProgramData\ssh\administrators_authorized_keys'
+          Copy-Item "$key.pub" $auth
+          icacls $auth /inheritance:r /grant '*S-1-5-32-544:F' /grant 'SYSTEM:F' | Out-Null
+          Restart-Service sshd
+          $env:PROXKUBE_JUMP_KEY = $key
+          go test ./internal/ssh/ -run JumpLive -v -count=1
+          if ($LASTEXITCODE -ne 0) { throw "SSH-Sprung fehlgeschlagen" }
+          Stop-Service sshd
+
       - id: v
         shell: bash
         # <version.txt>.<Commits auf main> – dieselbe Version trägt die Engine (release.yml)
