@@ -89,11 +89,12 @@ func TestScripts(t *testing.T) {
 		t.Skip("the scripts run on Linux nodes")
 	}
 	for name, c := range map[string]struct {
-		crictl, curl string
-		restart, up  bool
+		state, curl string
+		restart, up bool
 	}{
-		"all well":         {`[ -f "$PROXKUBE_ROOT/etc/kubernetes/manifests/${5//[\^\$]/}.yaml" ] && echo id; true`, "echo -n ok", true, true},
-		"etcd never stops": {`[[ $5 != *etcd* ]] || echo id`, "echo '[-]etcd failed: reason withheld'", false, false},
+		"all well":         {`[ -f "$PROXKUBE_ROOT/etc/kubernetes/manifests/etcd.yaml" ] && echo "etcd 1 RUNNING" || echo "etcd 1 STOPPED"`, "echo -n ok", true, true},
+		"etcd never stops": {`echo "etcd 1 RUNNING"`, "echo '[-]etcd failed: reason withheld'", false, false},
+		"no containerd":    {"exit 1", "echo -n ok", false, true},
 	} {
 		root, bin := t.TempDir(), t.TempDir()
 		m := filepath.Join(root, "etc/kubernetes/manifests")
@@ -103,7 +104,7 @@ func TestScripts(t *testing.T) {
 		for _, f := range []string{"etcd", "kube-apiserver", "kube-controller-manager", "kube-scheduler", "other"} {
 			_ = os.WriteFile(filepath.Join(m, f+".yaml"), nil, 0o600)
 		}
-		for f, s := range map[string]string{"crictl": c.crictl, "curl": c.curl, "sleep": "true"} {
+		for f, s := range map[string]string{"ctr": `[ "$3" = tasks ] || { [[ "$*" != *'"==etcd,'* ]] || echo etcd; exit 0; }` + "\n" + c.state, "curl": c.curl, "sleep": "true"} {
 			_ = os.WriteFile(filepath.Join(bin, f), []byte("#!/bin/bash\n"+s+"\n"), 0o755)
 		}
 		run := func(script string) (string, error) {

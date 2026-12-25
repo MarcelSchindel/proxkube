@@ -17,12 +17,22 @@ PODS="kube-apiserver kube-controller-manager kube-scheduler etcd"
 die() { echo "$*"; exit 1; }
 manifest() { if [ -f "$K/manifests/etcd.yaml" ]; then echo "$K/manifests/etcd.yaml"; else echo "$HOLD/etcd.yaml"; fi; }
 flag() { sed -n "s/^ *- --$1=//p" "$(manifest)" | head -1; }
-container() { crictl ps --state running --name "^$1\$" -q 2>/dev/null | head -1; }
+# Ids of the running containers of a control-plane pod. Fails when containerd
+# does not answer: "unknown" must never count as "stopped". crictl is no option,
+# newer kubeadm packages do not bring it along.
+running() {
+  ids=$(ctr -n k8s.io containers ls -q "labels.\"io.kubernetes.container.name\"==$1,labels.\"io.kubernetes.pod.namespace\"==kube-system" 2>/dev/null) || return 1
+  tasks=$(ctr -n k8s.io tasks ls 2>/dev/null) || return 1
+  for i in $ids; do echo "$tasks" | awk -v i="$i" '$1 == i && $3 != "STOPPED" {print $1}'; done
+}
 
 gone() {
   for _ in $(seq "$WAIT"); do
     left=""
-    for p in $PODS; do [ -z "$(container "$p")" ] || left="$left $p"; done
+    for p in $PODS; do
+      r=$(running "$p") || { echo "containerd does not answer"; return 1; }
+      [ -z "$r" ] || left="$left $p"
+    done
     [ -z "$left" ] && return 0
     sleep 1
   done
@@ -38,8 +48,8 @@ hold() { # static pods stop when their manifest is gone
 release() { for p in "$@"; do [ ! -f "$HOLD/$p.yaml" ] || mv "$HOLD/$p.yaml" "$K/manifests/" || return 1; done; }
 
 ctl() {
-  c=$(container etcd)
-  [ -n "$c" ] && crictl exec "$c" etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+  c=$(running etcd | head -1)
+  [ -n "$c" ] && ctr -n k8s.io tasks exec --exec-id "proxkube-$$-$RANDOM" "$c" etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt \
     --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key "$@" 2>/dev/null
 }
 
@@ -56,6 +66,7 @@ case $STEP in
 member) # name and peer address, as kubeadm has set them
   name=$(flag name) peer=$(flag initial-advertise-peer-urls)
   [ -n "$name" ] && [ -n "$peer" ] || die "no etcd member found in $(manifest)"
+  running etcd >/dev/null || die "containerd does not answer"
   echo "MEMBER $name=$peer"
   echo "COUNT $(ctl member list | wc -l)" # 0 when etcd does not answer
   ;;

@@ -10,7 +10,16 @@ RETENTION="${2:-7}"
 NAME="${3:-etcd-snap-$(date -u +%Y%m%d-%H%M)00.db}"
 LIB="${PROXKUBE_ROOT:-}/var/lib/etcd"
 
-ID=$(crictl ps --state running --name '^etcd$' -q 2>/dev/null | head -1)
+# Ids of the running containers of a control-plane pod. Fails when containerd
+# does not answer: "unknown" must never count as "stopped". crictl is no option,
+# newer kubeadm packages do not bring it along.
+running() {
+  ids=$(ctr -n k8s.io containers ls -q "labels.\"io.kubernetes.container.name\"==$1,labels.\"io.kubernetes.pod.namespace\"==kube-system" 2>/dev/null) || return 1
+  tasks=$(ctr -n k8s.io tasks ls 2>/dev/null) || return 1
+  for i in $ids; do echo "$tasks" | awk -v i="$i" '$1 == i && $3 != "STOPPED" {print $1}'; done
+}
+
+ID=$(running etcd | head -1)
 if [ -z "${ID}" ]; then
   echo "$(date -u +%FT%TZ)  ERROR: etcd is not running here" >&2
   exit 1
@@ -19,7 +28,7 @@ fi
 # /var/lib/etcd is the same directory inside the container
 trap 'rm -f "${LIB}/${NAME}" "${LIB}/${NAME}.part"' EXIT
 echo "$(date -u +%FT%TZ)  saving ${NAME}"
-crictl exec "${ID}" etcdctl \
+ctr -n k8s.io tasks exec --exec-id "proxkube-$$" "${ID}" etcdctl \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \

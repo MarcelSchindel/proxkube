@@ -93,7 +93,7 @@ namespace ProxkubeDesktop.Core
             sp.Children.Add(new TextBlock { Text = n.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = White, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             sp.Children.Add(new TextBlock
             {
-                Text = !n.IsReady ? "nicht bereit" : n.Cpu.Length > 0 ? $"CPU {n.Cpu} · RAM {n.Mem}" : "bereit",
+                Text = !n.IsReady ? "nicht bereit" : n.ResText.Length > 0 ? n.ResText : "bereit",
                 FontSize = 12, Foreground = n.IsReady ? Lilac : Hex(0xFF, 0xB3, 0xBA), HorizontalAlignment = HorizontalAlignment.Center,
             });
             ToolTipService.SetToolTip(sp, n.Sub + (n.ResText.Length > 0 ? "\n" + n.ResText : ""));
