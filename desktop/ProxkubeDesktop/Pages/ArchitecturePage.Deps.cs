@@ -58,7 +58,7 @@ namespace ProxkubeDesktop.Pages
 
         void RenderDeps()
         {
-            var installed = Installed;
+            var installed = Running();
             if (installed.Count == 0)
             {
                 _body.Children.Add(Ui.Card(null, AppState.Snapshot == null ? "Noch kein Status geladen." : "Keine Add-ons installiert."));
@@ -103,7 +103,7 @@ namespace ProxkubeDesktop.Pages
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { AppIcons.Tile(addon, 24), new TextBlock { Text = AddonLabel(addon), VerticalAlignment = VerticalAlignment.Center } } };
             if (state != null) sp.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Res.ForState(state), VerticalAlignment = VerticalAlignment.Center });
-            var ns = AllAddons.FirstOrDefault(a => a.Name == addon)?.Namespace ?? "";
+            var ns = AllAddons.FirstOrDefault(a => a.Name == addon)?.Namespace ?? (AppNames.ContainsKey(addon) ? addon : "");
             var b = TileButton(sp, () => { if (ns.Length > 0) OpenDetail(ns); }, tip);
             b.Padding = new Thickness(8, 6, 12, 6);
             return b;

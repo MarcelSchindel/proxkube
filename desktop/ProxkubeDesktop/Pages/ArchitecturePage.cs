@@ -32,7 +32,8 @@ namespace ProxkubeDesktop.Pages
         readonly SelectorBarItem _itemCluster = new() { Text = "Aufbau", IsSelected = true }, _itemDeps = new() { Text = "Abhängigkeiten" }, _itemDetail = new() { Text = "App im Detail" };
         readonly ComboBox _pick = new() { MinWidth = 240, PlaceholderText = "App wählen" };
         readonly List<string> _pickKeys = new();
-        readonly StackPanel _head = new() { Spacing = 6, Padding = new Thickness(36, 28, 36, 14) };
+        readonly StackPanel _head = new() { Spacing = 6 };
+        readonly Grid _top;
         readonly Button _fsExit;
         readonly DispatcherTimerLike _poll;
         DispatcherTimerLike _present;
@@ -80,6 +81,8 @@ namespace ProxkubeDesktop.Pages
 
             _sheet.Child = _body;
             _scroll.Content = Ui.Center(_sheet, MaxWidthBody);
+            _top = Ui.Center(_head, MaxWidthBody);   // auf breiten Fenstern bündig mit den Karten
+            _top.Padding = new Thickness(36, 28, 36, 14);
             _scroll.SizeChanged += (_, e) =>
             {
                 if (_fullScreen || Math.Abs(BodyWidth(e.NewSize.Width) - _width) < 8) return;
@@ -93,7 +96,7 @@ namespace ProxkubeDesktop.Pages
             Grid.SetRow(_scroll, 1);
             Grid.SetRowSpan(_fit, 2);
             Grid.SetRowSpan(_fsExit, 2);
-            foreach (var c in new UIElement[] { _head, _scroll, _fit, _fsExit }) root.Children.Add(c);
+            foreach (var c in new UIElement[] { _top, _scroll, _fit, _fsExit }) root.Children.Add(c);
             Content = root;
 
             var esc = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
@@ -196,7 +199,7 @@ namespace ProxkubeDesktop.Pages
             _fullScreen = on;
             if (!on) _present?.Stop();
             AppState.Window?.SetFullScreen(on);
-            _head.Visibility = _scroll.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            _top.Visibility = _scroll.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             _fit.Visibility = _fsExit.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             // ein Element kann nur an einer Stelle hängen
             if (on)
@@ -255,7 +258,17 @@ namespace ProxkubeDesktop.Pages
         static List<AddonRow> AllAddons => AppState.Snapshot?.Addons ?? new List<AddonRow>();
         static List<AddonRow> Installed => AllAddons.Where(a => a.Installed && a.Name.Length > 0).ToList();
         static string LabelOf(AddonRow a) => a.Label.Length > 0 ? a.Label : a.Name;
-        static string AddonLabel(string name) => AllAddons.FirstOrDefault(a => a.Name == name) is { } r ? LabelOf(r) : name;
+        /// <summary>Apps aus dem Katalog sind keine Add-ons, der Snapshot kennt ihre Namen nicht.</summary>
+        static readonly Dictionary<string, string> AppNames = new()
+        {
+            ["adguard-home"] = "AdGuard Home", ["immich"] = "Immich", ["jellyfin"] = "Jellyfin", ["mealie"] = "Mealie", ["nextcloud"] = "Nextcloud", ["paperless-ngx"] = "Paperless-ngx",
+        };
+
+        static string AddonLabel(string name) => AllAddons.FirstOrDefault(a => a.Name == name) is { } r ? LabelOf(r) : AppNames.GetValueOrDefault(name, name);
+
+        /// <summary>Installierte Add-ons und die Apps aus dem Katalog, die gerade laufen.</summary>
+        List<AddonRow> Running() => Installed.Concat((_topo?.Pods ?? new()).Select(p => p.Ns).Distinct().Where(AppNames.ContainsKey)
+            .Select(ns => new AddonRow { Name = ns, Label = AppNames[ns], Namespace = ns, Status = "installed" })).ToList();
 
         /// <summary>Alle Namespaces mit Pods plus die der installierten Add-ons.</summary>
         Dictionary<string, List<Topology.KPod>> NsGroups()
