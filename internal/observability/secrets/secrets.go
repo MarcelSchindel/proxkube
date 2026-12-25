@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -25,6 +26,8 @@ import (
 type Deps struct {
 	// FetchAddonStatus returns the status of all known cluster addons.
 	FetchAddonStatus func(cfg core.Config) ([]addon.Row, error)
+	// Apps returns the installed apps that are no addons; may be nil.
+	Apps func(cfg core.Config) []App
 }
 
 // ── exported types ────────────────────────────────────────────────────────────
@@ -33,6 +36,16 @@ type Deps struct {
 type Section struct {
 	Title string
 	Rows  []Row
+	App   *App // set for apps that are no addons
+}
+
+// App is an installed app of the catalog or a container of the user.
+type App struct {
+	Name, Label    string
+	User, Password string
+	Login          string // how to log in, when there is no user and password
+	Service        string // web service, empty without a web UI
+	Port           int
 }
 
 // Row is a single key/value pair within a Section.
@@ -174,9 +187,17 @@ func (b *builder) addHetznerSSH() {
 	b.add("SSH Access (Hetzner)", rows)
 }
 
+// kubeconfigCommand sets KUBECONFIG in the shell of this computer.
+func kubeconfigCommand(goos, path string) string {
+	if goos == "windows" {
+		return `$env:KUBECONFIG = "` + strings.ReplaceAll(path, "/", `\`) + `"`
+	}
+	return "export KUBECONFIG=" + path
+}
+
 func (b *builder) addKubectl() {
 	b.add("kubectl", []Row{
-		b.cmdRow("KUBECONFIG", fmt.Sprintf("export KUBECONFIG=%s", core.ExpandHome(b.cfg.KubeconfigPath))),
+		b.cmdRow("KUBECONFIG", kubeconfigCommand(runtime.GOOS, core.ExpandHome(b.cfg.KubeconfigPath))),
 		b.cmdRow("Context", fmt.Sprintf("kubectl config use-context %s", b.cfg.ClusterName)),
 	})
 }
@@ -339,7 +360,7 @@ func (b *builder) addGitea() {
 	if giteaDomain != "" {
 		rows = append(rows, b.row("URL", "https://"+giteaDomain))
 	}
-	rows = append(rows, b.row("User", "gitea_admin"), b.row("Pass", b.mask("gitea", pw)))
+	rows = append(rows, b.row("User", "gitea_admin"), b.row("Password", b.mask("gitea", pw)))
 	if giteaDomain != "" {
 		rows = append(rows, b.row("SSH", "git@"+giteaDomain))
 	}
@@ -382,7 +403,7 @@ func (b *builder) addHarbor() {
 	if harborDomain != "" {
 		rows = append(rows, b.row("URL", "https://"+harborDomain))
 	}
-	rows = append(rows, b.row("User", "admin"), b.row("Pass", b.mask("harbor", pw)))
+	rows = append(rows, b.row("User", "admin"), b.row("Password", b.mask("harbor", pw)))
 	if harborDomain != "" {
 		rows = append(rows, b.cmdRow("Docker", "docker login "+harborDomain+" -u admin"))
 	}
@@ -478,11 +499,37 @@ func (b *builder) persist() (Built, error) {
 	return Built{Sections: b.sections, Text: txt, SavedPath: b.savedPath}, nil
 }
 
+// addApps lists the apps of the catalog and the user's own containers.
+func (b *builder) addApps() {
+	if b.deps.Apps == nil {
+		return
+	}
+	for _, a := range b.deps.Apps(b.cfg) {
+		var rows []Row
+		if b.domain != "" && a.Service != "" {
+			rows = append(rows, b.row("URL", "https://"+a.Name+"."+b.domain))
+		}
+		switch {
+		case a.Password != "":
+			b.storeVault(a.Name, map[string]string{"user": a.User, "password": a.Password})
+			rows = append(rows, b.row("User", a.User), b.row("Password", b.mask(a.Name, a.Password)))
+		case a.Login != "":
+			rows = append(rows, b.row("Login", a.Login))
+		}
+		if len(rows) == 0 && a.Service != "" {
+			rows = append(rows, b.row("Login", "The app manages its accounts itself."))
+		}
+		before := len(b.sections)
+		b.add(a.Label, rows)
+		if len(b.sections) > before {
+			b.sections[before].App = &a
+		}
+	}
+}
+
 // ── orchestrator ──────────────────────────────────────────────────────────────
 
-// Build collects secrets for all installed addons and persists them to disk.
-func Build(cfg core.Config, deps Deps) (Built, error) {
-	b := newBuilder(cfg, deps)
+func (b *builder) collect() {
 	b.addHetznerSSH()
 	b.addKubectl()
 	b.addTailscale()
@@ -500,6 +547,13 @@ func Build(cfg core.Config, deps Deps) (Built, error) {
 	b.addHubbleUI()
 	b.addUptimeKuma()
 	b.addMobile()
+	b.addApps()
+}
+
+// Build collects secrets for all installed addons and persists them to disk.
+func Build(cfg core.Config, deps Deps) (Built, error) {
+	b := newBuilder(cfg, deps)
+	b.collect()
 	return b.persist()
 }
 
@@ -509,23 +563,7 @@ func Build(cfg core.Config, deps Deps) (Built, error) {
 func BuildPlain(cfg core.Config, deps Deps) []Section {
 	b := newBuilder(cfg, deps)
 	b.vaultActive = false
-	b.addHetznerSSH()
-	b.addKubectl()
-	b.addTailscale()
-	b.addAuthentik()
-	b.addTraefik()
-	b.addHeadlamp()
-	b.addArgoCD()
-	b.addVaultwarden()
-	b.addGrafana()
-	b.addLonghorn()
-	b.addGitea()
-	b.addWoodpecker()
-	b.addHarbor()
-	b.addVault()
-	b.addHubbleUI()
-	b.addUptimeKuma()
-	b.addMobile()
+	b.collect()
 	return b.sections
 }
 
