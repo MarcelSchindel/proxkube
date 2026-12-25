@@ -79,6 +79,7 @@ namespace ProxkubeDesktop
             var acc = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
             acc.Invoked += (_, a) => { a.Handled = true; ShowPalette(); };
             RootGrid.KeyboardAccelerators.Add(acc);
+            RootGrid.KeyboardAcceleratorPlacementMode = Microsoft.UI.Xaml.Input.KeyboardAcceleratorPlacementMode.Hidden;   // sonst erscheint „Strg+K“ überall als Tooltip
 
             // Englische Oberfläche: sichtbare Texte nach jedem Layout-Durchlauf übersetzen
             Lang.Attach(RootGrid, DispatcherQueue);

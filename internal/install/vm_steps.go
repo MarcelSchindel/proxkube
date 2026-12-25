@@ -446,7 +446,8 @@ func CloneToNode(ctx context.Context, r Reporter, pc proxmox.Client, cfg core.Co
 	src := cfg.ProxmoxNode
 	clone := func(target string) error {
 		return ProxmoxRetryLock(ctx, r, 8, func(rctx context.Context) error {
-			cctx, cancel := context.WithTimeout(rctx, 5*time.Minute)
+			// a new server still mirrors its disks, which slows cloning down a lot
+			cctx, cancel := context.WithTimeout(rctx, 30*time.Minute)
 			defer cancel()
 			return pc.CloneVM(cctx, src, cfg.TemplateVMID, vmid, name, cfg.ProxmoxStorage, cfg.DiskFormat, target)
 		})
@@ -458,7 +459,11 @@ func CloneToNode(ctx context.Context, r Reporter, pc proxmox.Client, cfg core.Co
 	if directErr == nil {
 		return nil
 	}
-	r.StepEvent(fmt.Sprintf("  - direct clone to %s not possible (%v) – cloning on %s and migrating", node, firstLine(directErr.Error()), src))
+	if strings.Contains(directErr.Error(), "non-shared storage") { // the usual case, nothing is wrong
+		r.StepEvent(fmt.Sprintf("  - %s: cloning on %s, then moving it to %s (every server has its own disks)", name, src, node))
+	} else {
+		r.StepEvent(fmt.Sprintf("  - direct clone to %s not possible (%v) – cloning on %s and migrating", node, firstLine(directErr.Error()), src))
+	}
 	if err := clone(src); err != nil {
 		return err
 	}
