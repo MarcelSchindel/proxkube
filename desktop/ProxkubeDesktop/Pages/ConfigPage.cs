@@ -28,10 +28,9 @@ namespace ProxkubeDesktop.Pages
         };
         readonly FontIcon _stateIcon = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
-        readonly TextBlock _pathInfo = new() { Style = Ui.St("HintText"), IsTextSelectionEnabled = true };
         readonly Button _save, _use;
         readonly ConfigForm _form;
-        readonly SelectorBar _view = new();
+        readonly Border _textBar;
         string _loadedPath, _loadedText = "";
         bool _filling;
 
@@ -48,8 +47,20 @@ namespace ProxkubeDesktop.Pages
 
             _save = Ui.Btn("Speichern", "\uE74E", (_, _) => Save(), true, "Strg+S");
             _use = Ui.Btn("Als aktiven Cluster verwenden", "\uE73E", (_, _) => UseAsActive(), tip: "Alle Seiten arbeiten dann mit diesem Cluster");
-            var create = Ui.Btn("Neuer Cluster …", "\uE710", (_, _) => Create(), tip: "Neue Konfiguration aus der kommentierten Vorlage");
-            var folder = Ui.Btn("", "\uE838", (_, _) => { Directory.CreateDirectory(Config.ClustersDir); Tools.OpenUrl(Config.ClustersDir); }, tip: "Ordner mit den Konfigurationen öffnen");
+            var menu = new MenuFlyout();
+            void Item(string text, string glyph, Action click)
+            {
+                var m = new MenuFlyoutItem { Text = Lang.T(text), Icon = new FontIcon { Glyph = glyph } };
+                m.Click += (_, _) => click();
+                menu.Items.Add(m);
+            }
+            Item("Neuer Cluster …", "\uE710", Create);
+            Item("Frühere Versionen …", "\uE81C", ShowVersions);
+            menu.Items.Add(new MenuFlyoutSeparator());
+            Item(".env-Text bearbeiten", "\uE943", () => ShowText(true));
+            Item("Ordner öffnen", "\uE838", () => { Directory.CreateDirectory(Config.ClustersDir); Tools.OpenUrl(Config.ClustersDir); });
+            var more = new Button { Content = new FontIcon { Glyph = "\uE712", FontSize = 16 }, MinHeight = 36, Flyout = menu };
+            ToolTipService.SetToolTip(more, "Mehr: neuer Cluster, frühere Versionen, .env-Text");
 
             var saveKey = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.S, Modifiers = Windows.System.VirtualKeyModifiers.Control };
             saveKey.Invoked += (_, a) => { a.Handled = true; if (Dirty) Save(); };
@@ -61,66 +72,58 @@ namespace ProxkubeDesktop.Pages
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             var head = new StackPanel();
             head.Children.Add(Ui.Title("Konfiguration"));
-            var sub = Ui.Subtitle("Die .env eines Clusters: Proxmox-Zugang (API-Token), IP-Bereiche, Node-Größen, CNI und welche Add-ons installiert werden. " +
-                                  "Liegt auf diesem PC; jeder gespeicherte Stand bleibt unter „Versionen …“ erhalten.");
+            var sub = Ui.Subtitle("Alle Einstellungen eines Clusters. Sie liegen verschlüsselt auf diesem PC, frühere Stände bleiben erhalten.");
             sub.Margin = new Thickness(0);
             head.Children.Add(sub);
             root.Children.Add(head);
 
-            // Zeile 1: welcher Cluster, ist er aktiv, Aktionen rechts
-            var top = new Grid { ColumnSpacing = 10 };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var label = new TextBlock { Text = "Cluster", VerticalAlignment = VerticalAlignment.Center, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-            top.Children.Add(label);
-            Grid.SetColumn(_file, 1); top.Children.Add(_file);
+            // eine Zeile: links welcher Cluster, rechts Speichern und alles Seltene im Menü
+            var bar = new Grid { ColumnSpacing = 12 };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bar.Children.Add(_file);
             var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { _activeBadge, _use } };
-            Grid.SetColumn(status, 2); top.Children.Add(status);
-            var versions = Ui.Btn("Versionen …", "\uE81C", (_, _) => ShowVersions(), tip: "Frühere Stände dieser Konfiguration: was wurde geändert, zurückholen");
-            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { versions, create, folder } };
-            Grid.SetColumn(right, 4); top.Children.Add(right);
-
-            // Zeile 2: Speicherstatus + Speichern, darunter der Pfad
-            var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _save, _stateIcon, _state } };
-
-            var bar = new Border
-            {
-                Style = Ui.St("CardStyle"),
-                Padding = new Thickness(18, 14, 18, 14),
-                Child = new StackPanel { Spacing = 12, Children = { top, saveRow, _pathInfo } },
-            };
+            Grid.SetColumn(status, 1);
+            bar.Children.Add(status);
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _stateIcon, _state, _save, more } };
+            Grid.SetColumn(right, 2);
+            bar.Children.Add(right);
             Grid.SetRow(bar, 1);
             root.Children.Add(bar);
 
             // Zwei Ansichten auf denselben Text: Formular (Standard) und .env-Text
-            _form = new ConfigForm(() => Norm(_editor.Text), t => _editor.Text = t) { Visibility = Visibility.Visible };
-            _editor.Visibility = Visibility.Collapsed;
-            var formItem = new SelectorBarItem { Text = "Formular", IsSelected = true };
-            var textItem = new SelectorBarItem { Text = ".env-Text" };
-            _view.Items.Add(formItem);
-            _view.Items.Add(textItem);
-            _view.SelectionChanged += (_, _) =>
+            _form = new ConfigForm(() => Norm(_editor.Text), t => _editor.Text = t);
+            _textBar = new Border
             {
-                var form = _view.SelectedItem == formItem;
-                _form.Visibility = form ? Visibility.Visible : Visibility.Collapsed;
-                _editor.Visibility = form ? Visibility.Collapsed : Visibility.Visible;
-                if (form) _form.Refresh();
+                Padding = new Thickness(14, 12, 14, 0),
+                Child = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 12,
+                    Children = { Ui.Btn("Zurück zum Formular", "\uE72B", (_, _) => ShowText(false)), new TextBlock { Text = "Für Zeilen, die das Formular nicht kennt.", Style = Ui.St("HintText"), VerticalAlignment = VerticalAlignment.Center } },
+                },
             };
-            var views = new Grid { RowSpacing = 8 };
+            _editor.Margin = new Thickness(14);
+            var views = new Grid();
             views.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             views.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            views.Children.Add(_view);
+            views.Children.Add(_textBar);
             Grid.SetRow(_form, 1);
             Grid.SetRow(_editor, 1);
             views.Children.Add(_form);
             views.Children.Add(_editor);
-            var card = new Border { Style = Ui.St("CardStyle"), Padding = new Thickness(14, 8, 8, 14), Child = views };
+            ShowText(false);
+            var card = new Border { Style = Ui.St("CardStyle"), Padding = new Thickness(0), Child = views };
             Grid.SetRow(card, 2);
             root.Children.Add(card);
             Content = Ui.Center(root);
+        }
+
+        void ShowText(bool on)
+        {
+            _form.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            _editor.Visibility = _textBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (!on && _loadedPath != null) _form.Refresh();
         }
 
         bool Dirty => _loadedPath != null && Norm(_editor.Text) != _loadedText;
@@ -130,7 +133,9 @@ namespace ProxkubeDesktop.Pages
         public void Shown()
         {
             Fill();
-            if (_loadedPath == null && AppState.Cfg.HasConfig) Load(AppState.Cfg.ActiveConfig);
+            var fresh = _loadedPath == null && AppState.Cfg.HasConfig;
+            if (fresh) Load(AppState.Cfg.ActiveConfig);
+            else if (ConfigForm.Pending != null && _loadedPath != null) ShowText(false);
             UpdateState();
         }
 
@@ -155,16 +160,15 @@ namespace ProxkubeDesktop.Pages
             {
                 _stateIcon.Glyph = "\uE946";
                 _stateIcon.Foreground = Res.Warn;
-                _state.Text = "Noch keine Konfiguration – oben rechts „Neuer Cluster …“.";
+                _state.Text = "Noch keine Konfiguration – oben rechts über „⋯“ einen neuen Cluster anlegen.";
                 _state.Foreground = Res.Warn;
-                _pathInfo.Text = "";
                 return;
             }
             _stateIcon.Glyph = Dirty ? "\uE7BA" : "\uE73E";
             _stateIcon.Foreground = Dirty ? Res.Warn : Res.Ok;
             _state.Text = Dirty ? "Ungespeicherte Änderungen" : "Alles gespeichert";
             _state.Foreground = Dirty ? Res.Warn : Res.Muted;
-            _pathInfo.Text = _loadedPath;
+            ToolTipService.SetToolTip(_file, _loadedPath);
         }
 
         /// <summary>Frühere Stände mit Unterschieden zum aktuellen Text; „Wiederherstellen“ übernimmt einen Stand in den Editor.</summary>
