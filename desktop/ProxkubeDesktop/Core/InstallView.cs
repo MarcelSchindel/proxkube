@@ -14,7 +14,7 @@ namespace ProxkubeDesktop.Core
     /// Animierte Darstellung einer Cluster-Installation: liest dieselben Zeilen wie die Konsole (proxkube install)
     /// und zeigt Fortschritt, Phasen und je Proxmox-Host die VMs, die entstehen, wandern, starten und dem Cluster beitreten.
     /// </summary>
-    public class InstallView : UserControl
+    public class InstallView : UserControl, IRunView
     {
         enum Stage { Cloning, Migrating, Created, Started, Reachable, Prepared, Joining, Joined, Ready, Removed }
 

@@ -19,7 +19,7 @@ namespace ProxkubeDesktop.Core
         {
             var notReady = t.Nodes.Where(n => !n.Ready).Select(n => n.Name).ToList();
             if (notReady.Count == 0) return;
-            var nav = new List<Fix> { new("Zur Architektur", "nav", Target: "arch"), new("Diagnose", "nav", Target: "diag") };
+            var nav = new List<Fix> { new("Zur Architektur", "nav", Target: "arch"), new("Zustand", "nav", Target: "health") };
             var host = ClusterWatch.Host;
             var guests = host?.Guests ?? new List<ClusterWatch.Guest>();
             var handled = new HashSet<string>();
@@ -80,7 +80,7 @@ namespace ProxkubeDesktop.Core
                 {
                     var mem = nodeMem.TryGetValue(oom.Node, out var m) ? m : -1;
                     var fixes = new List<Fix> { new("Logs vor dem Absturz", "logs-prev", ns, Pods: names) };
-                    if (mem >= 85) fixes.Add(new Fix("VM vergrößern", "nav", Target: "ops"));
+                    if (mem >= 85) fixes.Add(new Fix("VM vergrößern", "nav", Target: "cluster"));
                     list.Add(new Issue("err", ns, $"{owner} wird wegen Speichermangel beendet (OOMKilled)",
                         mem >= 85 ? $"Der Node {oom.Node} ist zu {mem} % belegt – es ist schlicht kein RAM mehr frei." : "Der Container überschreitet sein eigenes Speicherlimit.",
                         mem >= 85 ? "VM vergrößern oder ein anderes Add-on entfernen." : "Speicherlimit des Add-ons erhöhen (Helm-Werte) oder die Last verringern.",
@@ -123,7 +123,7 @@ namespace ProxkubeDesktop.Core
                         list.Add(new Issue("warn", ns, $"{owner} findet keinen Platz im Cluster",
                             msg.Contains("memory") ? "Kein Node hat genug freien RAM für die angeforderte Menge." : "Kein Node hat genug freie CPU.",
                             "VM vergrößern, einen Worker hinzufügen oder ein anderes Add-on entfernen.",
-                            new List<Fix> { new("VM vergrößern / Worker", "nav", Target: "ops") }));
+                            new List<Fix> { new("VM vergrößern / Worker", "nav", Target: "cluster") }));
                     else if (msg.Contains("PersistentVolumeClaim"))
                         list.Add(new Issue("warn", ns, $"{owner} wartet auf ein Volume",
                             "Für das Volume gibt es keine passende StorageClass, oder sie ist nicht als Standard markiert.",
@@ -142,8 +142,8 @@ namespace ProxkubeDesktop.Core
                 {
                     list.Add(new Issue("warn", ns, "Vault ist versiegelt",
                         "Nach jedem Neustart verschließt Vault seine Daten, bis es mit den Schlüsseln entsiegelt wird.",
-                        "Entsiegeln und danach unter Wartung „Auto-Unseal ein“, dann passiert das künftig von selbst.",
-                        new List<Fix> { new("Jetzt entsiegeln", "unseal"), new("Zur Wartung", "nav", Target: "maint") }));
+                        "Entsiegeln und danach unter Sicherung „Automatisch entsiegeln“, dann passiert das künftig von selbst.",
+                        new List<Fix> { new("Jetzt entsiegeln", "unseal"), new("Zur Sicherung", "nav", Target: "backup") }));
                     continue;
                 }
                 var notReady = pods.Where(p => p.Phase == "Running" && p.ReadyC < p.TotalC).ToList();
@@ -162,7 +162,7 @@ namespace ProxkubeDesktop.Core
                     list.Add(new Issue("err", d.Kind == "pvc" ? d.Name.Split('/')[0] : "", $"{(d.Kind == "node" ? "Platte von " + d.Name : "Volume " + d.Name)} ist zu {d.Pct:0} % voll",
                         d.Kind == "node" ? "Bei voller Platte verdrängt Kubernetes Pods (DiskPressure) und startet keine neuen." : "Die Anwendung kann bald nichts mehr schreiben.",
                         d.Kind == "node" ? "Platte der VM in Proxmox vergrößern oder alte Images aufräumen (crictl rmi --prune auf dem Node)." : "Volume vergrößern oder Daten aufräumen.",
-                        new List<Fix> { new("Speicherplatz ansehen", "nav", Target: "ops") }));
+                        new List<Fix> { new("Speicherplatz ansehen", "nav", Target: "health") }));
 
             return list.OrderBy(i => i.Severity == "err" ? 0 : 1).ToList();
         }

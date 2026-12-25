@@ -37,7 +37,7 @@ namespace ProxkubeDesktop.Pages
         readonly ComboBox _storage = Ui.Combo("Speicher", Array.Empty<string>(), 0, 200);
         readonly TextBox _ip = Ui.Input("IP des ersten Nodes", "", "leer = automatisch (.200)", 180);
         readonly BundlePicker _apps = new();
-        readonly SetupChoice _where = new(hetzner: false);
+        readonly SetupChoice _where = new(SetupWay.Proxmox);
         readonly TextBlock _fit = new() { TextWrapping = TextWrapping.Wrap };
         // Spielwiese
         readonly TextBlock _pgState = new() { TextWrapping = TextWrapping.Wrap };
@@ -64,8 +64,7 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("3 · Cluster festlegen", "Vorschlag aus Schritt 2 – anpassen geht jederzeit, später auch unter Konfiguration.",
                 Ui.Inline(_name, _storage, _ip),
                 Ui.Inline(_cpMem, _cpCores, _workers, _wMem),
-                _apps.Box, _fit,
-                Ui.Btn("Mehrere Proxmox-Hosts? Zum Hochverfügbarkeits-Assistenten", "\uE8F1", (_, _) => AppState.Window?.Navigate("ha"))));
+                _apps.Box, _fit));
 
             Add(Ui.Card("4 · Einrichten",
                 "Schreibt die Konfiguration, legt die VMs an, installiert Kubernetes (ca. 15–25 Minuten) und danach die gewählten Apps. " +
@@ -376,7 +375,7 @@ namespace ProxkubeDesktop.Pages
                 else if (_facts.UsableMiB < PgMemory)
                 {
                     _pgState.Text = $"Passt gerade nicht: die Spielwiese braucht {PgMemory / 1024} GB, auf dem Host sind nur {_facts.UsableMiB / 1024.0:0.0} GB frei. " +
-                                    "Eine andere VM stoppen oder den echten Cluster verkleinern (Betrieb → VM-Größe) – dann erneut analysieren.";
+                                    "Eine andere VM stoppen oder den echten Cluster verkleinern (Cluster → VM-Größe) – dann erneut analysieren.";
                     _pgState.Foreground = Res.Warn;
                 }
                 else

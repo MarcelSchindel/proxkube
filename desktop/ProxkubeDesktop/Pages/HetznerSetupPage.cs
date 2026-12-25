@@ -35,7 +35,7 @@ namespace ProxkubeDesktop.Pages
         /// <summary>Was in Schritt 2 gewählt ist und was der Knopf in Schritt 4 damit macht.</summary>
         sealed record Choice(string Title, string Text, string Button, Action Go);
 
-        readonly SetupChoice _where = new(hetzner: true);
+        readonly SetupChoice _where = new(SetupWay.Hetzner);
         readonly TextBox _user = Ui.Input("Webservice-Benutzer", "", "#ws+…", 220);
         readonly PasswordBox _password = new() { Header = "Webservice-Passwort", Width = 240, PasswordRevealMode = PasswordRevealMode.Peek };
         readonly TextBlock _loginState = new() { TextWrapping = TextWrapping.Wrap };

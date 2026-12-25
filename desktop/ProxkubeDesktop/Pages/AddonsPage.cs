@@ -100,7 +100,7 @@ namespace ProxkubeDesktop.Pages
             title.Children.Add(new TextBlock { Text = r.Label, FontWeight = FontWeights.SemiBold });
             title.Children.Add(new TextBlock { Text = r.StatusText, FontSize = 12, Foreground = r.StateBrush, VerticalAlignment = VerticalAlignment.Bottom });
             if (!r.Installed && MemoryBadge(r) is { } badge) title.Children.Add(badge);
-            var upd = OperationsPage.Updates?.FirstOrDefault(u => u.addon == r.Name && u.outdated);
+            var upd = HealthPage.Updates?.FirstOrDefault(u => u.addon == r.Name && u.outdated);
             if (r.Installed && upd is { } u && u.addon != null)
             {
                 var ub = new Border

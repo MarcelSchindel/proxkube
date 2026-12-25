@@ -64,7 +64,12 @@ namespace ProxkubeDesktop.Core
                     },
                 },
             };
-            await dlg.ShowAsync();
+            dlg.SecondaryButtonText = "Handy verloren? Neuer Code";
+            if (await dlg.ShowAsync() != ContentDialogResult.Secondary) return;
+            if (!await Ui.Confirm(root, "Neuer Zugangscode", "Alle angemeldeten Geräte werden abgemeldet, danach gilt nur noch der neue Code.", "Neuen Code erzeugen")) return;
+            var (exit, text) = await Task.Run(() => Pk.RunQuick("mobile new-code", 120000));
+            if (exit == 0) Show(root);
+            else AppState.Toast("proxkube Mobile: " + HetznerApi.Error(Remote.FirstLine(text) ?? ""), InfoBarSeverity.Error);
         }
 
         /// <summary>Schwarz auf Weiß, auch im dunklen Design – umgekehrt lesen ihn viele Kameras nicht.</summary>

@@ -25,7 +25,8 @@ namespace ProxkubeDesktop.Pages
         readonly ProgressRing _ring = new() { Width = 18, Height = 18, IsActive = false };
         readonly Button _cancel;
         readonly Button _viewToggle = new() { Content = "Log anzeigen", Visibility = Visibility.Collapsed };
-        InstallView _visual;
+        InstallView _install;
+        IRunView _visual;
         bool _visualOn, _showLog;
         readonly List<Control> _locked = new();
 
@@ -179,30 +180,44 @@ namespace ProxkubeDesktop.Pages
         /// die Konsole bleibt über „Log anzeigen“ erreichbar. Gilt nur für diese eine Aktion.
         /// </summary>
         /// <param name="servers">Zahl der gemieteten Server (Hetzner), bei denen es beginnt; 0 = bei einem fertigen Proxmox.</param>
-        protected void UseInstallView(int servers = 0) => (_wantVisual, _serverCount) = (true, servers);
+        protected void UseInstallView(int servers = 0) => _wantView = title =>
+        {
+            _install ??= new InstallView();
+            _install.Reset(title, servers);
+            return _install;
+        };
 
-        bool _wantVisual;
-        int _serverCount;
+        /// <summary>Wie UseInstallView, mit einer eigenen Ansicht für den nächsten Lauf.</summary>
+        protected void UseView(Func<IRunView> view) => _wantView = _ => view();
+
+        Func<string, IRunView> _wantView;
 
         /// <summary>Installationsansicht mit Beispielzeilen (Screenshots).</summary>
         internal void ShowVisualSample(string title, int servers, params string[] lines)
         {
+            UseInstallView(servers);
+            ShowViewSample(title, _wantView(title), lines);
+        }
+
+        protected void ShowViewSample(string title, IRunView view, params string[] lines)
+        {
+            _wantView = null;
             _outTitle.Text = title;
-            SetVisual(true);
-            _visual.Reset(title, servers);
-            foreach (var l in lines) _visual.Feed(l);
+            SetVisual(view);
+            foreach (var l in lines) view.Feed(l);
             ShowOutput(true);
         }
 
-        void SetVisual(bool on)
+        void SetVisual(IRunView view)
         {
-            _visualOn = on;
-            if (on && _visual == null)
+            if (_visual is UIElement old && _visual != view) _outGrid.Children.Remove(old);
+            if (view is FrameworkElement e && _visual != view)
             {
-                _visual = new InstallView();
-                Grid.SetRow(_visual, 1);
-                _outGrid.Children.Add(_visual);
+                Grid.SetRow(e, 1);
+                _outGrid.Children.Add(e);
             }
+            _visual = view;
+            _visualOn = view != null;
             _showLog = false;
             ApplyView();
         }
@@ -210,7 +225,7 @@ namespace ProxkubeDesktop.Pages
         void ApplyView()
         {
             var visual = _visualOn && !_showLog;
-            if (_visual != null) _visual.Visibility = visual ? Visibility.Visible : Visibility.Collapsed;
+            if (_visual is UIElement v) v.Visibility = visual ? Visibility.Visible : Visibility.Collapsed;
             Output.Visibility = visual ? Visibility.Collapsed : Visibility.Visible;
             _viewToggle.Visibility = _visualOn ? Visibility.Visible : Visibility.Collapsed;
             _viewToggle.Content = _showLog ? "Animation anzeigen" : "Log anzeigen";
@@ -222,22 +237,21 @@ namespace ProxkubeDesktop.Pages
 
         protected bool RunSteps(string title, IList<Step> steps, Action<bool> done = null, bool refreshAfter = true)
         {
-            var wantVisual = _wantVisual;
-            _wantVisual = false;
+            var want = _wantView;
+            _wantView = null;
             if (AppState.Main.Busy) { AppState.Toast("Es läuft gerade noch eine andere Aktion.", InfoBarSeverity.Warning); return false; }
             Output.Clear();
             _outTitle.Text = title;
             _hiddenByUser = false;
-            SetVisual(wantVisual);
-            if (_visualOn) _visual.Reset(title, _serverCount);
-            var visual = _visualOn ? _visual : null;
+            var visual = want?.Invoke(title);
+            SetVisual(visual);
             var started = AppState.Run(title, steps, Sink, ok =>
             {
                 visual?.Finish(ok);
                 done?.Invoke(ok);
             }, refreshAfter);
             if (started) ShowOutput(true);
-            else SetVisual(false);
+            else SetVisual(null);
             return started;
         }
 

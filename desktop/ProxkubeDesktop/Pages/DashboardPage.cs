@@ -36,9 +36,6 @@ namespace ProxkubeDesktop.Pages
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
             var refresh = Ui.Btn("Aktualisieren", "", (_, _) => AppState.RefreshSnapshot(), true);
-            var tui = Ui.Btn("proxkube-Menü (Terminal)", "", (_, _) => { if (AppState.EnsureReady()) Pk.OpenTui(); },
-                tip: "Das vollständige proxkube-TUI in einem eigenen Fenster");
-            var shell = Ui.Btn("Shell auf dem Host", "", (_, _) => { if (AppState.EnsureHost()) Tools.OpenTerminal(AppState.Cfg, null, "Proxmox"); });
 
             // Kopf wie auf der Webseite: violett, darunter der Cluster als Regal. Die Fläche ist in beiden Designs dunkel.
             var hero = new Border
@@ -57,7 +54,7 @@ namespace ProxkubeDesktop.Pages
                             {
                                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { _cluster, _ring } },
                                 _sub,
-                                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0), Children = { refresh, _switch, tui, shell, _stamp } },
+                                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0), Children = { refresh, _switch, _stamp } },
                             },
                         },
                         _shelf,
@@ -161,7 +158,7 @@ namespace ProxkubeDesktop.Pages
             {
                 var bad = s.Nodes.Count(n => !n.IsReady);
                 var host = ClusterWatch.Host;
-                if (bad > 0) Warn(InfoBarSeverity.Error, $"{bad} Node(s) nicht bereit", "Details unter Diagnose → Health.", "Zur Diagnose", "diag");
+                if (bad > 0) Warn(InfoBarSeverity.Error, $"{bad} Node(s) nicht bereit", "Unter Zustand siehst du, woran es liegt.", "Zum Zustand", "health");
                 else if (host != null && host.Error.Length == 0 && host.MemPct >= 90)
                     Warn(InfoBarSeverity.Warning, $"Proxmox-Host: Arbeitsspeicher zu {host.MemPct:0} % belegt",
                         "Alle VMs und Container (auch Home Assistant) teilen sich diesen Speicher. Eine VM verkleinern oder ein Add-on entfernen.", "Zur Architektur", "arch");
