@@ -293,6 +293,26 @@ func Deployments(a App) []string {
 	return out
 }
 
+// LoginHint is what the log of an installation says about the login. Logs are
+// kept and shared, so it never contains a password.
+func LoginHint(a App) string {
+	if strings.Contains(a.Login, "{") {
+		return "proxkube app login " + a.Name + " (Desktop: key symbol of the app)"
+	}
+	return a.Login
+}
+
+var loginPattern = regexp.MustCompile(`^User (\S+), password \{(\w+)\}$`)
+
+// Credentials returns user and password when the login consists of just these.
+func Credentials(a App, secrets map[string]string) (user, password string) {
+	m := loginPattern.FindStringSubmatch(a.Login)
+	if m == nil || secrets[m[2]] == "" {
+		return "", ""
+	}
+	return m[1], secrets[m[2]]
+}
+
 // LoginText replaces {KEY} in the login hint with the secret values.
 func LoginText(a App, secrets map[string]string) string {
 	s := a.Login

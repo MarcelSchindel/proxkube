@@ -298,8 +298,7 @@ func installApp(cfg runtimeConfig, a apps.App) error {
 	}
 	// the secret first, so the containers find it on their first start
 	pi.EnsureNamespace(cfg, a.Name)
-	secrets, err := ensureAppSecrets(cfg, a)
-	if err != nil {
+	if _, err := ensureAppSecrets(cfg, a); err != nil {
 		return err
 	}
 	fmt.Printf("  %s: applying namespace, volumes, deployments, services\n", a.Name)
@@ -321,7 +320,7 @@ func installApp(cfg runtimeConfig, a apps.App) error {
 		fmt.Printf("  URL: https://%s\n", opts.FQDN)
 	}
 	if a.Login != "" {
-		fmt.Println("  Login: " + apps.LoginText(a, secrets))
+		fmt.Println("  Login: " + apps.LoginHint(a))
 	}
 	if uptimeKumaInstalled(cfg) && a.Web != "" {
 		if err := pi.UptimeKumaSyncMonitors(deps, cfg); err != nil {
@@ -427,9 +426,11 @@ func runAppLogin(cfg runtimeConfig, name string, asJSON bool) error {
 			return fmt.Errorf("app %q is not installed", name)
 		}
 	}
-	text := apps.LoginText(a, readAppSecrets(cfg, name))
+	secrets := readAppSecrets(cfg, name)
+	text := apps.LoginText(a, secrets)
 	if asJSON {
-		b, _ := json.Marshal(map[string]string{"app": name, "login": text})
+		user, password := apps.Credentials(a, secrets)
+		b, _ := json.Marshal(map[string]string{"app": name, "login": text, "user": user, "password": password})
 		fmt.Println(string(b))
 		return nil
 	}

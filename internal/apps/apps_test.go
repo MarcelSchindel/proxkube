@@ -253,3 +253,16 @@ func TestLoginText(t *testing.T) {
 		t.Errorf("login text: %s", got)
 	}
 }
+
+func TestLoginIsNotInTheLog(t *testing.T) {
+	secrets := map[string]string{"ADMIN_PASSWORD": "s3cret"}
+	for _, a := range Catalog() {
+		if strings.Contains(LoginHint(a), "{") {
+			t.Errorf("%s: %s", a.Name, LoginHint(a))
+		}
+		// the app shows user and password in fields of their own
+		if user, password := Credentials(a, secrets); strings.Contains(a.Login, "{ADMIN_PASSWORD}") && (user != "admin" || password != "s3cret") {
+			t.Errorf("%s: user %q, password %q", a.Name, user, password)
+		}
+	}
+}

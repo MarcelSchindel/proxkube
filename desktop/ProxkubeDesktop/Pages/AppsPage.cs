@@ -397,33 +397,36 @@ namespace ProxkubeDesktop.Pages
         async void ShowLogin(AppInfo a)
         {
             var (code, json) = await Task.Run(() => Pk.RunQuick($"app login {a.Name} --json", 60000));
-            var text = a.Login;
+            string text = a.Login, user = "", password = "";
             var start = json.IndexOf('{');
             if (code == 0 && start >= 0)
             {
                 try
                 {
                     using var doc = JsonDocument.Parse(json.Substring(start));
-                    text = Lang.FromEngine(doc.RootElement.GetProperty("login").GetString() ?? text);
+                    text = Lang.FromEngine(HetznerApi.S(doc.RootElement, "login"));
+                    user = HetznerApi.S(doc.RootElement, "user");
+                    password = HetznerApi.S(doc.RootElement, "password");
                 }
                 catch (JsonException) { }
             }
-            var box = new TextBox { Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
+            var body = new StackPanel { Spacing = 14, Width = 420 };
+            if (password.Length > 0)
+            {
+                body.Children.Add(Rows.Credential(a.Label, "Benutzer", user, false));
+                body.Children.Add(Rows.Credential(a.Label, "Passwort", password, true));
+                body.Children.Add(Ui.Hint("Du findest beides jederzeit über das Schlüssel-Symbol der App wieder."));
+            }
+            else if (code != 0 && a.Login.Contains('{')) body.Children.Add(Rows.Error("Die Zugangsdaten ließen sich nicht lesen. Versuche es gleich noch einmal über das Schlüssel-Symbol der App."));
+            else body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { AppIcons.Tile(a.Name, 36), new TextBlock { Text = a.Label, VerticalAlignment = VerticalAlignment.Center } } };
             var dlg = new ContentDialog
             {
-                RequestedTheme = Res.Theme,
-                Title = $"{a.Label} – Anmeldung",
-                Content = new StackPanel { Spacing = 10, Children = { box, Ui.Hint("Gespeichert im Secret " + a.Name + "-secrets (Namespace " + a.Name + ").") } },
-                PrimaryButtonText = "Kopieren",
-                CloseButtonText = "Schließen",
-                XamlRoot = XamlRoot,
+                RequestedTheme = Res.Theme, Title = head, Content = body, XamlRoot = XamlRoot,
+                PrimaryButtonText = a.Web.Length > 0 ? "Öffnen" : "", CloseButtonText = "Schließen", DefaultButton = ContentDialogButton.Primary,
             };
-            if (await dlg.ShowAsync() == ContentDialogResult.Primary)
-            {
-                var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                dp.SetText(text);
-                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
-            }
+            try { if (await dlg.ShowAsync() == ContentDialogResult.Primary) Open(a); }
+            catch (Exception ex) { App.Log("Anmeldung", ex); }   // es ist schon ein Dialog offen
         }
 
         /// <summary>Für die proxkube-Argumentzeile: Leerzeichen, Anführungszeichen und Backslashes maskieren.</summary>

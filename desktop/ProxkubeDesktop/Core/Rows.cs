@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 
 namespace ProxkubeDesktop.Core
@@ -44,6 +45,61 @@ namespace ProxkubeDesktop.Core
             Grid.SetColumn(right, 1);
             g.Children.Add(right);
             return new Border { Child = g, Padding = new Thickness(0, 8, 0, 8), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Res.CardStroke };
+        }
+
+        /// <summary>Zugangsdaten: Bezeichnung, Wert (Passwörter verdeckt, mit Auge) und Knopf zum Kopieren.</summary>
+        public static Grid Credential(string title, string key, string value, bool hidden, bool mono = false)
+        {
+            var g = new Grid { ColumnSpacing = 10 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(new TextBlock { Text = key, Foreground = Res.TextSecondary, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+
+            FrameworkElement shown;
+            if (value.StartsWith("http://") || value.StartsWith("https://"))
+            {
+                var link = new HyperlinkButton { Content = value, Padding = new Thickness(0) };
+                link.Click += (_, _) => Tools.OpenUrl(value);
+                shown = link;
+            }
+            else
+            {
+                var text = new TextBlock
+                {
+                    Text = hidden ? new string('•', Math.Min(16, value.Length)) : value, IsTextSelectionEnabled = !hidden,
+                    TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+                };
+                if (mono || hidden) text.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+                shown = text;
+            }
+            Grid.SetColumn(shown, 1);
+            g.Children.Add(shown);
+
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            if (hidden && shown is TextBlock tb)
+            {
+                var eye = new Button { Content = new FontIcon { Glyph = "", FontSize = 13 }, Padding = new Thickness(7, 5, 7, 5) };
+                ToolTipService.SetToolTip(eye, "Anzeigen / verdecken");
+                eye.Click += (_, _) => tb.Text = tb.Text.StartsWith("•") ? value : new string('•', Math.Min(16, value.Length));
+                actions.Children.Add(eye);
+            }
+            if (value.Length > 0 && !value.StartsWith("<"))
+            {
+                var copy = new Button { Content = new FontIcon { Glyph = "", FontSize = 13 }, Padding = new Thickness(7, 5, 7, 5) };
+                ToolTipService.SetToolTip(copy, "Kopieren");
+                copy.Click += (_, _) =>
+                {
+                    var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                    dp.SetText(value);
+                    Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+                    AppState.Toast($"{title}: {key} kopiert.", InfoBarSeverity.Success);
+                };
+                actions.Children.Add(copy);
+            }
+            Grid.SetColumn(actions, 2);
+            g.Children.Add(actions);
+            return g;
         }
 
         public static UIElement Bar(string title, string right, double pct)
