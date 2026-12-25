@@ -555,6 +555,7 @@ namespace ProxkubeDesktop.Pages
             var offers = new[] { ("3140446", "AMD Ryzen 5 3600", 44.62, 0.0715), ("3140466", "Intel Core i7-8700", 42.10, 0.0675), ("3140471", "Intel Xeon E-2276G", 48.90, 0.0784) }
                 .Select(x => new Offer(x.Item1, true, "Server Auction", x.Item2, 64, "2x SSD M.2 NVMe 512 GB", true, "FSN1-DC14", Array.Empty<string>(), x.Item3, 0, x.Item4, 2.02, "EUR", x.Item1)).ToArray();
             if (order) { Order(offers); return; }
+            _offers.Children.Clear();
             ShowOffers(JsonDocument.Parse(JsonSerializer.Serialize(offers.Select(x => new { id = x.Id, market = true, name = x.Name, cpu = x.Cpu, ramGB = x.Ram, drives = x.Drives, ssd = true, hourly = x.Hourly, confirm = x.Confirm, location = x.Location, monthly = x.Monthly, setup = 0, currency = "EUR" }))).RootElement);
             foreach (var x in offers.Take(2)) Toggle("offer-" + x.Id + x.Location);
         }

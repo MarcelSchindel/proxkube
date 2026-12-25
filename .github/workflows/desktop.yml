@@ -187,7 +187,8 @@ jobs:
             # Demo.cs fängt Fehler je Seite ab und schreibt sie ins Protokoll – ein fehlendes Bild ist ein Fehler
             $log = Join-Path $env:APPDATA "ProxkubeDesktop/fehler.log"
             if (Test-Path $log) { Get-Content $log; throw "Screenshots mit Fehlern: $v" }
-            if (@(Get-ChildItem $dir -Filter *.png -ErrorAction SilentlyContinue).Count -lt 16) { throw "Screenshots fehlen: $v" }
+            # vms ist das letzte Bild: fehlt es, ist die App unterwegs abgestürzt
+            if (-not (Test-Path (Join-Path $dir "vms-*.png"))) { throw "Screenshots unvollständig (Exitcode $($p.ExitCode)): $v" }
           }
 
       - name: TEMP

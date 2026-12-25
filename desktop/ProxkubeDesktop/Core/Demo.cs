@@ -160,6 +160,10 @@ namespace ProxkubeDesktop.Core
                     var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
                     enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)bmp.PixelWidth, (uint)bmp.PixelHeight, 96, 96, px);
                     await enc.FlushAsync();
+                    // Es darf immer nur ein Dialog offen sein, der nächste brächte die App sonst zum Absturz
+                    foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot))
+                        (p.Child as Microsoft.UI.Xaml.Controls.ContentDialog ?? Find<Microsoft.UI.Xaml.Controls.ContentDialog>(p.Child))?.Hide();
+                    if (popup != null) await Task.Delay(400);
                 }
                 catch (Exception ex) { App.Log("Screenshot " + tag, ex); }
             }
