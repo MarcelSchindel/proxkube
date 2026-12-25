@@ -98,13 +98,14 @@ namespace ProxkubeDesktop.Pages
             Grid.SetColumn(outCard, 1);
             root.Children.Add(outCard);
 
-            Content = Ui.Center(root);
+            Content = _center = Ui.Center(root);
             AppState.BusyChanged += UpdateBusy;
             Output.Written += () => { if (!_open) DispatcherQueue.TryEnqueue(() => { if (!_hiddenByUser) ShowOutput(true); }); };
             SizeChanged += (_, _) => Arrange();
         }
 
         bool _hiddenByUser;
+        readonly Grid _center;
 
         void ShowOutput(bool on)
         {
@@ -113,6 +114,7 @@ namespace ProxkubeDesktop.Pages
             _outCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             _reopen.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             _root.ColumnSpacing = on ? 20 : 0;
+            _center.ColumnDefinitions[1].MaxWidth = on ? 2200 : 1500;   // breite Bildschirme: Platz für die Ausgabe nutzen
             _root.ColumnDefinitions[1].Width = on ? new GridLength(1.15, GridUnitType.Star) : new GridLength(0);
             Arrange();
         }
@@ -168,7 +170,7 @@ namespace ProxkubeDesktop.Pages
         Action<string> Sink => _sink ??= line =>
         {
             // Maschinen-Ereignisse der Engine gehören nur in die Animation, nicht ins Log
-            if (!line.StartsWith("@@EV ")) Output.AppendLine(line);
+            if (!line.StartsWith("@@EV ") && !line.StartsWith("@@EXIT ")) Output.AppendLine(line);
             if (_visualOn) _visual?.Feed(line);
         };
 
@@ -176,7 +178,7 @@ namespace ProxkubeDesktop.Pages
         /// Die nächste Aktion (RunSteps) mit der animierten Installationsansicht statt der reinen Konsole zeigen;
         /// die Konsole bleibt über „Log anzeigen“ erreichbar. Gilt nur für diese eine Aktion.
         /// </summary>
-        /// <param name="server">Beginnt beim gemieteten Server (Hetzner) statt bei einem fertigen Proxmox.</param>
+        /// <param name="servers">Zahl der gemieteten Server (Hetzner), bei denen es beginnt; 0 = bei einem fertigen Proxmox.</param>
         protected void UseInstallView(int servers = 0) => (_wantVisual, _serverCount) = (true, servers);
 
         bool _wantVisual;
