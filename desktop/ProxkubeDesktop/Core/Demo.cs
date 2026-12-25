@@ -76,6 +76,17 @@ namespace ProxkubeDesktop.Core
             var i2 = 0;
             foreach (var app in new[] { "jellyfin", "immich", "nextcloud", "vaultwarden", "homepage", "traefik", "longhorn", "monitoring", "uptime-kuma" })
                 topo.Pods.Add(new Topology.KPod { Ns = app, Name = app + "-0", Phase = "Running", ReadyC = 1, TotalC = 1, Owner = app, OwnerKind = "Deployment", Node = nodes[1 + i2++ % 2].Item1 });
+            topo.StorageClasses.Add(new() { Name = "longhorn", Provisioner = "driver.longhorn.io", Default = true });
+            foreach (var app in new[] { "homepage", "vaultwarden", "uptime-kuma", "monitoring" })
+            {
+                topo.Services.Add(new() { Ns = app, Name = app, Type = "ClusterIP", Ports = "80", Selector = new() { ["app"] = app } });
+                topo.Ingresses.Add(new() { Ns = app, Name = app, Class = "traefik", CertManager = true, Hosts = { app + ".example.net" }, Backends = { app } });
+                if (app == "homepage") continue;
+                topo.Pvcs.Add(new() { Ns = app, Name = app + "-data", Status = "Bound", Size = "10Gi", Class = "longhorn" });
+                topo.Pods.First(p => p.Ns == app).Claims.Add(app + "-data");
+            }
+            topo.Services.Add(new() { Ns = "traefik", Name = "traefik", Type = "LoadBalancer", Ports = "80, 443", External = "192.168.1.80", Selector = new() { ["app"] = "traefik" } });
+            foreach (var p in topo.Pods) p.Labels["app"] = p.Ns;
             ClusterWatch.Guest Vm(int id, string name, string node, double mem, long max, string type = "qemu") =>
                 new() { Vmid = id, Name = name, Node = node, Type = type, Status = "running", Mem = (long)(mem * G), MaxMem = max * G };
             ClusterWatch.ShowDemo(topo, new ClusterWatch.HostState
@@ -138,12 +149,12 @@ namespace ProxkubeDesktop.Core
             var root = w.Root;
             root.Width = Width;
             root.Height = Height;
-            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("rent3").Append("order3").Append("build").Append("build2").Append("build3").Append("config2").Append("qr").Append("upgrade").Append("hatest").Append("vms"))
+            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("rent3").Append("order3").Append("build").Append("build2").Append("build3").Append("config2").Append("qr").Append("upgrade").Append("hatest").Append("arch2").Append("arch3").Append("vms"))
             {
                 try
                 {
                     if (tag == "config2") w.Navigate("config", "TAILSCALE_OAUTH_CLIENT_ID");
-                    else w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "rent3" or "order3" or "build" or "build2" or "build3" => "setup-hetzner", "vms" => "setup-proxmox", "qr" => "addons", "upgrade" => "cluster", "hatest" => "health", _ => tag });
+                    else w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "rent3" or "order3" or "build" or "build2" or "build3" => "setup-hetzner", "vms" => "setup-proxmox", "qr" => "addons", "upgrade" => "cluster", "hatest" => "health", "arch2" or "arch3" => "arch", _ => tag });
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
                     if (tag is "rent3" or "order3") (w.Page as Pages.HetznerSetupPage)?.ShowGroupDemo(tag == "order3");
@@ -153,6 +164,7 @@ namespace ProxkubeDesktop.Core
                     if (tag is "build" or "build2" or "build3" or "vms" && w.Page is Pages.ActionPage run) run.ShowVisualSample("Hetzner-Server hetzner", tag switch { "vms" => 0, "build3" => 3, _ => 1 }, Sample(tag));
                     if (tag == "upgrade") (w.Page as Pages.ClusterPage)?.ShowUpgradeDemo(true);
                     if (tag == "hatest") (w.Page as Pages.HealthPage)?.ShowHaTestDemo();
+                    if (tag is "arch2" or "arch3") (w.Page as Pages.ArchitecturePage)?.ShowDemoView(tag == "arch2" ? 1 : 2, "vaultwarden");
                     if (tag == "qr") MobileQr.ShowDemo(root.XamlRoot);
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
                     var bmp = new RenderTargetBitmap();
