@@ -5,6 +5,8 @@ package main
 
 import (
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
+	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
+	"github.com/MarcelSchindel/proxkube/internal/core"
 )
 
 func buildLifecycleDeps() *lc.Deps {
@@ -16,6 +18,7 @@ func buildLifecycleDeps() *lc.Deps {
 		ApplyPodSecurityLabels: applyPodSecurityLabels,
 		ApplyNetworkPolicies:   applyNetworkPolicies,
 		RunManifestOnlyAddon:   installManifestOnlyAddon,
+		MobileCleanup:          func(cfg core.Config) { pi.MobileCleanup(buildPostInstallDeps(), cfg) },
 		FetchAddonStatus:       fetchAddonStatus,
 		PickLatestChartVersion: pickLatestChartVersion,
 		FetchOCIChartTags:      fetchOCIChartTags,

@@ -254,6 +254,8 @@ func AddonSelector(name string) (Selector, bool) {
 		return Selector{"authentik", "app.kubernetes.io/name=authentik"}, true
 	case "velero":
 		return Selector{"velero", "app.kubernetes.io/name=velero"}, true
+	case "mobile":
+		return Selector{"proxkube-mobile", "app=proxkube-mobile"}, true
 	case "uptime-kuma":
 		return Selector{"uptime-kuma", "app=uptime-kuma"}, true
 	case "alertmanager":

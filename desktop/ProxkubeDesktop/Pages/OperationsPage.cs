@@ -91,7 +91,7 @@ namespace ProxkubeDesktop.Pages
                 Ui.Inline(_joinHost, _joinUser, _joinName),
                 Act("Als Worker aufnehmen …", "", JoinNode, true)));
 
-            Add(Ui.Card("Status auf dem Handy", "Über Tailscale ist der Cluster auch unterwegs erreichbar – ohne offene Ports. Homepage zeigt alle Dienste und den Zustand, Uptime Kuma die Erreichbarkeit.",
+            Add(Ui.Card("iPhone-App", "Cluster und Proxmox auf dem Home-Bildschirm, mit Mitteilungen bei Ausfällen. Erreichbar nur über Tailscale – ohne offene Ports.",
                 _phone));
 
             ClusterWatch.Changed += () => { if (_visible) { RenderCerts(); RenderDisks(); RenderMaint(); } };
@@ -634,6 +634,17 @@ namespace ProxkubeDesktop.Pages
                 return;
             }
             _phone.Children.Add(Line("ok", "Tailscale läuft", "", "Auf dem Handy die Tailscale-App installieren und mit demselben Konto anmelden."));
+            if (!Has("mobile"))
+            {
+                _phone.Children.Add(Act("iPhone-App installieren", "", () => Run("iPhone-App installieren", "addon install mobile"), true));
+            }
+            else
+            {
+                _phone.Children.Add(Line("ok", "iPhone-App ist installiert", "", "Adresse in Safari öffnen, auf Teilen tippen, „Zum Home-Bildschirm“ wählen und dort den Zugangscode eingeben."));
+                _phone.Children.Add(Ui.Inline(
+                    Ui.Btn("Adresse und Zugangscode", "", (_, _) => AppState.Window?.Navigate("access")),
+                    Act("Handy verloren: neuer Code", "", () => Run("Neuer Zugangscode", "mobile new-code"))));
+            }
             foreach (var (name, label) in new[] { ("homepage", "Homepage (Übersicht aller Dienste)"), ("uptime-kuma", "Uptime Kuma (Statusseite)"), ("headlamp", "Headlamp (Cluster ansehen)") })
             {
                 if (!Has(name)) continue;

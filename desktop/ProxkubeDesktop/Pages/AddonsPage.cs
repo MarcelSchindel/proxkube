@@ -13,7 +13,7 @@ namespace ProxkubeDesktop.Pages
         {
             "metallb", "traefik", "cert-manager", "external-dns", "argocd", "longhorn", "vaultwarden", "headlamp", "monitoring", "loki",
             "falco", "authentik", "velero", "uptime-kuma", "alertmanager", "tailscale", "kyverno", "harbor", "vault", "external-secrets",
-            "gitea", "woodpecker", "renovate", "flux",
+            "gitea", "woodpecker", "renovate", "flux", "mobile",
         };
 
         readonly StackPanel _list = new() { Spacing = 4 };
@@ -21,7 +21,7 @@ namespace ProxkubeDesktop.Pages
         readonly ComboBox _show = Ui.Combo(null, new[] { "Alle", "Installiert", "Nicht installiert" }, 0, 170);
         readonly TextBlock _info = new() { Style = Ui.St("HintText") };
 
-        public AddonsPage() : base("Add-ons", "28 Add-ons – Ingress, DNS, TLS und Login über Authentik werden automatisch eingerichtet.")
+        public AddonsPage() : base("Add-ons", "29 Add-ons – Ingress, DNS, TLS und Login über Authentik werden automatisch eingerichtet.")
         {
             _search.TextChanged += (_, _) => Render();
             _show.SelectionChanged += (_, _) => Render();

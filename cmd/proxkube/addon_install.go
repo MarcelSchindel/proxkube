@@ -96,6 +96,9 @@ func installManifestOnlyAddon(cfg runtimeConfig, name string) (bool, error) {
 		err = renovatePostInstall(cfg)
 	case "vaultwarden":
 		err = vaultwardenPostInstall(cfg)
+	case "mobile":
+		// not onboarded to GitOps: its Secrets and Proxmox user come from the installer
+		return true, pi.MobileInstall(buildPostInstallDeps(), cfg, versionString())
 	default:
 		return false, nil
 	}

@@ -263,6 +263,14 @@ var Registry = []Def{
 		DeleteNSOnRemove: true,
 	},
 	{
+		Name: "mobile", EnvKey: "ADDON_MOBILE", InstallOrder: 23,
+		Namespace:        "proxkube-mobile",
+		PodSecurity:      "baseline",
+		HealthLabel:      "proxkube Mobile",
+		HealthCategory:   "Apps",
+		DeleteNSOnRemove: true,
+	},
+	{
 		Name: "homepage", EnvKey: "ADDON_HOMEPAGE", InstallOrder: 22,
 		HelmRelease: "homepage", HelmNamespace: "homepage", HelmChart: "jameswynn/homepage",
 		Namespace:        "homepage",

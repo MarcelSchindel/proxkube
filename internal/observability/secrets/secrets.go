@@ -423,6 +423,26 @@ func (b *builder) addHubbleUI() {
 	b.add("Hubble UI", rows)
 }
 
+func (b *builder) addMobile() {
+	if !b.installed["mobile"] {
+		return
+	}
+	code := b.kb64("get", "secret", "mobile-access", "-n", "proxkube-mobile", "-o", "jsonpath={.data.ACCESS_CODE}")
+	if code != "" {
+		b.storeVault("mobile", map[string]string{"access_code": code})
+	}
+	url := b.kget("get", "ingress", "proxkube-mobile-tailnet", "-n", "proxkube-mobile", "--ignore-not-found", "-o", "jsonpath={.status.loadBalancer.ingress[0].hostname}")
+	if url == "" {
+		url = b.kget("get", "ingress", "proxkube-mobile", "-n", "proxkube-mobile", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
+	}
+	var rows []Row
+	if url != "" {
+		rows = append(rows, b.row("URL", "https://"+url))
+	}
+	rows = append(rows, b.row("Access code", b.mask("mobile", code)))
+	b.add("proxkube Mobile (iPhone)", rows)
+}
+
 func (b *builder) addUptimeKuma() {
 	if !b.installed["uptime-kuma"] {
 		return
@@ -479,6 +499,7 @@ func Build(cfg core.Config, deps Deps) (Built, error) {
 	b.addVault()
 	b.addHubbleUI()
 	b.addUptimeKuma()
+	b.addMobile()
 	return b.persist()
 }
 
@@ -504,6 +525,7 @@ func BuildPlain(cfg core.Config, deps Deps) []Section {
 	b.addVault()
 	b.addHubbleUI()
 	b.addUptimeKuma()
+	b.addMobile()
 	return b.sections
 }
 

@@ -130,7 +130,7 @@ func authentikConfigureForwardAuth(deps *Deps, cfg core.Config) error {
 		return nil
 	}
 
-	script := authentikForwardAuthScript(domain)
+	script := authentikForwardAuthScript(domain, envBool(cfg, "ADDON_MOBILE", false) && MobileUsesDomain(cfg))
 	authentikRunScript(deps, cfg, script)
 	return nil
 }
@@ -207,7 +207,12 @@ else:
 }
 
 // authentikForwardAuthScript returns the Django management-shell script for the given domain.
-func authentikForwardAuthScript(domain string) string {
+func authentikForwardAuthScript(domain string, mobile bool) string {
+	mobileApp := ""
+	if mobile {
+		mobileApp = `
+    ("mobile-forward-auth",    "proxkube Mobile",  "proxkube-mobile", "https://` + mobileDomainPrefix + `" + domain),`
+	}
 	return `
 import sys
 domain = "` + domain + `"
@@ -230,7 +235,7 @@ if not flow:
 
 services = [
     ("longhorn-forward-auth",  "Longhorn Storage", "longhorn",  "https://longhorn."  + domain),
-    ("hubble-ui-forward-auth", "Hubble UI",        "hubble-ui", "https://hubble."    + domain),
+    ("hubble-ui-forward-auth", "Hubble UI",        "hubble-ui", "https://hubble."    + domain),` + mobileApp + `
 ]
 
 provider_pks = []
@@ -268,7 +273,7 @@ else:
 
 // authentikRunScript executes the script in the worker pod with up to 3 retries.
 func authentikRunScript(deps *Deps, cfg core.Config, script string) {
-	fmt.Println("  authentik: configuring forward auth providers for Longhorn and Hubble UI…")
+	fmt.Println("  authentik: configuring forward auth providers…")
 	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
 		out, stderr, err := deps.ExecInFirstPod(cfg, "authentik",

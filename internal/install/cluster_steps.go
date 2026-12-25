@@ -705,7 +705,7 @@ func StepWriteInventory(deps Deps) func(context.Context, core.Config, proxmox.Cl
 			"ADDON_MONITORING", "ADDON_AUTHENTIK", "ADDON_FALCO",
 			"ADDON_UPTIME_KUMA", "ADDON_TAILSCALE", "ADDON_KYVERNO",
 			"ADDON_HARBOR", "ADDON_VAULT", "ADDON_EXTERNAL_SECRETS", "ADDON_GITEA",
-			"ADDON_WOODPECKER", "ADDON_RENOVATE", "ADDON_FLUX",
+			"ADDON_WOODPECKER", "ADDON_RENOVATE", "ADDON_FLUX", "ADDON_MOBILE",
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "# Kubernetes Cluster Inventory: %s\n", cfg.ClusterName)

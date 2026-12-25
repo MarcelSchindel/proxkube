@@ -24,7 +24,7 @@ var KnownAddons = []string{
 	"metallb", "traefik", "cert-manager", "external-dns", "argocd", "longhorn",
 	"vaultwarden", "headlamp", "monitoring", "falco", "authentik",
 	"velero", "uptime-kuma", "tailscale", "kyverno", "harbor",
-	"vault", "external-secrets", "gitea", "woodpecker", "renovate", "flux",
+	"vault", "external-secrets", "gitea", "woodpecker", "renovate", "flux", "mobile",
 }
 
 // Deps holds the callbacks from cmd/proxkube that internal/cluster/info cannot
@@ -246,6 +246,8 @@ func namespaceSeenForAddon(addon string, namespaces map[string]bool) bool {
 		return namespaces["vaultwarden"]
 	case "uptime-kuma":
 		return namespaces["uptime-kuma"]
+	case "mobile":
+		return namespaces["proxkube-mobile"]
 	case "alertmanager":
 		return namespaces["monitoring"]
 	case "argocd":

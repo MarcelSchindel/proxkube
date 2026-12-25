@@ -80,6 +80,9 @@ func execAddonRemove(deps *Deps, cfg core.Config, addonName string) error {
 		return DeleteNamespace(cfg, "vaultwarden")
 	case "uptime-kuma":
 		return DeleteNamespace(cfg, "uptime-kuma")
+	case "mobile":
+		deps.MobileCleanup(cfg)
+		return DeleteNamespace(cfg, "proxkube-mobile")
 	case "alertmanager":
 		return fmt.Errorf("alertmanager is part of monitoring; remove 'monitoring' instead")
 	case "renovate":

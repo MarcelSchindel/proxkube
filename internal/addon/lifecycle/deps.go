@@ -35,6 +35,9 @@ type Deps struct {
 	// Returns (true, err) if handled, (false, nil) if not a manifest-only addon.
 	RunManifestOnlyAddon func(cfg core.Config, addonName string) (bool, error)
 
+	// MobileCleanup removes the cluster roles and the Proxmox user of the mobile addon.
+	MobileCleanup func(cfg core.Config)
+
 	// FetchAddonStatus returns the current install status of all addons.
 	FetchAddonStatus func(cfg core.Config) ([]addon.Row, error)
 

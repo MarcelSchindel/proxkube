@@ -41,6 +41,9 @@ const (
 	DefaultDenyAll            = "network-policies/default-deny-all.yaml"
 	DefaultDenyIngress        = "network-policies/default-deny-ingress.yaml"
 
+	MobileStack            = "mobile/stack.yaml"
+	MobileTailscaleIngress = "mobile/tailscale-ingress.yaml"
+
 	RenovateCronJob = "renovate/cronjob.yaml"
 
 	TraefikAdminAuth = "traefik/admin-auth-middleware.yaml"
@@ -151,6 +154,19 @@ type IngressVars struct {
 	EDNSAnnotation   string
 	AuthAnnotation   string
 	TLSSection       string
+}
+
+// MobileVars renders mobile/stack.yaml.
+type MobileVars struct {
+	Image      string `manifest:"required"`
+	Actions    bool
+	ConfigHash string `manifest:"required"`
+}
+
+// MobileTailscaleIngressVars renders mobile/tailscale-ingress.yaml.
+type MobileTailscaleIngressVars struct {
+	Hostname string `manifest:"required"`
+	Tag      string
 }
 
 // MetallbVars renders metallb/ipaddresspool.yaml.

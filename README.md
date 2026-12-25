@@ -21,7 +21,8 @@ One Go binary, plus a Windows desktop app on top.
 
 - **Fully automated** — cloud-init template, VMs, kubeadm, CNI (Flannel, Calico, Cilium), resumable if anything aborts
 - **High availability** — control planes, load-balancer pair and workers spread across several Proxmox hosts, with failover test
-- **28 add-ons** — Traefik, cert-manager, Longhorn, Authentik, Vault, Grafana/Prometheus, ArgoCD, Harbor and more, each with ingress, DNS, TLS and SSO wired up
+- **iPhone app** — status, logs and push notifications on your home screen, over Tailscale: `proxkube addon install mobile`
+- **29 add-ons** — Traefik, cert-manager, Longhorn, Authentik, Vault, Grafana/Prometheus, ArgoCD, Harbor and more, each with ingress, DNS, TLS and SSO wired up
 - **App catalog** — Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home … or your own `docker-compose.yml`
 - **Your own Helm values** on top of everything proxkube generates
 - **Day-2 operations** — upgrades, certificate rotation, etcd/VM snapshots, backups, scaling, VM resize
