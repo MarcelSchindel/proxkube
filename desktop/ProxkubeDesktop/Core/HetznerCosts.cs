@@ -140,9 +140,9 @@ namespace ProxkubeDesktop.Core
             var running = HetznerCosts.Items.Where(i => i.Known && !i.Ended).ToList();
             if (running.Count > 0) _sum.Text = HetznerCosts.Money(running.Sum(i => i.MonthAt(now)), running[0].Currency, "0.0000");
             foreach (var (i, text) in _live)
-                text.Text = !i.Known ? "Preis unbekannt, nicht über proxkube bestellt"
+                text.Text = Lang.T(!i.Known ? "Preis unbekannt, nicht über proxkube bestellt"
                     : i.Ended ? $"beendet · insgesamt {HetznerCosts.Money(i.Total, i.Currency)}"
-                    : $"seit {i.Start:dd.MM.yyyy HH:mm} insgesamt {HetznerCosts.Money(i.TotalAt(now), i.Currency)} · {HetznerCosts.Place(i.Location)}" + (i.Cancelled ? " · gekündigt" : i.CancelAt is { } at ? $" · wird am {at:dd.MM.yyyy} um {at:HH:mm} gekündigt" : "");
+                    : $"seit {i.Start:dd.MM.yyyy HH:mm} insgesamt {HetznerCosts.Money(i.TotalAt(now), i.Currency)} · {HetznerCosts.Place(i.Location)}" + (i.Cancelled ? " · gekündigt" : i.CancelAt is { } at ? $" · wird am {at:dd.MM.yyyy} um {at:HH:mm} gekündigt" : ""));
         }
     }
 }
