@@ -33,7 +33,7 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("Speicherplatz", "Ab 85 % meldet sich die App. Volle Platten sind nach dem Arbeitsspeicher der häufigste Grund für Ausfälle.", _disks));
 
             Add(Ui.Card("Ausfallsicherheit", "Zeigt für jeden Proxmox-Host, was sein Ausfall bedeuten würde. Mit der Ausfallprobe lässt es sich ausprobieren.",
-                Act("Jetzt berechnen", "\uE9D5", HaStatus), _ha));
+                Ui.Row(Act("Jetzt berechnen", "\uE9D5", HaStatus), Act("Ausfälle testen …", "\uE7E8", TestAll, tip: "Schaltet nacheinander Load-Balancer, Control-Plane, Worker und jeden Host ab und prüft, ob der Cluster weiterläuft")), _ha));
 
             Add(Ui.Card("Add-on-Updates", "Vor jeder Aktualisierung bietet die App einen Snapshot an.",
                 _updates, Act("Nach Updates suchen", "\uE895", CheckUpdates)));
@@ -117,6 +117,32 @@ namespace ProxkubeDesktop.Pages
                 _ha.Children.Add(report.View(Drill));
             }
             catch (Exception ex) { _ha.Children.Clear(); _ha.Children.Add(Error(ex.Message)); }
+        }
+
+        /// <summary>Alle Ausfälle nacheinander nachspielen (proxkube ha test --all).</summary>
+        async void TestAll()
+        {
+            if (!AppState.EnsureReady()) return;
+            if (!await Confirm("Ausfälle testen",
+                    "proxkube schaltet nacheinander einen Load-Balancer, eine Control-Plane, einen Worker und dann alle Cluster-VMs jedes Proxmox-Hosts hart ab, wie bei einem Stromausfall. " +
+                    "Nach jedem Ausfall starten die VMs wieder, und erst wenn alles gesund ist, folgt der nächste.\n\n" +
+                    "Dauer etwa 4 Minuten je Ausfall. Apps sind dabei immer wieder kurz weg, laufende Schreibvorgänge können verloren gehen. " +
+                    "Die Proxmox-Server selbst laufen weiter.",
+                    "Test starten", AppState.Cfg.ConfigLabel)) return;
+            UseView(() => new HaTestView());
+            RunSteps("Ausfalltest", new List<Step> { Pk.JobStep("Ausfalltest", "ha", "ha test --all --yes") });
+        }
+
+        /// <summary>Beispiel für die Bildschirmfotos.</summary>
+        internal void ShowHaTestDemo()
+        {
+            string Ev(int i, string id, string name, string state, string vms, string more = "") =>
+                "@@EV {\"t\":\"hatest\",\"idx\":" + i + ",\"total\":6,\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"vms\":[" + vms + "],\"state\":\"" + state + "\"" + more + "}";
+            ShowViewSample("Ausfalltest", new HaTestView(),
+                Ev(1, "lb", "homelab-lb", "planned", "\"homelab-lb\""), Ev(2, "cp", "homelab-cp-1", "planned", "\"homelab-cp-1\""), Ev(3, "worker", "homelab-worker-1", "planned", "\"homelab-worker-1\""),
+                Ev(4, "host", "pve1", "planned", "\"homelab-lb\",\"homelab-cp-1\",\"homelab-worker-1\""), Ev(5, "host", "pve2", "planned", "\"homelab-lb-2\",\"homelab-cp-2\",\"homelab-worker-2\""), Ev(6, "host", "pve3", "planned", "\"homelab-cp-3\",\"homelab-worker-3\""),
+                Ev(1, "lb", "homelab-lb", "ok", "", ",\"outage\":4"), Ev(2, "cp", "homelab-cp-1", "ok", "", ",\"outage\":0"), Ev(3, "worker", "homelab-worker-1", "ok", "", ",\"outage\":0,\"moved\":68"),
+                Ev(4, "host", "pve1", "app", ""));
         }
 
         async void Drill(string host, bool fatal)
