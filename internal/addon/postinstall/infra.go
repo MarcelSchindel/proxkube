@@ -579,8 +579,16 @@ func VeleroPostInstall(cfg core.Config) error {
 		return fmt.Errorf("velero: pbs pv/pvc: %w", err)
 	}
 
-	rootUser := randPass(16)
-	rootPass := randPass(32)
+	// keep the MinIO credentials across re-installs (stored in velero/minio-credentials)
+	rootUser := existingSecretValue(cfg, "velero", "minio-credentials", "root-user")
+	rootPass := existingSecretValue(cfg, "velero", "minio-credentials", "root-password")
+	if rootUser == "" || rootPass == "" {
+		rootUser, rootPass = randPass(16), randPass(32)
+	}
+	if err := createOrUpdateSecret(cfg, "velero", "minio-credentials",
+		map[string]string{"root-user": rootUser, "root-password": rootPass}); err != nil {
+		fmt.Printf("  velero: warn: store MinIO credentials: %v\n", err)
+	}
 	fmt.Println("  velero: applying in-cluster MinIO backed by PBS NFS mount")
 	if err := manifestApply(cfg, manifest.VeleroMinio, manifest.MinioVars{
 		RootUser:     rootUser,
@@ -588,7 +596,7 @@ func VeleroPostInstall(cfg core.Config) error {
 	}); err != nil {
 		return fmt.Errorf("velero: minio: %w", err)
 	}
-	fmt.Printf("  velero: MinIO credentials — user: %s  password: %s\n", rootUser, rootPass)
+	fmt.Println("  velero: MinIO credentials stored in Secret velero/minio-credentials")
 	fmt.Println("  velero: configure Velero to use S3 endpoint http://minio.velero.svc.cluster.local:9000")
 	return nil
 }

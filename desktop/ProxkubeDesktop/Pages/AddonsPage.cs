@@ -21,7 +21,7 @@ namespace ProxkubeDesktop.Pages
         readonly ComboBox _show = Ui.Combo(null, new[] { "Alle", "Installiert", "Nicht installiert" }, 0, 170);
         readonly TextBlock _info = new() { Style = Ui.St("HintText") };
 
-        public AddonsPage() : base("Add-ons", "24 Add-ons per Helm – mit Ingress, DNS, TLS und Authentik-OIDC aus den Post-Install-Hooks.")
+        public AddonsPage() : base("Add-ons", "28 Add-ons – Ingress, DNS, TLS und Login über Authentik werden automatisch eingerichtet.")
         {
             _search.TextChanged += (_, _) => Render();
             _show.SelectionChanged += (_, _) => Render();

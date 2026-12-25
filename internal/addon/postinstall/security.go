@@ -731,13 +731,17 @@ func VaultwardenPostInstall(deps *Deps, cfg core.Config) error {
 
 	adminToken := strings.TrimSpace(envString(cfg, "VAULTWARDEN_ADMIN_TOKEN"))
 	if adminToken == "" {
+		// keep the token across re-installs instead of replacing it every time
+		adminToken = existingSecretValue(cfg, "vaultwarden", "vaultwarden-secret", "ADMIN_TOKEN")
+	}
+	if adminToken == "" {
 		adminToken = randPass(32)
 	}
 	if err := createOrUpdateSecret(cfg, "vaultwarden", "vaultwarden-secret",
 		map[string]string{"ADMIN_TOKEN": adminToken}); err != nil {
 		fmt.Printf("  vaultwarden: warn: admin token secret: %v\n", err)
 	}
-	fmt.Printf("  vaultwarden: admin token: %s\n", adminToken)
+	fmt.Println("  vaultwarden: admin token – see proxkube secrets (Desktop: Zugänge)")
 
 	version := strings.TrimSpace(envString(cfg, "VAULTWARDEN_VERSION"))
 	if version == "" {

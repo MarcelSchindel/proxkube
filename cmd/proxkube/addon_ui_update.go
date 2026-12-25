@@ -213,7 +213,7 @@ func (a addonUIModel) actionShowValues(row addonRow) (addonUIModel, tea.Cmd) {
 		r := buildAddonValuesReport(cfg, name)
 		printAddonValuesReport(r)
 		if r.Helm && r.OverridePath != "" {
-			fmt.Printf("Eigene Werte bearbeiten: %s\n(gilt beim nächsten Install/Upgrade; prüfen mit: proxkube addon values %s)\n", r.OverridePath, name)
+			fmt.Printf("Edit your own values in: %s\n(applied on the next install/upgrade; check with: proxkube addon values %s)\n", r.OverridePath, name)
 		}
 		return nil
 	})

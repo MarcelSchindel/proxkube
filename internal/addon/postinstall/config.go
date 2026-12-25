@@ -330,9 +330,11 @@ func giteaValuesYAML(deps *Deps, cfg core.Config) string {
 
 	adminPass := strings.TrimSpace(envString(cfg, "GITEA_ADMIN_PASSWORD"))
 	if adminPass == "" {
+		adminPass = existingSecretValue(cfg, "gitea", "gitea-admin-secret", "password")
+	}
+	if adminPass == "" {
 		adminPass = randPass(16)
-		fmt.Printf("  Generated Gitea admin password: %s\n", adminPass)
-		fmt.Printf("  Save it — set GITEA_ADMIN_PASSWORD in your .env to persist it.\n")
+		fmt.Println("  Generated a Gitea admin password – see proxkube secrets (Desktop: Zugänge); set GITEA_ADMIN_PASSWORD to choose your own.")
 	}
 
 	externalURL := "http://localhost:3000"
@@ -588,8 +590,7 @@ func harborSetArgs(deps *Deps, cfg core.Config) []string {
 	}
 	if adminPass == "" {
 		adminPass = randPass(16)
-		fmt.Printf("  Generated Harbor admin password: %s\n", adminPass)
-		fmt.Printf("  Save it — set HARBOR_ADMIN_PASSWORD in your .env to persist it.\n")
+		fmt.Println("  Generated a Harbor admin password – see proxkube secrets (Desktop: Zugänge); set HARBOR_ADMIN_PASSWORD to choose your own.")
 	}
 	storage := strings.TrimSpace(envString(cfg, "HARBOR_STORAGE"))
 	if storage == "" {
@@ -682,21 +683,24 @@ func vaultSetArgs(deps *Deps, cfg core.Config) []string {
 }
 
 func authentikSetArgs(deps *Deps, cfg core.Config) []string {
-	secretKey := strings.TrimSpace(envString(cfg, "AUTHENTIK_SECRET_KEY"))
-	if secretKey == "" {
-		secretKey = randHex(32)
-		fmt.Printf("  Generated Authentik secret key (save as AUTHENTIK_SECRET_KEY): %s\n", secretKey)
+	// Re-installs and upgrades must keep the secret key and the DB password: a new
+	// key invalidates sessions/tokens, a new DB password locks authentik out of
+	// its already initialised PostgreSQL. Order: .env → running cluster → new.
+	keep := func(envKey, secretKey string, gen func() string) (string, bool) {
+		if v := strings.TrimSpace(envString(cfg, envKey)); v != "" {
+			return v, false
+		}
+		if v := existingSecretValue(cfg, "authentik", "authentik", secretKey); v != "" {
+			return v, false
+		}
+		return gen(), true
 	}
-	adminPass := strings.TrimSpace(envString(cfg, "AUTHENTIK_ADMIN_PASSWORD"))
-	if adminPass == "" {
-		adminPass = randPass(16)
-		fmt.Printf("  Generated Authentik admin password: %s\n", adminPass)
-		fmt.Printf("  Save it — set AUTHENTIK_ADMIN_PASSWORD in your .env to persist it.\n")
+	secretKey, _ := keep("AUTHENTIK_SECRET_KEY", "AUTHENTIK_SECRET_KEY", func() string { return randHex(32) })
+	adminPass, newPass := keep("AUTHENTIK_ADMIN_PASSWORD", "AUTHENTIK_BOOTSTRAP_PASSWORD", func() string { return randPass(16) })
+	if newPass {
+		fmt.Println("  Generated an Authentik admin password – see proxkube secrets (Desktop: Zugänge); set AUTHENTIK_ADMIN_PASSWORD to choose your own.")
 	}
-	dbPass := strings.TrimSpace(envString(cfg, "AUTHENTIK_DB_PASSWORD"))
-	if dbPass == "" {
-		dbPass = randHex(16)
-	}
+	dbPass, _ := keep("AUTHENTIK_DB_PASSWORD", "AUTHENTIK_POSTGRESQL__PASSWORD", func() string { return randHex(16) })
 	bootstrapToken := secretKey
 
 	domain := clusterDomain(cfg)
