@@ -13,7 +13,9 @@ import (
 )
 
 //go:embed scripts/restore.sh
-var restoreScript string
+var restoreFile string
+
+var restoreScript = core.UnixLines(restoreFile)
 
 const restoreScriptPath = "/usr/local/bin/proxkube-restore-etcd.sh"
 

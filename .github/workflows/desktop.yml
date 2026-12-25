@@ -82,6 +82,12 @@ jobs:
           go test ./internal/core/ -run DPAPI -v -count=1
           if ($LASTEXITCODE -ne 0) { throw "DPAPI-Test fehlgeschlagen" }
 
+      # Eingebettete Skripte laufen auf Linux-Nodes; mit Windows-Zeilenenden startet bash sie nicht
+      - name: Zeilenenden der Skripte
+        run: |
+          go test ./internal/lifecycle/... -run LineEnds -count=1
+          if ($LASTEXITCODE -ne 0) { throw "Skripte mit Windows-Zeilenenden" }
+
       # VMs auf einem Hetzner-Server erreicht die Engine nur über den Host (ProxyCommand). Wie ssh.exe den Befehl startet,
       # lässt sich nur hier prüfen – mit einem Schlüsselpfad, der ein Leerzeichen enthält.
       - name: SSH-Sprung über den Host
