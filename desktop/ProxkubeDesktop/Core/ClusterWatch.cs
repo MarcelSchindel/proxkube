@@ -5,8 +5,8 @@ namespace ProxkubeDesktop.Core
 {
     /// <summary>
     /// Hintergrund-Wächter: fragt alle 30 Sekunden den Cluster ab (bei offener Architektur-Seite alle 15 s) und
-    /// jede Minute den Proxmox-Host (per SSH: pvesh get /cluster/resources). Liefert die Daten für Architektur,
-    /// RAM-Anzeigen und den CPU/RAM-Verlauf und meldet neue Probleme als Windows-Benachrichtigung.
+    /// jede Minute den Proxmox-Host (per SSH: pvesh get /cluster/resources). Liefert die Daten für die Architektur
+    /// und die RAM-Anzeigen und meldet neue Probleme als Windows-Benachrichtigung.
     /// </summary>
     public static class ClusterWatch
     {
@@ -64,8 +64,6 @@ namespace ProxkubeDesktop.Core
             public double MemPct => MaxMem > 0 ? 100.0 * Mem / MaxMem : 0;
         }
 
-        public readonly record struct Sample(DateTime T, int Cpu, int Mem);
-
         /// <summary>Letzte Cluster-Abfrage (null = noch keine).</summary>
         public static Topology Latest { get; private set; }
         /// <summary>Letzte Host-Abfrage (null = noch keine oder kein Host konfiguriert).</summary>
@@ -76,8 +74,6 @@ namespace ProxkubeDesktop.Core
         /// <summary>Zertifikate (kubeadm + TLS-Secrets, alle 6 Stunden); null = noch nicht geprüft.</summary>
         public static List<CertInfo> Certs { get; private set; }
         public static DateTime CertsTime { get; private set; }
-        /// <summary>CPU/RAM-Verlauf je Node, höchstens zwei Stunden.</summary>
-        public static readonly Dictionary<string, List<Sample>> History = new();
         /// <summary>Kommt auf dem UI-Thread.</summary>
         public static event Action Changed;
         /// <summary>Architektur-Seite sichtbar → schneller abfragen.</summary>
@@ -113,7 +109,6 @@ namespace ProxkubeDesktop.Core
                 _config = AppState.Cfg.ActiveConfig;
                 Latest = null;
                 Host = null;
-                History.Clear();
                 _active.Clear();
                 _seen.Clear();
                 _baseline = false;
@@ -165,7 +160,6 @@ namespace ProxkubeDesktop.Core
                 }
                 Latest = topo;
                 if (host != null) Host = host;
-                Record(topo);
                 Evaluate(topo, host);
                 Changed?.Invoke();
             }
@@ -176,18 +170,6 @@ namespace ProxkubeDesktop.Core
             finally
             {
                 _busy = false;
-            }
-        }
-
-        static void Record(Topology t)
-        {
-            if (!t.Ok) return;
-            var cutoff = DateTime.Now - TimeSpan.FromHours(2);
-            foreach (var n in t.Nodes.Where(n => n.CpuPct >= 0))
-            {
-                if (!History.TryGetValue(n.Name, out var list)) History[n.Name] = list = new List<Sample>();
-                list.Add(new Sample(DateTime.Now, n.CpuPct, n.MemPct));
-                list.RemoveAll(x => x.T < cutoff);
             }
         }
 
