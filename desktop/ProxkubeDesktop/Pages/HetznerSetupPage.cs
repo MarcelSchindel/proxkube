@@ -464,7 +464,7 @@ namespace ProxkubeDesktop.Pages
                         Spacing = 12, MaxWidth = 480,
                         Children =
                         {
-                            Ui.Strong(title),
+                            Ui.Strong(many ? "Für einen hochverfügbaren Cluster" : title),
                             Ui.Hint(HetznerCosts.Place(place)),
                             new TextBlock { Text = string.Join("\n", o.Description), TextWrapping = TextWrapping.Wrap },
                             Ui.Strong((many ? "Zusammen " : "") + (o.Hourly > 0 ? $"{Hour(o)} pro Stunde · " : "") + $"{Money(o.Monthly, o.Currency)} pro Monat"),

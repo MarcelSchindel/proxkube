@@ -519,6 +519,7 @@
  "Für Ausfallsicherheit braucht etcd 3 Control-Planes (ungerade Zahl).": "For fault tolerance etcd needs 3 control planes (an odd number).",
  "Für das Volume gibt es keine passende StorageClass, oder sie ist nicht als Standard markiert.": "There is no suitable StorageClass for the volume, or none is marked as default.",
  "Für die Prüfung erst oben „Host analysieren“.": "For the check, first “Analyze host” above.",
+ "Für einen hochverfügbaren Cluster": "For a highly available cluster",
  "Geführtes Upgrade (Terminal)": "Guided upgrade (terminal)",
  "Gerade läuft kein über proxkube bestellter Server.": "No server ordered through proxkube is running right now.",
  "Geschätzt aus den bestätigten Preisen und der Zeit seit der Bestellung, inklusive Mehrwertsteuer. Es zählt die Rechnung von Hetzner.": "Estimated from the confirmed prices and the time since the order, including VAT. Hetzner's invoice is what counts.",
