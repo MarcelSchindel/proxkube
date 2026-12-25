@@ -28,6 +28,7 @@ func script(name string, repl map[string]string) string {
 		return strings.ReplaceAll(string(b), "\r\n", "\n")
 	}
 	s := strings.ReplaceAll(read(name), "@@FIX_BOOT@@", read("fix-boot"))
+	s = strings.ReplaceAll(s, "@@CFS_READY@@", strings.TrimSuffix(read("cfs-ready"), "\n"))
 	for k, v := range repl {
 		s = strings.ReplaceAll(s, "@@"+k+"@@", strings.TrimRight(v, "\n"))
 	}

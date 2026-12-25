@@ -138,7 +138,7 @@ func checkScripts(t *testing.T, i int, s *fakeServer) {
 	if i == 0 {
 		last = "cluster-create"
 	}
-	if want := "installimage pve-kernel pve private-net wait-peers " + last; jobs != want {
+	if want := "installimage pve-kernel pve tune private-net wait-peers " + last; jobs != want {
 		t.Errorf("%s: jobs %s", NodeName(i), jobs)
 	}
 	text := strings.Join(s.scripts, "\n")

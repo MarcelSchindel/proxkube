@@ -312,7 +312,7 @@ add_fwd() {
 
 // StepTemplateExists checks whether the template VM exists and optionally
 // auto-creates it when TEMPLATE_AUTO_CREATE=true.
-func StepTemplateExists(deps Deps, templateAutoCreatedThisRun *bool) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
+func StepTemplateExists(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
 	return func(ctx context.Context, cfg core.Config, pc proxmox.Client, _ Options, r Reporter) error {
 		vms, err := pc.ListQemuVMs(ctx, cfg.ProxmoxNode)
 		if err != nil {
@@ -329,10 +329,11 @@ func StepTemplateExists(deps Deps, templateAutoCreatedThisRun *bool) func(contex
 		}
 		r.StepEvent(fmt.Sprintf("  - template VMID %d not found, auto-creating", cfg.TemplateVMID))
 		if err := deps.CreateTemplateOnProxmox(cfg); err != nil {
+			// half a template would pass for a finished one next time
+			if derr := deps.DestroyVMByID(cfg, pc, cfg.TemplateVMID, cfg.ProxmoxNode); derr != nil {
+				r.StepEvent(fmt.Sprintf("  - warn: could not remove the unfinished template %d: %v", cfg.TemplateVMID, derr))
+			}
 			return err
-		}
-		if templateAutoCreatedThisRun != nil {
-			*templateAutoCreatedThisRun = true
 		}
 		return nil
 	}
@@ -446,7 +447,8 @@ func CloneToNode(ctx context.Context, r Reporter, pc proxmox.Client, cfg core.Co
 	src := cfg.ProxmoxNode
 	clone := func(target string) error {
 		return ProxmoxRetryLock(ctx, r, 8, func(rctx context.Context) error {
-			cctx, cancel := context.WithTimeout(rctx, 5*time.Minute)
+			// a new server still mirrors its disks, which slows cloning down a lot
+			cctx, cancel := context.WithTimeout(rctx, 30*time.Minute)
 			defer cancel()
 			return pc.CloneVM(cctx, src, cfg.TemplateVMID, vmid, name, cfg.ProxmoxStorage, cfg.DiskFormat, target)
 		})
@@ -458,7 +460,11 @@ func CloneToNode(ctx context.Context, r Reporter, pc proxmox.Client, cfg core.Co
 	if directErr == nil {
 		return nil
 	}
-	r.StepEvent(fmt.Sprintf("  - direct clone to %s not possible (%v) – cloning on %s and migrating", node, firstLine(directErr.Error()), src))
+	if strings.Contains(directErr.Error(), "non-shared storage") { // the usual case, nothing is wrong
+		r.StepEvent(fmt.Sprintf("  - %s: cloning on %s, then moving it to %s (every server has its own disks)", name, src, node))
+	} else {
+		r.StepEvent(fmt.Sprintf("  - direct clone to %s not possible (%v) – cloning on %s and migrating", node, firstLine(directErr.Error()), src))
+	}
 	if err := clone(src); err != nil {
 		return err
 	}

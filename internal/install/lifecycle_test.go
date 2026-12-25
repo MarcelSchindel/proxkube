@@ -46,8 +46,8 @@ func TestStartVMsUsesPlacementNodeAndToleratesRunning(t *testing.T) {
 	}
 }
 
-// A failed install removes every planned VM even when one removal fails, and
-// the auto-created template only when asked to.
+// A failed install removes every planned VM even when one removal fails, but
+// not the template.
 func TestCleanupInstallFailureRemovesAllVMs(t *testing.T) {
 	var removed []string
 	deps := Deps{
@@ -64,7 +64,7 @@ func TestCleanupInstallFailureRemovesAllVMs(t *testing.T) {
 	}
 	cfg := core.Config{TemplateVMID: 9000, ProxmoxNode: "pve1"}
 	r := &sinkReporter{nopReporter: nopReporter{LineReporter(func(string) {})}}
-	err := cleanupInstallFailure(deps, cfg, nil, false, r)
+	err := cleanupInstallFailure(deps, cfg, nil, r)
 	if err == nil || !strings.Contains(err.Error(), "vm locked") {
 		t.Errorf("err = %v, want the first removal error", err)
 	}
@@ -81,9 +81,27 @@ func TestCleanupInstallFailureRemovesAllVMs(t *testing.T) {
 	if fmt.Sprint(gone) != "[191 210]" {
 		t.Errorf("removed events = %v, want [191 210]", gone)
 	}
-	removed = nil
-	_ = cleanupInstallFailure(deps, cfg, nil, true, r)
-	if !strings.HasSuffix(strings.Join(removed, ","), "9000@pve1") {
-		t.Errorf("auto-created template not removed: %v", removed)
+}
+
+type emptyHost struct{ proxmox.Client }
+
+func (emptyHost) ListQemuVMs(context.Context, string) ([]proxmox.VMStatus, error) { return nil, nil }
+
+// A finished template survives a failed install, half a template must not:
+// the next attempt would take it for a finished one.
+func TestFailedTemplateIsRemoved(t *testing.T) {
+	var removed []int
+	deps := Deps{
+		CreateTemplateOnProxmox: func(core.Config) error { return errors.New("importdisk") },
+		DestroyVMByID: func(_ core.Config, _ proxmox.Client, vmid int, _ string) error {
+			removed = append(removed, vmid)
+			return nil
+		},
+	}
+	cfg := core.Config{TemplateVMID: 9000, ProxmoxNode: "pve1", RawEnv: map[string]string{"TEMPLATE_AUTO_CREATE": "true"}}
+	r := nopReporter{LineReporter(func(string) {})}
+	err := StepTemplateExists(deps)(context.Background(), cfg, emptyHost{}, Options{}, r)
+	if err == nil || fmt.Sprint(removed) != "[9000]" {
+		t.Errorf("err = %v, removed = %v", err, removed)
 	}
 }

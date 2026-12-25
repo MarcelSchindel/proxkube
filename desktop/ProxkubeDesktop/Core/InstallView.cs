@@ -129,6 +129,9 @@ namespace ProxkubeDesktop.Core
         readonly Dictionary<string, StackPanel> _hostCols = new();
         readonly Dictionary<string, Vm> _vms = new();
         readonly Border _vipBanner = new() { Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10) };
+        /// <summary>Adresse der Proxmox-Oberfläche, sobald sie benutzbar ist (nur bei gemieteten Servern, den eigenen Host kennt man).</summary>
+        readonly Border _proxmox = new() { Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 12, 16, 14) };
+        readonly SortedDictionary<string, string> _ips = new(StringComparer.Ordinal);
         readonly TextBlock _vipText = new() { TextWrapping = TextWrapping.Wrap };
         readonly Border _result = new() { Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 12, 16, 12) };
         readonly TextBlock _resultText = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
@@ -165,6 +168,7 @@ namespace ProxkubeDesktop.Core
 
             root.Children.Add(BuildProgressBar());
             root.Children.Add(BuildPhases());
+            root.Children.Add(_proxmox);
 
             _vipBanner.Background = Ui.Color(40, 0x3D, 0xD6, 0x8C);
             var vipDot = new Ellipse { Width = 10, Height = 10, Fill = Res.Ok, VerticalAlignment = VerticalAlignment.Center };
@@ -351,6 +355,8 @@ namespace ProxkubeDesktop.Core
             _percent.Text = "0 %";
             _fill.ScaleX = 0;
             _vipBanner.Visibility = Visibility.Collapsed;
+            _proxmox.Visibility = Visibility.Collapsed;
+            _ips.Clear();
             _result.Visibility = Visibility.Collapsed;
             for (var i = 0; i < _phaseUi.Count; i++) SetPhase(i, "pending");
             _start = DateTime.Now;
@@ -674,6 +680,7 @@ namespace ProxkubeDesktop.Core
                 case "up":
                     Each(b => b.Up());
                     Each(b => b.Fact("ip", S("ip")));
+                    if (S("ip").Length > 0) _ips[node] = S("ip");   // nach einem Neustart kommt „up“ ohne Adresse
                     Each(b => b.Fact("place", HetznerCosts.Place(S("location"))));
                     return;
                 case "facts":
@@ -692,6 +699,7 @@ namespace ProxkubeDesktop.Core
                 case "debian": Each(b => b.Build("debian", "Debian 13", "\uEDA2")); break;
                 case "kernel" or "proxmox": Each(b => b.Build("proxmox", "Proxmox VE 9", "\uE968")); break;
             }
+            if (id == "ready") ShowProxmox();
             if (which.Count < _builds.Count)
             {
                 _serverAt[node] = step.from;
@@ -704,6 +712,32 @@ namespace ProxkubeDesktop.Core
             GoTo(step.phase);
             Show(step.from);
             _creep = (step.from, step.to, step.secs, DateTime.Now);
+        }
+
+        /// <summary>Link zur Proxmox-Oberfläche. Bei mehreren Servern genügt der erste: Im Proxmox-Cluster zeigt jeder alle.</summary>
+        void ShowProxmox()
+        {
+            if (_ips.Count == 0) return;
+            var ip = _ips.First().Value;
+            var url = $"https://{ip}:8006";
+            _proxmox.Background = Tint(22);
+            _proxmox.Child = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new TextBlock { Text = "Proxmox ist erreichbar", FontWeight = FontWeights.SemiBold },
+                    new TextBlock { Text = url, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap },
+                    Ui.Hint((_ips.Count > 1 ? "Dort siehst du alle Server zusammen. " : "") +
+                            "Lege zuerst ein langes Passwort fest, die Oberfläche ist über das Internet erreichbar. Anmelden mit „root“ und „Linux PAM“. Die Warnung im Browser ist normal, Proxmox nutzt ein eigenes Zertifikat."),
+                    Ui.Row(
+                        Ui.Btn("Proxmox öffnen", "\uE8A7", (_, _) => Tools.OpenUrl(url)),
+                        Ui.Btn("Passwort festlegen …", "\uE8D7", (_, _) => Tools.OpenTerminal(new Config { Host = ip, User = "root", Key = AppState.Cfg.Key },
+                            "passwd && echo Fertig - Fenster kann geschlossen werden && sleep 5", "Proxmox-Passwort"), tip: "Öffnet ein Terminal auf dem Server. Beim Tippen ist nichts zu sehen.")),
+                },
+            };
+            _proxmox.Visibility = Visibility.Visible;
+            Animate(_proxmox, "Opacity", 1, 500, 0);
         }
 
         /// <summary>Symbol zu einer Beschriftung wie „Traefik“ oder „Local-Path-Speicher“.</summary>

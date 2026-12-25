@@ -122,7 +122,7 @@ func TestProvisionFromScratch(t *testing.T) {
 	if s.pinned != "ssh-ed25519 AAAAnewkey" {
 		t.Errorf("pinned key = %q", s.pinned)
 	}
-	if len(s.jobs) != 3 || f.count("DELETE /boot") != 1 || f.count("POST /reset") != 1 {
+	if len(s.jobs) != 4 || f.count("DELETE /boot") != 1 || f.count("POST /reset") != 1 {
 		t.Errorf("jobs = %v, calls = %v", s.jobs, f.calls)
 	}
 	for _, secret := range []string{"super-secret", "geheim", "PK_"} {
@@ -210,11 +210,11 @@ func TestProvisionResumes(t *testing.T) {
 	if _, err := p.Run(context.Background(), Request{Server: 7, Cluster: "lab"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.jobs) != 2 || f.count("POST /reset") != 0 {
+	if len(s.jobs) != 3 || f.count("POST /reset") != 0 {
 		t.Errorf("jobs = %v", s.jobs)
 	}
 	s.jobs = nil
-	if _, err := p.Run(context.Background(), Request{Server: 7, Cluster: "lab"}); err != nil || len(s.jobs) != 0 {
+	if _, err := p.Run(context.Background(), Request{Server: 7, Cluster: "lab"}); err != nil || len(s.jobs) != 1 || !strings.HasPrefix(s.jobs[0], "tune-") {
 		t.Errorf("finished server: err = %v, jobs = %v", err, s.jobs)
 	}
 }

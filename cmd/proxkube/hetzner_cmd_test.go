@@ -36,6 +36,7 @@ func fakeHetzner(t *testing.T) string {
 	fakeSSH := `#!/bin/bash
 in=$(cat)
 kh=$(printf '%s\n' "$@" | sed -n 's/^UserKnownHostsFile="\(.*\)"$/\1/p'); echo "192.0.2.7 ssh-ed25519 AAAAhost" > "$kh"
+case "$*" in *@@JOB*) printf 'done\n\n@@JOB rc=0 alive=0\n'; exit ;; esac
 case "$in" in
 *"token add"*) printf 'node=pve\nram=64000\ncores=12\npool=380\npin=` + strings.Repeat("a", 64) + `\n{"value":"token-secret"}\n' ;;
 *) printf 'kind=ours\nready=1\npve=1\nboot=x\n' ;;
