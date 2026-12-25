@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -18,7 +19,7 @@ func exportClusterSnapshot(cfg runtimeConfig, localPath string, onLine func(stri
 		dir = "/var/lib/etcd-backups"
 	}
 	snapName := fmt.Sprintf("migrate-%s.db", time.Now().UTC().Format("20060102-150405"))
-	snapPath := filepath.Join(dir, snapName)
+	snapPath := path.Join(dir, snapName) // on the node: never with the separator of this computer
 
 	onLine("→ Creating etcd snapshot on control-plane…")
 	if err := createEtcdSnapshot(cfg, onLine); err != nil {
@@ -34,7 +35,7 @@ func exportClusterSnapshot(cfg runtimeConfig, localPath string, onLine func(stri
 	}
 	remotePath := strings.TrimSpace(listOut)
 
-	onLine(fmt.Sprintf("→ Downloading %s → %s…", filepath.Base(remotePath), localPath))
+	onLine(fmt.Sprintf("→ Downloading %s → %s…", path.Base(remotePath), localPath))
 	b64out, err := vmSSH(cfg, cp1,
 		fmt.Sprintf("sudo base64 -w 0 %s", shellEscape(remotePath)))
 	if err != nil {
@@ -88,12 +89,12 @@ func importClusterSnapshot(cfg runtimeConfig, localPath string, onLine func(stri
 	if !strings.HasSuffix(snapName, ".db") {
 		snapName += ".db"
 	}
-	remotePath := filepath.Join(dir, snapName)
+	remotePath := path.Join(dir, snapName)
 
 	onLine(fmt.Sprintf("→ Uploading to %s on %s…", remotePath, cp1))
 	b64data := base64.StdEncoding.EncodeToString(data)
 	uploadCmd := fmt.Sprintf(
-		"sudo mkdir -p %s && echo %s | sudo base64 -d > %s && sudo chmod 600 %s",
+		"sudo mkdir -p %s && echo %s | base64 -d | sudo tee %s >/dev/null && sudo chmod 600 %s",
 		shellEscape(dir),
 		shellEscape(b64data),
 		shellEscape(remotePath),

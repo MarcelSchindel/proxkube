@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +32,20 @@ type SnapshotData struct {
 	Snapshots []SnapshotEntry
 }
 
+// remotePath joins a path on the Linux node. filepath.Join would use the
+// separator of this computer, a backslash on Windows.
+func remotePath(dir, name string) string { return path.Join(dir, name) }
+
+// strayPrefix starts the names of snapshots that proxkube on Windows used to
+// put into the home directory instead of the backup directory: the shell had
+// swallowed the backslashes of "\\var\\lib\\etcd-backups\\".
+const strayPrefix = "varlibetcd-backups"
+
+// rescueStrays is a shell snippet that moves such snapshots to where they belong.
+func rescueStrays(dir string) string {
+	return fmt.Sprintf(`for f in "$HOME"/%[1]setcd-snap-*.db; do if [ -f "$f" ]; then sudo mkdir -p %[2]s; sudo mv -n "$f" %[2]s/"${f##*/%[1]s}"; fi; done; `, strayPrefix, shellEscape(dir))
+}
+
 // GatherSnapshots lists snapshot files on the first control-plane node via SSH.
 func GatherSnapshots(cfg core.Config) (SnapshotData, error) {
 	cp1 := core.IncrementIPv4(cfg.CPIPStart, 0)
@@ -40,7 +54,7 @@ func GatherSnapshots(cfg core.Config) (SnapshotData, error) {
 		dir = "/var/lib/etcd-backups"
 	}
 
-	out, err := sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo ls -1 --time-style='+%%s' -l %s 2>/dev/null || true", dir))
+	out, err := sshpkg.VM(cfg, cp1, rescueStrays(dir)+fmt.Sprintf("sudo ls -1 --time-style='+%%s' -l %s 2>/dev/null || true", dir))
 	if err != nil {
 		return SnapshotData{}, fmt.Errorf("list snapshots on %s: %w", cp1, err)
 	}
@@ -84,7 +98,7 @@ func CreateSnapshot(cfg core.Config, onLine func(string)) error {
 		dir = "/var/lib/etcd-backups"
 	}
 	snapName := fmt.Sprintf("etcd-snap-%s.db", time.Now().UTC().Format("20060102-150405"))
-	snapPath := filepath.Join(dir, snapName)
+	snapPath := remotePath(dir, snapName)
 
 	onLine("→ Locating etcd pod…")
 	client, err := core.NewK8sClient(cfg)
@@ -155,9 +169,11 @@ func DeleteSnapshot(cfg core.Config, snapName string) error {
 	if !strings.HasSuffix(snapName, ".db") || strings.ContainsAny(snapName, "/\\") {
 		return fmt.Errorf("invalid snapshot name: %q", snapName)
 	}
-	path := filepath.Join(dir, snapName)
-	_, err := sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo rm -f %s", shellEscape(path)))
-	return err
+	file := shellEscape(remotePath(dir, snapName))
+	if _, err := sshpkg.VM(cfg, cp1, fmt.Sprintf("sudo test -f %s && sudo rm -f %s", file, file)); err != nil {
+		return fmt.Errorf("%s was not deleted: %w", snapName, err)
+	}
+	return nil
 }
 
 // RestoreSnapshot rolls the cluster state back to a previously-taken snapshot.
@@ -182,7 +198,7 @@ func RestoreSnapshot(cfg core.Config, snapName string, onLine func(string)) erro
 	if dir == "" {
 		dir = "/var/lib/etcd-backups"
 	}
-	snapPath := filepath.Join(dir, snapName)
+	snapPath := remotePath(dir, snapName)
 	ts := time.Now().UTC().Format("20060102-150405")
 
 	etcdImage, host, err := restoreProbe(cfg, cp1, snapPath, onLine)
@@ -216,7 +232,7 @@ func VerifySnapshot(cfg core.Config, snapName string, onLine func(string)) error
 		}
 		snapName = data.Snapshots[0].Name
 	}
-	etcdImage, _, err := restoreProbe(cfg, cp1, filepath.Join(data.BackupDir, snapName), onLine)
+	etcdImage, _, err := restoreProbe(cfg, cp1, remotePath(data.BackupDir, snapName), onLine)
 	if err != nil {
 		return err
 	}
@@ -243,7 +259,7 @@ func VerifySnapshot(cfg core.Config, snapName string, onLine func(string)) error
 		return fmt.Errorf("snapshot status: %w", err)
 	}
 	onLine("→ Test restore into " + target + " (live etcd untouched)…")
-	out, err = run("restore", "snapshot restore /backups/"+shellEscape(snapName)+" --data-dir /hosttmp/"+filepath.Base(target))
+	out, err = run("restore", "snapshot restore /backups/"+shellEscape(snapName)+" --data-dir /hosttmp/"+path.Base(target))
 	if err != nil {
 		for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 			onLine("  " + l)
