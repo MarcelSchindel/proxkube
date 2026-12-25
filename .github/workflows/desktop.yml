@@ -158,6 +158,22 @@ jobs:
           if ((Get-Content $res) -match '^FEHLER') { throw "Selbsttest: Seite mit Fehler" }
           if ((Test-Path $log) -and (Get-Content $log)) { throw "Selbsttest: fehler.log nicht leer" }
 
+      # Geplante Kündigung: die App muss die Windows-Aufgabe anlegen, und deren Aufruf muss sich ohne Fenster beenden
+      - name: Windows-Aufgabe für Kündigungen
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        run: |
+          $app = "$PWD\out\ProxkubeDesktop\ProxkubeDesktop.exe"
+          $p = Start-Process $app -ArgumentList '--hetzner-task-test' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Anlegen hängt" }
+          $t = Get-ScheduledTask -TaskName 'proxkube Hetzner-Kuendigung' -ErrorAction SilentlyContinue
+          if (-not $t) { Get-Content "$env:APPDATA\ProxkubeDesktop\fehler.log" -ErrorAction SilentlyContinue; throw "Aufgabe fehlt" }
+          $t.Actions; $t.Triggers | ForEach-Object { $_.Repetition.Interval }
+          if ($t.Actions[0].Execute -ne $app -or $t.Actions[0].Arguments -ne '--hetzner-due' -or -not $t.Settings.StartWhenAvailable) { throw "Aufgabe falsch" }
+          $p = Start-Process $app -ArgumentList '--hetzner-due' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Aufruf beendet sich nicht" }
+          Unregister-ScheduledTask -TaskName 'proxkube Hetzner-Kuendigung' -Confirm:$false
+
       # Jede Seite mit Beispieldaten fotografieren (Core/Demo.cs) – im PR sieht man so, was sich am Aussehen ändert
       - name: Screenshots
         if: github.event_name == 'pull_request'

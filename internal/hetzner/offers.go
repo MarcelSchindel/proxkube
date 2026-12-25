@@ -24,13 +24,19 @@ type Offer struct {
 	DiskCount   int      `json:"diskCount,omitempty"`
 	DiskGB      int      `json:"diskGB,omitempty"`
 	Location    string   `json:"location"`
+	Country     string   `json:"country"` // DE, FI or "" when unknown
 	Description []string `json:"description"`
 	// Monthly and Setup are the totals of server and IPv4 address.
 	Monthly     float64 `json:"monthly"`
 	Setup       float64 `json:"setup"`
-	Hourly      float64 `json:"hourly"`
+	Hourly      float64 `json:"hourly"` // server and IPv4 address, 0 = not billed by the hour
 	IPv4Monthly float64 `json:"ipv4Monthly"`
 	Currency    string  `json:"currency"`
+	Drives      string  `json:"drives"` // as Hetzner describes them
+	SSD         bool    `json:"ssd"`
+	// Confirm is what the user types to order: the name, or the offer number in
+	// the auction, where every server is called "Server Auction".
+	Confirm string `json:"confirm"`
 	// Unsuitable says why proxkube cannot use this server ("" = fine).
 	Unsuitable string `json:"unsuitable,omitempty"`
 }
@@ -152,6 +158,14 @@ func (p product) offers(market bool) []Offer {
 	if base.RAMGB == 0 {
 		base.RAMGB = ramFromText(p.Description)
 	}
+	base.Drives, base.SSD = drives(p.Description)
+	if base.Drives == "" && base.DiskCount > 0 {
+		base.Drives = fmt.Sprintf("%d x %d GB", base.DiskCount, base.DiskGB)
+	}
+	base.Confirm = base.Name
+	if market {
+		base.Confirm = base.ID
+	}
 	prices := p.Prices
 	if market {
 		prices = []locationPrice{{
@@ -162,7 +176,7 @@ func (p product) offers(market bool) []Offer {
 	out := make([]Offer, 0, len(prices))
 	for _, lp := range prices {
 		o := base
-		o.Location = lp.Location
+		o.Location, o.Country = lp.Location, country(lp.Location)
 		o.Unsuitable = p.unsuitable(o.RAMGB)
 		if err := o.addPrices(lp, p.Addons); err != nil && o.Unsuitable == "" {
 			o.Unsuitable = err.Error()
@@ -170,6 +184,45 @@ func (p product) offers(market bool) []Offer {
 		out = append(out, o)
 	}
 	return out
+}
+
+// country maps a Hetzner location ("FSN1", "HEL1-DC2") to its country.
+func country(location string) string {
+	switch l := strings.ToUpper(location); {
+	case strings.HasPrefix(l, "FSN"), strings.HasPrefix(l, "NBG"):
+		return "DE"
+	case strings.HasPrefix(l, "HEL"):
+		return "FI"
+	}
+	return ""
+}
+
+// Filter selects offers; zero values do not restrict anything.
+type Filter struct {
+	MinRAM, MaxPrice, MaxHourly float64
+	SSD, NoSetupFee             bool
+	Country                     string
+	Limit                       int
+}
+
+// Apply returns the usable offers that match, in their order.
+func (f Filter) Apply(list []Offer) []Offer {
+	out := []Offer{}
+	for _, o := range list {
+		if f.Limit > 0 && len(out) == f.Limit {
+			break
+		}
+		if o.Unsuitable == "" && f.priceFits(o) && float64(o.RAMGB) >= f.MinRAM && (!f.SSD || o.SSD) &&
+			(f.Country == "" || strings.EqualFold(f.Country, o.Country)) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+func (f Filter) priceFits(o Offer) bool {
+	return (f.MaxPrice == 0 || o.Monthly <= f.MaxPrice) && (!f.NoSetupFee || o.Setup == 0) &&
+		(f.MaxHourly == 0 || (o.Hourly > 0 && o.Hourly <= f.MaxHourly))
 }
 
 // addPrices fills the totals. A price that cannot be read makes the offer
@@ -191,8 +244,10 @@ func (o *Offer) addPrices(lp locationPrice, addons []addon) error {
 	o.IPv4Monthly = cents(num(ip.Price.Gross))
 	o.Monthly = cents(num(lp.Price.Gross) + num(ip.Price.Gross))
 	o.Setup = cents(num(lp.Setup.Gross) + num(ip.Setup.Gross))
-	if h, err := strconv.ParseFloat(lp.Price.HourlyGross, 64); err == nil {
-		o.Hourly = h
+	h, err := strconv.ParseFloat(lp.Price.HourlyGross, 64)
+	hip, errIP := strconv.ParseFloat(ip.Price.HourlyGross, 64)
+	if err == nil && errIP == nil {
+		o.Hourly = math.Round((h+hip)*1e4) / 1e4
 	}
 	if bad == nil && o.Monthly <= 0 {
 		bad = fmt.Errorf("price unknown")
@@ -240,6 +295,23 @@ func (p product) rescueDist() string {
 		}
 	}
 	return ""
+}
+
+var (
+	driveText = regexp.MustCompile(`(?i)\b(HDD|SSD|NVMe)\b`)
+	ssdText   = regexp.MustCompile(`(?i)\b(SSD|NVMe)\b`)
+)
+
+// drives returns the description lines about disks and whether one is an SSD.
+func drives(description []string) (text string, ssd bool) {
+	var out []string
+	for _, l := range description {
+		if driveText.MatchString(l) {
+			out = append(out, strings.TrimSpace(l))
+			ssd = ssd || ssdText.MatchString(l)
+		}
+	}
+	return strings.Join(out, " + "), ssd
 }
 
 var ramText = regexp.MustCompile(`(?i)(?:(\d+)\s*x\s*)?(\d+)\s*GB\s+(?:ECC\s+)?(?:reg\.?\s+)?(?:ECC\s+)?(?:DDR|RAM)`)

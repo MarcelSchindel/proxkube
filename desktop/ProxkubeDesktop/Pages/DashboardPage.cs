@@ -29,6 +29,7 @@ namespace ProxkubeDesktop.Pages
         readonly ProgressRing _ring = new() { Width = 20, Height = 20 };
         readonly TextBlock _stamp = new() { FontSize = 12, Foreground = Ui.Color(255, 0xCF, 0xCA, 0xFF), VerticalAlignment = VerticalAlignment.Center };
         readonly DispatcherTimerLike _auto;
+        readonly Border _costsCard;
 
         public DashboardPage()
         {
@@ -78,7 +79,11 @@ namespace ProxkubeDesktop.Pages
 
             _issuesCard = Ui.Card("Probleme & Lösungen", "Was gerade nicht stimmt, die wahrscheinliche Ursache und was hilft.", _issues);
             _issuesCard.Visibility = Visibility.Collapsed;
-            var page = new StackPanel { Spacing = 16, Padding = new Thickness(36, 28, 36, 28), Children = { hero, _warn, _issuesCard, _tiles, lists } };
+            _costsCard = Ui.Card("Hetzner-Kosten", "Geschätzt, läuft live mit. Klick öffnet die Hetzner-Seite.", new HetznerCostView());
+            _costsCard.Tapped += (_, _) => AppState.Window?.Navigate("hetzner");
+            HetznerCosts.Changed += ShowCosts;
+            ShowCosts();
+            var page = new StackPanel { Spacing = 16, Padding = new Thickness(36, 28, 36, 28), Children = { hero, _warn, _issuesCard, _tiles, _costsCard, lists } };
             Content = new ScrollViewer { Content = Ui.Center(page), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
             AppState.SnapshotChanged += Render;
@@ -93,8 +98,11 @@ namespace ProxkubeDesktop.Pages
         public void Shown()
         {
             if (!Demo.On && Pk.EngineOk && (AppState.Snapshot == null || DateTime.Now - AppState.SnapshotTime > TimeSpan.FromSeconds(30))) AppState.RefreshSnapshot();
+            HetznerCosts.Refresh(TimeSpan.FromMinutes(15));
             _auto.Start();
         }
+
+        void ShowCosts() => _costsCard.Visibility = HetznerCosts.Items.Any(i => !i.Ended) ? Visibility.Visible : Visibility.Collapsed;
 
         public void Hidden()
         {

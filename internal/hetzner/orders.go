@@ -24,19 +24,27 @@ const (
 
 // Record is one order this computer has sent.
 type Record struct {
-	Time        time.Time `json:"time"`
-	State       string    `json:"state"`
-	Market      bool      `json:"market"`
-	Product     string    `json:"product"`
-	Name        string    `json:"name"`
-	Location    string    `json:"location"`
-	Monthly     float64   `json:"monthly"`
-	Setup       float64   `json:"setup"`
-	Transaction string    `json:"transaction,omitempty"`
-	Status      string    `json:"status,omitempty"` // Robot: "in process", "ready", "cancelled"
-	Server      int       `json:"server,omitempty"`
-	IP          string    `json:"ip,omitempty"`
-	Provisioned bool      `json:"provisioned,omitempty"` // setup has run once; no longer "empty and new"
+	Time        time.Time  `json:"time"`
+	State       string     `json:"state"`
+	Market      bool       `json:"market"`
+	Product     string     `json:"product"`
+	Name        string     `json:"name"`
+	Location    string     `json:"location"`
+	Monthly     float64    `json:"monthly"`
+	Setup       float64    `json:"setup"`
+	Hourly      float64    `json:"hourly,omitempty"`
+	Currency    string     `json:"currency,omitempty"`
+	Ended       *time.Time `json:"ended,omitempty"` // first seen missing from the account
+	Transaction string     `json:"transaction,omitempty"`
+	Status      string     `json:"status,omitempty"` // Robot: "in process", "ready", "cancelled"
+	Server      int        `json:"server,omitempty"`
+	IP          string     `json:"ip,omitempty"`
+	Provisioned bool       `json:"provisioned,omitempty"` // setup has run once; no longer "empty and new"
+	// KeepHours > 0: cancel the server automatically that long after the delivery (or after the change).
+	KeepHours   float64    `json:"keepHours,omitempty"`
+	CancelAt    *time.Time `json:"cancelAt,omitempty"`
+	CancelDone  bool       `json:"cancelDone,omitempty"`
+	CancelError string     `json:"cancelError,omitempty"` // why the last attempt failed
 }
 
 // Transaction is Robot's view of an order.
@@ -57,14 +65,18 @@ type OrderRequest struct {
 	Market   bool
 	Product  string
 	Location string
-	// Confirm is the server name the user typed.
+	// Confirm is what the user typed: Offer.Confirm.
 	Confirm string
 	// Monthly and Setup are the totals the user was shown; a higher current price stops the order.
 	Monthly, Setup float64
+	// Hourly is checked as well when the user was shown it.
+	Hourly float64
 	// Test sends the order with test=true: Hetzner checks it but does not process it.
 	Test bool
 	// Another allows a second order while an earlier one is still being delivered.
-	Another   bool
+	Another bool
+	// KeepHours > 0 plans the cancellation that long after the delivery.
+	KeepHours float64
 	PublicKey string
 }
 
@@ -132,10 +144,14 @@ func (o *Orders) lock() (func(), error) {
 // check compares what the user agreed to with the current offer.
 func (r OrderRequest) check(cur Offer) error {
 	switch {
+	case r.KeepHours < 0 || r.KeepHours > MaxKeepHours:
+		return fmt.Errorf("the time until the cancellation must be between 0 and %d hours", MaxKeepHours)
 	case cur.Unsuitable != "":
 		return fmt.Errorf("%s cannot be used: %s", cur.Name, cur.Unsuitable)
-	case !sameName(r.Confirm, cur.Name):
-		return fmt.Errorf("confirmation does not match: the server is called %q", cur.Name)
+	case !sameName(strings.TrimPrefix(strings.TrimSpace(r.Confirm), "#"), cur.Confirm):
+		return fmt.Errorf("confirmation does not match: type %q", cur.Confirm)
+	case r.Hourly > 0 && cur.Hourly > r.Hourly+0.00004:
+		return fmt.Errorf("the hourly price has changed to %.4f (you agreed to %.4f) – nothing was ordered", cur.Hourly, r.Hourly)
 	case cur.Monthly > r.Monthly+0.004 || cur.Setup > r.Setup+0.004:
 		return fmt.Errorf("the price has changed: %.2f per month and %.2f setup (you agreed to %.2f and %.2f) – nothing was ordered",
 			cur.Monthly, cur.Setup, r.Monthly, r.Setup)
@@ -178,7 +194,7 @@ func (o *Orders) Place(ctx context.Context, r OrderRequest) (Record, error) {
 	}
 	rec := Record{
 		Time: o.Client.Now(), State: orderSending, Market: r.Market, Product: cur.ID, Name: cur.Name,
-		Location: cur.Location, Monthly: cur.Monthly, Setup: cur.Setup,
+		Location: cur.Location, Monthly: cur.Monthly, Setup: cur.Setup, Hourly: cur.Hourly, Currency: cur.Currency, KeepHours: r.KeepHours,
 	}
 	form := url.Values{"product_id": {cur.ID}, "authorized_key[]": {fp}, "dist": {"Rescue system"}, "addon[]": {ipv4Addon}}
 	if !r.Market {
@@ -204,6 +220,7 @@ func (o *Orders) Place(ctx context.Context, r OrderRequest) (Record, error) {
 	switch {
 	case sendErr == nil && t.ID != "":
 		rec.State, rec.Transaction, rec.Status, rec.Server, rec.IP = orderPlaced, t.ID, t.Status, t.Server, t.IP
+		rec.startKeepTime(o.Client.Now())
 	case errors.As(sendErr, &ae) && ae.Status/100 == 4:
 		rec.State = orderRejected
 	default:
@@ -309,6 +326,7 @@ func (l *Record) settle(list []Transaction, known map[string]bool, now time.Time
 		if lost || (l.Transaction != "" && t.ID == l.Transaction) {
 			known[t.ID] = true
 			l.State, l.Transaction, l.Status, l.Server, l.IP = orderPlaced, t.ID, t.Status, t.Server, t.IP
+			l.startKeepTime(now)
 			return
 		}
 	}

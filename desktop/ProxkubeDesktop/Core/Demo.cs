@@ -65,6 +65,7 @@ namespace ProxkubeDesktop.Core
                     .Select(p => new PodRow { Name = p, Ready = "1/1", Phase = "Running", Restarts = "0", Node = "homelab-cp-1" }).ToList(),
                 Addons = addons,
             };
+            HetznerCosts.ShowDemo();
             AppState.ShowDemo(snap);
 
             var topo = new Topology
@@ -110,7 +111,7 @@ namespace ProxkubeDesktop.Core
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
                     if (tag == "rent") await Task.Delay(600);   // erst nach dem Layout ist die Höhe bekannt
-                    if (tag == "rent" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, sv.ScrollableHeight, null, true);
+                    if (tag == "rent" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, Math.Min(700, sv.ScrollableHeight), null, true);
                     if (tag == "order") (w.Page as Pages.HetznerPage)?.ShowOrderDemo();
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
                     var bmp = new RenderTargetBitmap();

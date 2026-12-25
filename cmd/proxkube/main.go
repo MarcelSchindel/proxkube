@@ -263,7 +263,7 @@ Other:
   velero-check Test-restore a namespace from the newest Velero backup  --namespace <ns>
   uptime-kuma-sync Add Uptime Kuma monitors for addons that have none yet
   ha           High availability over several Proxmox hosts: discover | suggest | check | status | qdevice | test
-  hetzner      Turn a Hetzner dedicated server into a Proxmox host, or order one: servers | setup | offers | order | orders
+  hetzner      Turn a Hetzner dedicated server into a Proxmox host, or order one: servers | setup | offers | order | orders | costs
   app-catalog  App catalog and bundles as JSON (no cluster needed)
   app          Homelab apps: list | install <name> | deploy --image/--compose | login <name> | remove <name>
   addon-outdated Installed vs. newest chart version of every addon as JSON
