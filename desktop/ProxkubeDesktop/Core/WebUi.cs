@@ -24,6 +24,7 @@ namespace ProxkubeDesktop.Core
             ["authentik"] = ("authentik", "authentik-server", "/"),
             ["vault"] = ("vault", "vault-ui", "/ui/"),
             ["uptime-kuma"] = ("uptime-kuma", "uptime-kuma", "/"),
+            ["mobile"] = ("proxkube-mobile", "proxkube-mobile", "/"),
             ["homepage"] = ("homepage", "homepage", "/"),
             ["vaultwarden"] = ("vaultwarden", "vaultwarden", "/"),
             ["harbor"] = ("harbor", "harbor", "/"),

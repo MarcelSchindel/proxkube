@@ -25,6 +25,7 @@ func buildPostInstallDeps() *pi.Deps {
 		AddonIngressClass:            addonIngressClass,
 		UKPatchCoreDNS:               ukPatchCoreDNS,
 		VMSSh:                        vmSSH,
+		PVESSH:                       pveSSH,
 		ExecInPod:                    execInPod,
 		ExecInFirstPod:               execInFirstPod,
 		AddonChecks:                  addonChecks,

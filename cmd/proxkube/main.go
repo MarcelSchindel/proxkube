@@ -106,6 +106,7 @@ var cmdRegistry = map[string]cmdDef{
 	"velero-check":     {run: func(cfg runtimeConfig, _ string, args []string) error { return runVeleroCheck(cfg, args) }},
 	"node-join":        {run: func(cfg runtimeConfig, _ string, args []string) error { return runNodeJoin(cfg, args) }},
 	"uptime-kuma-sync": {run: func(cfg runtimeConfig, _ string, _ []string) error { return runUptimeKumaSync(cfg) }},
+	"mobile":           {run: func(cfg runtimeConfig, _ string, args []string) error { return runMobile(cfg, args) }},
 	"addon-deps":       {run: func(cfg runtimeConfig, _ string, _ []string) error { return runAddonDeps(cfg) }},
 }
 
@@ -241,6 +242,7 @@ Maintenance:
 
 Applications:
   addon      Manage addons  (install | remove | upgrade | values | list <addon> | expose <addon> <public|tailnet>)
+  mobile     iPhone app: address, QR code and access code  (new-code = log out all devices)
   vault      HashiCorp Vault bootstrap / unseal  (init [--export <file>] | unseal [--from <file>] | status | auto-unseal <enable|disable> [--schedule "*/1 * * * *"])
 
 GitOps:

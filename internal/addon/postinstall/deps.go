@@ -54,6 +54,9 @@ type Deps struct {
 	// VMSSh runs a command on a remote VM via SSH and returns stdout.
 	VMSSh func(cfg core.Config, ip, cmd string) (string, error)
 
+	// PVESSH runs a command on the Proxmox host via SSH and returns its output.
+	PVESSH func(cfg core.Config, cmd string) (string, error)
+
 	// ExecInPod runs a command in a specific pod and returns stdout, stderr, error.
 	ExecInPod func(cfg core.Config, ns, pod, container string, argv []string, stdin io.Reader) (string, string, error)
 

@@ -349,6 +349,8 @@ func ResolveProbe(name string, reachable func(svc, port, path string) *SvcProbe)
 		return reachable("argocd-server", "http", "/healthz")
 	case "uptime-kuma":
 		return reachable("uptime-kuma", "", "/")
+	case "mobile":
+		return reachable("proxkube-mobile", "http", "/healthz")
 	case "vaultwarden":
 		return reachable("vaultwarden", "http", "/alive")
 	}

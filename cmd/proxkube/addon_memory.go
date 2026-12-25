@@ -40,6 +40,7 @@ var addonMemoryMiB = map[string]int64{
 	"uptime-kuma":      200,
 	"traefik":          150,
 	"metallb":          150,
+	"mobile":           60,
 }
 
 // addonMemoryNeedMiB returns the estimate for this config (the small

@@ -602,6 +602,7 @@ namespace ProxkubeDesktop.Core
                 A("uptime-kuma", "Uptime Kuma", "Beobachtung", 20, "Statusseite, überwacht jedes Add-on", "status", true),
                 A("headlamp", "Headlamp", "Anwendungen", 21, "Kubernetes-Weboberfläche", "headlamp", true),
                 A("homepage", "Homepage", "Anwendungen", 22, "Startseite mit allen Add-on-Oberflächen", "home", true),
+                A("mobile", "proxkube Mobile", "Anwendungen", 23, "iPhone-App für den Home-Bildschirm: Status, Logs und Mitteilungen – braucht Tailscale"),
                 A("falco", "Falco", "Sicherheit", 0, "eBPF-Laufzeitschutz und Angriffserkennung"),
                 A("velero", "Velero", "Speicher", 0, "Backup von Cluster-Zustand und Volumes"),
                 A("kyverno", "Kyverno", "Sicherheit", 0, "Richtlinien prüfen und durchsetzen"),

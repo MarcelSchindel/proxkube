@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/MarcelSchindel/proxkube/internal/addon"
+	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 )
 
 // ─── dependency type aliases ──────────────────────────────────────────────────
@@ -154,6 +155,19 @@ func addonDeps(name string, cfg runtimeConfig) []addonDep {
 		return []addonDep{
 			{Addon: "longhorn", Reason: needsStorage + " for monitor configuration and history", Severity: depWarn},
 			{Addon: "traefik", Reason: needsIngress + " to expose the status page", Severity: depWarn},
+		}
+
+	// ── mobile ─────────────────────────────────────────────────────────────
+	case "mobile":
+		if pi.MobileUsesDomain(cfg) {
+			return []addonDep{
+				{Addon: "traefik", Reason: needsIngress + " to publish the app on your domain", Severity: depHard},
+				{Addon: "authentik", Reason: "Login in front of the app (MOBILE_ACCESS=domain)", Severity: depHard},
+			}
+		}
+		return []addonDep{
+			{Addon: "tailscale", Reason: "The app is only published inside your tailnet (or set MOBILE_ACCESS=domain)", Severity: depHard},
+			{Addon: "metrics-server", Reason: "CPU and memory usage of the nodes", Severity: depWarn},
 		}
 
 	// ── metallb ────────────────────────────────────────────────────────────

@@ -655,6 +655,8 @@ func addonEmoji(name string) string {
 		return "⏱"
 	case "headlamp":
 		return "🖥"
+	case "mobile":
+		return "📱"
 	case "homepage":
 		return "🏠"
 	default:
@@ -683,7 +685,7 @@ func addonCategory(name string) string {
 		return "Observability"
 	case "gitea", "argocd", "flux", "woodpecker", "renovate":
 		return "GitOps & Dev"
-	case "harbor", "vaultwarden", "headlamp", "homepage":
+	case "harbor", "vaultwarden", "headlamp", "homepage", "mobile":
 		return "Apps"
 	default:
 		return ""

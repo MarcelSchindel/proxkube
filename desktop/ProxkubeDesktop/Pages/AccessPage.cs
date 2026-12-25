@@ -24,7 +24,7 @@ namespace ProxkubeDesktop.Pages
         {
             ("Headlamp", "headlamp"), ("ArgoCD", "argocd"), ("Grafana", "monitoring"), ("Longhorn", "longhorn"), ("Gitea", "gitea"),
             ("Woodpecker", "woodpecker"), ("Harbor", "harbor"), ("Vaultwarden", "vaultwarden"), ("Vault", "vault"), ("Authentik", "authentik"),
-            ("Hubble", "hubble-ui"), ("Uptime", "uptime-kuma"), ("Traefik", "traefik"),
+            ("Hubble", "hubble-ui"), ("Uptime", "uptime-kuma"), ("Traefik", "traefik"), ("proxkube Mobile", "mobile"),
         };
 
         public AccessPage()

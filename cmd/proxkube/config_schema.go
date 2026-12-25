@@ -345,6 +345,15 @@ var configGroups = []cfgGroup{
 		},
 	},
 	{
+		Title: "PROXKUBE MOBILE",
+		Fields: []cfgFieldDef{
+			{Key: "ADDON_MOBILE", Type: cfgBool, Label: "Enable iPhone app", Desc: "Web app for the home screen: cluster and Proxmox status with notifications"},
+			{Key: "MOBILE_ACCESS", Type: cfgString, Label: "Access", Desc: "tailscale (default, only inside your tailnet) or domain (app.<domain> behind Authentik)"},
+			{Key: "MOBILE_HOSTNAME", Type: cfgString, Label: "Tailnet name", Desc: "default: proxkube → https://proxkube.<tailnet>.ts.net"},
+			{Key: "MOBILE_ACTIONS", Type: cfgBool, Label: "Allow actions", Desc: "Restart apps and create VM snapshots from the phone (default: read-only)"},
+		},
+	},
+	{
 		Title: "UPTIME KUMA",
 		Fields: []cfgFieldDef{
 			{Key: "ADDON_UPTIME_KUMA", Type: cfgBool, Label: "Enable Uptime Kuma", Desc: "Self-hosted uptime / status monitoring"},
