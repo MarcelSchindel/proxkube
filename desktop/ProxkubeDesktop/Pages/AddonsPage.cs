@@ -136,6 +136,7 @@ namespace ProxkubeDesktop.Pages
                 if (r.Name == "uptime-kuma")
                     actions.Children.Add(Icon("\uE9D9", "Monitore abgleichen: für jedes installierte Add-on einen Monitor anlegen (vorhandene bleiben)",
                         () => Run("Uptime Kuma: Monitore abgleichen", "uptime-kuma-sync", refreshAfter: false), !busy));
+                if (r.Name == "mobile") actions.Children.Add(Icon("\uED14", "QR-Code fürs iPhone", () => MobileQr.Show(XamlRoot)));
                 if (WithLogs.Contains(r.Name)) actions.Children.Add(Icon("", "Logs", () => AppState.Window?.Navigate("logs", r.Name)));
                 if (r.Exposable)
                 {
@@ -281,7 +282,11 @@ namespace ProxkubeDesktop.Pages
             var snap = await ConfirmWithSnapshot($"{r.Label} installieren", $"{r.Label} ({r.Description}) im Cluster installieren?", "Installieren", r.Name);
             if (snap == null) return;
             RunSteps($"{r.Label} installieren", WithSnapshot(snap, Pk.JobStep($"{r.Label} installieren", "addon", $"addon install {r.Name}")),
-                ok => { if (!ok) OfferRollback(snap, $"Die Installation von {r.Label}"); });
+                ok =>
+                {
+                    if (!ok) OfferRollback(snap, $"Die Installation von {r.Label}");
+                    else if (r.Name == "mobile") MobileQr.Show(XamlRoot);
+                });
         }
 
         /// <summary>Neu installieren (helm upgrade --install) mit allen erzeugten und den eigenen Werten.</summary>

@@ -159,6 +159,7 @@ namespace ProxkubeDesktop.Pages
                     catch (Exception ex) { AppState.Toast($"{title}: {ex.Message}", InfoBarSeverity.Error); }
                 }, true));
             }
+            if (addon == "mobile") body.Children.Add(Ui.Btn("QR-Code fürs iPhone", "\uED14", (_, _) => MobileQr.Show(XamlRoot)));
             return Ui.Card(title, null, body);
         }
     }
