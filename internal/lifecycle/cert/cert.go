@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -195,7 +196,7 @@ func refreshKubeconfigs(cfg core.Config, onLine func(string)) error {
 	if err != nil {
 		return err
 	}
-	local := core.ExpandHome(strings.TrimSpace(cfg.KubeconfigPath))
+	local := filepath.FromSlash(core.ExpandHome(strings.TrimSpace(cfg.KubeconfigPath)))
 	old, err := os.ReadFile(local)
 	if err != nil {
 		return err
@@ -345,7 +346,7 @@ func bounceLonghornInstanceManagers(cfg core.Config, onLine func(string)) {
 			continue
 		}
 		onLine(fmt.Sprintf("  → %s (on %s)", pod, node))
-		if bad := waitVolumesHealthy(cfg, 10*time.Minute); bad != "" {
+		if bad := waitVolumesHealthy(cfg, 10*time.Minute, onLine); bad != "" {
 			onLine("    ⚠ stopped here, these volumes do not have all their copies yet: " + bad)
 			return
 		}
@@ -369,16 +370,21 @@ func bounceLonghornInstanceManagers(cfg core.Config, onLine func(string)) {
 // waitVolumesHealthy waits until all volumes in use have all their copies.
 // Restarting the next node earlier could take the last good copy away. It
 // returns the volumes that are still incomplete.
-func waitVolumesHealthy(cfg core.Config, timeout time.Duration) string {
+func waitVolumesHealthy(cfg core.Config, timeout time.Duration, onLine func(string)) string {
+	said := ""
 	for deadline := time.Now().Add(timeout); ; time.Sleep(5 * time.Second) {
 		out, err := kctl.Run(cfg, "-n", "longhorn-system", "get", "volumes.longhorn.io", "--no-headers", "-o",
-			"custom-columns=N:.metadata.name,S:.status.state,R:.status.robustness")
+			"custom-columns=N:.metadata.name,S:.status.state,R:.status.robustness,NS:.status.kubernetesStatus.namespace,PVC:.status.kubernetesStatus.pvcName")
 		bad := incompleteVolumes(out)
 		if err != nil {
 			bad = "unknown (" + strings.TrimSpace(out) + ")"
 		}
 		if bad == "" || time.Now().After(deadline) {
 			return bad
+		}
+		if bad != said {
+			onLine("    … waiting for all copies of: " + bad)
+			said = bad
 		}
 	}
 }
@@ -387,7 +393,11 @@ func incompleteVolumes(out string) string {
 	var bad []string
 	for _, l := range strings.Split(out, "\n") {
 		if f := strings.Fields(l); len(f) >= 2 && f[1] != "detached" && (len(f) < 3 || f[2] != "healthy") {
-			bad = append(bad, f[0])
+			name := f[0]
+			if len(f) >= 5 && f[4] != "<none>" {
+				name = f[3] + "/" + f[4]
+			}
+			bad = append(bad, name)
 		}
 	}
 	return strings.Join(bad, ", ")

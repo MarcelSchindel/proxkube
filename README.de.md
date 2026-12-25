@@ -26,7 +26,8 @@ Du bedienst es als Windows-App, im Terminal oder vom iPhone aus.
 
 > [!NOTE]
 > **Stand Dezember 2026:** proxkube hat einen hochverfügbaren Cluster auf drei gemieteten Hetzner-Servern eingerichtet. Er hat alle sechs nachgespielten Ausfälle überstanden: einen Load-Balancer, eine Control-Plane, einen Worker und nacheinander alle Cluster-VMs jedes Servers. Die Kubernetes-API war höchstens 12 Sekunden weg, eine Test-App war nach 53 bis 80 Sekunden umgezogen.
-> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps und das Zurücksetzen auf eine Sicherung bei drei Control-Planes sind bisher nur in der Simulation geprüft.
+> Auch das Zurücksetzen auf eine Sicherung und das Erneuern der Zertifikate, eine Control-Plane nach der anderen, haben dort geklappt.
+> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps und Sicherungen mit Velero sind bisher nur in der Simulation geprüft.
 
 ## Was es kann
 
