@@ -126,6 +126,7 @@ namespace ProxkubeDesktop.Core
                 """@@EV {"t":"vm","name":"hetzner-worker-1","node":"pve","state":"prepared","ip":"10.10.10.210"}""", """@@EV {"t":"vm","name":"hetzner-worker-2","node":"pve","state":"started","ip":"10.10.10.211"}""",
             };
             if (tag == "vms") return cluster;
+            server.Add("""@@EV {"t":"server","id":"ready"}""");
             server.AddRange(cluster);
             server.AddRange(new[] { ">>> Traefik installieren", ">>> Homepage installieren", ">>> Uptime Kuma installieren" });
             return server.ToArray();
