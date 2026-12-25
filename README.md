@@ -63,11 +63,11 @@ export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'   # Robot → S
 proxkube hetzner servers                                  # what you already rent
 proxkube hetzner setup --server 1234567 --install         # ERASES it: Debian 13, Proxmox VE 9, cluster
 
-proxkube hetzner offers --auction --min-ram 64 --max-price 60
+proxkube hetzner offers --auction --min-ram 64 --ssd
 proxkube hetzner order --auction --product 2781001        # test only; --buy orders for real
 ```
 
-An order is sent once, after you have seen the price and typed the server name. The server costs money until you cancel it in Robot; `proxkube destroy` only deletes the cluster. Ports 80, 443 and 6443 of the public address lead to the cluster, SSH accepts keys only. Not yet tested on a wide range of servers.
+An order is sent once, after you have seen the price and typed the server name (the offer number in the auction). The server costs money until you cancel it in Robot; `proxkube destroy` only deletes the cluster. Ports 80, 443 and 6443 of the public address lead to the cluster, SSH accepts keys only. Not yet tested on a wide range of servers.
 
 ## Requirements
 

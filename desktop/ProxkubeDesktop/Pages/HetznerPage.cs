@@ -20,8 +20,12 @@ namespace ProxkubeDesktop.Pages
 
         sealed record Server(int Number, string Name, string Ip, string Product, string Dc, string Status, bool Cancelled, string PaidUntil);
 
-        sealed record Offer(string Id, bool Market, string Name, string Cpu, int Ram, int DiskCount, int DiskGb, string Location,
-                            string[] Description, double Monthly, double Setup, double Hourly, double Ipv4, string Currency);
+        sealed record Offer(string Id, bool Market, string Name, string Cpu, int Ram, string Drives, bool Ssd, string Location,
+                            string[] Description, double Monthly, double Setup, double Hourly, double Ipv4, string Currency, string Confirm)
+        {
+            /// <summary>In der Börse heißen alle Server „Server Auction“ – dort unterscheidet sie nur die Nummer.</summary>
+            public string Title => Market ? $"{Cpu} · #{Id}" : Name;
+        }
 
         readonly TextBox _user = Ui.Input("Webservice-Benutzer", "", "#ws+…", 220);
         readonly PasswordBox _password = new() { Header = "Webservice-Passwort", Width = 240, PasswordRevealMode = PasswordRevealMode.Peek };
@@ -30,7 +34,10 @@ namespace ProxkubeDesktop.Pages
         readonly StackPanel _servers = new() { Spacing = 8 };
         readonly ComboBox _kind = Ui.Combo("Angebot", new[] { "Serverbörse (gebraucht, stundengenau)", "Neue Server" }, 0, 330);
         readonly NumberBox _ram = Ui.Number("RAM ab (GB)", 64, 16, 2048, 130);
-        readonly NumberBox _price = Ui.Number("Preis bis (pro Monat)", 80, 1, 5000, 170);
+        readonly NumberBox _price = Ui.Number("Preis bis (pro Stunde)", double.NaN, 0, 100, 190);
+        readonly ComboBox _country = Ui.Combo("Standort", new[] { "Alle Standorte", "Deutschland", "Finnland" }, 0, 170);
+        readonly CheckBox _ssd = new() { Content = "Nur mit SSD", IsChecked = true };
+        readonly CheckBox _noSetup = new() { Content = "Ohne Einrichtungsgebühr" };
         readonly StackPanel _offers = new() { Spacing = 8 };
         readonly StackPanel _orders = new() { Spacing = 8 };
         bool _calling;
@@ -54,12 +61,19 @@ namespace ProxkubeDesktop.Pages
                 _servers));
 
             Add(Ui.Card("3 · Server mieten",
-                "Preise pro Monat inklusive IPv4-Adresse und Mehrwertsteuer, so wie Hetzner sie für dein Konto meldet. Cloud-Server fehlen, weil Proxmox dort keine VMs starten kann.",
-                Ui.Inline(_kind, _ram, _price),
+                "Preise inklusive IPv4-Adresse und Mehrwertsteuer, so wie Hetzner sie für dein Konto meldet. Auf Festplatten (HDD) läuft Kubernetes spürbar langsamer. Cloud-Server fehlen, weil Proxmox dort keine VMs starten kann.",
+                Ui.Inline(_kind, _country, _ram, _price),
+                Ui.Inline(_ssd, _noSetup),
                 Act("Angebote suchen", "\uE721", Search),
                 _offers));
 
-            Add(Ui.Card("4 · Bestellungen",
+            _price.PlaceholderText = "egal";
+            _price.SmallChange = 0.01;
+            Add(Ui.Card("4 · Laufende Kosten",
+                "Geschätzt aus den bestätigten Preisen und der Zeit seit der Bestellung, inklusive Mehrwertsteuer. Es zählt die Rechnung von Hetzner.",
+                new HetznerCostView()));
+
+            Add(Ui.Card("5 · Bestellungen",
                 "Bestellungen von diesem PC. Ein Server kostet Geld, bis du ihn in Robot kündigst. Den Cluster zu löschen reicht nicht.",
                 Ui.Row(
                     Act("Aktualisieren", "\uE72C", LoadOrders),
@@ -71,6 +85,7 @@ namespace ProxkubeDesktop.Pages
         {
             base.Shown();
             if (Demo.On) { ShowDemo(); return; }
+            HetznerCosts.Refresh(TimeSpan.FromMinutes(5));
             if (_user.Text.Length == 0 && Login() is { } l) _user.Text = l["HETZNER_ROBOT_USER"];
             _password.PlaceholderText = Login() != null ? "gespeichert" : "";
             if (_loginState.Text.Length == 0) State(Login() != null ? "Zugang gespeichert." : "Noch kein Zugang gespeichert.", Res.TextSecondary);
@@ -81,7 +96,7 @@ namespace ProxkubeDesktop.Pages
         // ── Engine ──────────────────────────────────────────────────────────────
 
         /// <summary>Zugang für die Engine – nur als Umgebungsvariable ihres Prozesses, nie auf der Befehlszeile.</summary>
-        static Dictionary<string, string> Login()
+        internal static Dictionary<string, string> Login()
         {
             try
             {
@@ -118,7 +133,7 @@ namespace ProxkubeDesktop.Pages
         }
 
         /// <summary>Abfragen brauchen keine Cluster-Konfiguration; so liest die Engine auch keine.</summary>
-        static string EmptyConfig => Path.Combine(Config.Dir, "hetzner-none.env");
+        internal static string EmptyConfig => Path.Combine(Config.Dir, "hetzner-none.env");
 
         static void Fail(StackPanel target, string message) =>
             target.Children.Add(new TextBlock { Text = Lang.FromEngine(message.StartsWith("proxkube: ") ? message["proxkube: ".Length..] : message), Foreground = Res.Err, TextWrapping = TextWrapping.Wrap });
@@ -266,38 +281,55 @@ namespace ProxkubeDesktop.Pages
         // ── 3 · Mieten ──────────────────────────────────────────────────────────
 
         static string Num(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
-        static string Money(double v, string cur) => v.ToString("0.00", CultureInfo.CurrentCulture) + (cur == "EUR" ? " €" : cur.Length > 0 ? " " + cur : "");
+        static string Money(double v, string cur) => HetznerCosts.Money(v, cur);
 
         async void Search()
         {
             var ram = double.IsNaN(_ram.Value) ? 16 : _ram.Value;
             var max = double.IsNaN(_price.Value) ? 0 : _price.Value;
             var market = _kind.SelectedIndex == 0;
-            if (await Call($"offers {(market ? "--auction " : "")}--min-ram {Num(ram)} --max-price {Num(max)} --limit 15", _offers) is { } list) ShowOffers(list);
+            if (await Call($"offers {(market ? "--auction " : "")}--min-ram {Num(ram)} --max-hourly {max.ToString("0.####", CultureInfo.InvariantCulture)}{(_ssd.IsChecked == true ? " --ssd" : "")}{(_noSetup.IsChecked == true ? " --no-setup-fee" : "")}{new[] { "", " --country DE", " --country FI" }[Math.Max(0, _country.SelectedIndex)]} --limit 25", _offers) is { } list) ShowOffers(list);
         }
 
         void ShowOffers(JsonElement list)
         {
             var all = list.EnumerateArray().Select(e => new Offer(S(e, "id"), B(e, "market"), S(e, "name"), S(e, "cpu"), (int)D(e, "ramGB"),
-                (int)D(e, "diskCount"), (int)D(e, "diskGB"), S(e, "location"),
+                S(e, "drives"), B(e, "ssd"), S(e, "location"),
                 e.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.Array ? d.EnumerateArray().Select(x => x.GetString() ?? "").ToArray() : Array.Empty<string>(),
-                D(e, "monthly"), D(e, "setup"), D(e, "hourly"), D(e, "ipv4Monthly"), S(e, "currency"))).ToList();
-            if (all.Count == 0) _offers.Children.Add(Ui.Hint("Kein passendes Angebot. Preis erhöhen oder weniger RAM wählen."));
+                D(e, "monthly"), D(e, "setup"), D(e, "hourly"), D(e, "ipv4Monthly"), S(e, "currency"), S(e, "confirm"))).ToList();
+            if (all.Count == 0) _offers.Children.Add(Ui.Hint("Kein passendes Angebot. Preis erhöhen, weniger RAM wählen oder HDD zulassen."));
             foreach (var o in all)
             {
                 var price = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                price.Children.Add(Ui.Strong(Money(o.Monthly, o.Currency)));
-                price.Children.Add(Ui.Hint(o.Setup > 0 ? $"+ {Money(o.Setup, o.Currency)} einmalig" : "keine Einrichtungsgebühr"));
-                _offers.Children.Add(RowCard($"{o.Name} · {o.Ram} GB RAM", string.Join(" · ", Details(o)), price, Act("Bestellen …", "\uE7BF", () => Order(o))));
+                price.Children.Add(Ui.Strong(o.Hourly > 0 ? $"{Hour(o)} pro Stunde" : $"{Money(o.Monthly, o.Currency)} pro Monat"));
+                if (o.Hourly > 0) price.Children.Add(Ui.Hint($"{Money(o.Monthly, o.Currency)} pro Monat"));
+                price.Children.Add(new TextBlock
+                {
+                    Text = o.Setup > 0 ? $"+ {Money(o.Setup, o.Currency)} Einrichtung" : "keine Einrichtungsgebühr",
+                    Foreground = o.Setup > 0 ? Res.Warn : Res.Ok, FontSize = 12.5,
+                });
+                _offers.Children.Add(RowCard($"{o.Title} · {o.Ram} GB RAM", string.Join(" · ", Details(o)), price,
+                    Ui.Btn("Ansehen", "\uE8A7", (_, _) => Tools.OpenUrl(OfferUrl(o)), tip: "Dieses Angebot auf der Hetzner-Seite öffnen"),
+                    Act("Bestellen …", "\uE7BF", () => Order(o))));
             }
         }
 
+        /// <summary>Angebot auf der Hetzner-Seite: in der Börse über die Nummer gesucht, sonst die Produktseite des Modells.</summary>
+        static string OfferUrl(Offer o)
+        {
+            var site = "https://www.hetzner.com/" + (Lang.En ? "" : "de/");
+            if (o.Market) return site + "sb/?freetext=" + Uri.EscapeDataString(o.Id);
+            var model = System.Text.RegularExpressions.Regex.Match(o.Id, "^[A-Za-z]{2,3}[0-9]{2,3}");
+            return site + "dedicated-rootserver/" + (model.Success ? model.Value.ToLowerInvariant() + "/" : "");
+        }
+
+        static string Hour(Offer o) => o.Hourly.ToString("0.000", CultureInfo.CurrentCulture) + (o.Currency == "EUR" ? " €" : " " + o.Currency);
+
         static IEnumerable<string> Details(Offer o)
         {
-            yield return o.Cpu;
-            if (o.DiskCount > 0) yield return $"{o.DiskCount} × {o.DiskGb} GB";
-            else foreach (var d in o.Description.Skip(1).Where(d => d.Contains("SSD") || d.Contains("HDD") || d.Contains("NVMe"))) yield return d;
-            yield return o.Location;
+            if (!o.Market) yield return o.Cpu;
+            if (o.Drives.Length > 0) yield return o.Drives;
+            yield return HetznerCosts.Place(o.Location);
         }
 
         async void Order(Offer o)
@@ -306,7 +338,7 @@ namespace ProxkubeDesktop.Pages
             var test = new RadioButton { Content = "Nur testen: Hetzner prüft die Bestellung, es entstehen keine Kosten", IsChecked = true, GroupName = "order" };
             var real = new RadioButton { Content = "Zahlungspflichtig bestellen", GroupName = "order" };
             var auto = new CheckBox { Content = $"Danach automatisch als Cluster „{_name.Text.Trim()}“ einrichten", IsChecked = o.Market, IsEnabled = false };
-            var typed = new TextBox { Header = $"Zur Bestätigung \"{o.Name}\" eingeben" };
+            var typed = new TextBox { Header = o.Market ? $"Zur Bestätigung die Angebotsnummer {o.Confirm} eingeben" : $"Zur Bestätigung \"{o.Confirm}\" eingeben" };
             var dlg = new ContentDialog
             {
                 RequestedTheme = Res.Theme,
@@ -318,11 +350,13 @@ namespace ProxkubeDesktop.Pages
                         Spacing = 12, MaxWidth = 480,
                         Children =
                         {
-                            Ui.Strong($"{o.Name} in {o.Location}"),
+                            Ui.Strong(o.Title),
+                            Ui.Hint(HetznerCosts.Place(o.Location)),
                             new TextBlock { Text = string.Join("\n", o.Description), TextWrapping = TextWrapping.Wrap },
-                            Ui.Strong($"{Money(o.Monthly, o.Currency)} pro Monat, {Money(o.Setup, o.Currency)} einmalig"),
+                            Ui.Strong((o.Hourly > 0 ? $"{Hour(o)} pro Stunde · " : "") + $"{Money(o.Monthly, o.Currency)} pro Monat"),
+                            Ui.Strong(o.Setup > 0 ? $"Dazu einmalig {Money(o.Setup, o.Currency)} Einrichtungsgebühr" : "Keine Einrichtungsgebühr"),
                             Ui.Hint($"Inklusive Mehrwertsteuer und IPv4-Adresse ({Money(o.Ipv4, o.Currency)} pro Monat). Der Server kostet Geld, bis du ihn in Robot kündigst." +
-                                    (o.Market ? " Server aus der Börse rechnet Hetzner stundengenau ab." : " Die Einrichtungsgebühr fällt auch bei sofortiger Kündigung an.")),
+                                    (o.Market ? " Server aus der Börse rechnet Hetzner stundengenau ab." : o.Setup > 0 ? " Die Einrichtungsgebühr fällt auch bei sofortiger Kündigung an." : "")),
                             test, real, auto,
                             Ui.Hint("Die Lieferung kann Minuten oder Tage dauern. Solange proxkube darauf wartet, sind andere Aktionen in der App gesperrt."),
                             typed,
@@ -337,29 +371,30 @@ namespace ProxkubeDesktop.Pages
             };
             void Update()
             {
-                dlg.IsPrimaryButtonEnabled = typed.Text.Trim() == o.Name;
+                dlg.IsPrimaryButtonEnabled = typed.Text.Trim().TrimStart('#') == o.Confirm;
                 dlg.PrimaryButtonText = Lang.T(real.IsChecked == true ? "Zahlungspflichtig bestellen" : "Test senden");
                 auto.IsEnabled = real.IsChecked == true;
             }
             typed.TextChanged += (_, _) => Update();
             real.Checked += (_, _) => Update();
             test.Checked += (_, _) => Update();
-            if (await dlg.ShowAsync() != ContentDialogResult.Primary || typed.Text.Trim() != o.Name) return;
+            if (await dlg.ShowAsync() != ContentDialogResult.Primary || typed.Text.Trim().TrimStart('#') != o.Confirm) return;
             var buy = real.IsChecked == true;
 
             // Genau ein Aufruf. Bleibt die Antwort aus, merkt sich die Engine das und nimmt keine weitere Bestellung an.
-            var res = await Call($"order --product \"{o.Id}\" {(o.Market ? "--auction " : $"--location \"{o.Location}\" ")}--confirm \"{o.Name}\" " +
+            var res = await Call($"order --product \"{o.Id}\" {(o.Market ? "--auction " : $"--location \"{o.Location}\" ")}--confirm \"{o.Confirm}\" --hourly-price {o.Hourly.ToString("0.####", CultureInfo.InvariantCulture)} " +
                                  $"--price {Num(o.Monthly)} --setup-price {Num(o.Setup)}{(buy ? " --buy" : "")} --key \"{AppState.Cfg.Key.Replace("\\", "/")}\"", _orders);
             if (res is not { } r) return;
             if (!buy)
             {
-                _orders.Children.Add(new TextBlock { Text = $"✓ Test bestanden: Hetzner würde die Bestellung von {o.Name} annehmen. Es wurde nichts gekauft.", Foreground = Res.Ok, TextWrapping = TextWrapping.Wrap });
+                _orders.Children.Add(new TextBlock { Text = $"✓ Test bestanden: Hetzner würde die Bestellung von {o.Title} annehmen. Es wurde nichts gekauft.", Foreground = Res.Ok, TextWrapping = TextWrapping.Wrap });
                 return;
             }
-            AppState.AddHistory($"Hetzner-Server {o.Name} bestellt", true);
-            AppState.Toast($"{o.Name} ist bestellt.", InfoBarSeverity.Success);
+            AppState.AddHistory($"Hetzner-Server {o.Title} bestellt", true);
+            AppState.Toast($"{o.Title} ist bestellt.", InfoBarSeverity.Success);
             var id = S(r, "transaction");
             ShowOrder(r);
+            HetznerCosts.Refresh(TimeSpan.Zero);
             if (auto.IsChecked == true && Pk.SafeId(id)) StartSetup(path, "--order " + id);
         }
 
@@ -385,13 +420,13 @@ namespace ProxkubeDesktop.Pages
             };
             var b = Act("Einrichten", "\uE768", () => { if (ClusterFile(server, out var path)) StartSetup(path, "--order " + id); });
             b.Visibility = state == "placed" && status != "cancelled" && !B(r, "provisioned") && Pk.SafeId(id) ? Visibility.Visible : Visibility.Collapsed;
-            _orders.Children.Add(RowCard($"{S(r, "name")} · {S(r, "location")}", text + (id.Length > 0 ? $" · {id}" : ""), b));
+            _orders.Children.Add(RowCard($"{S(r, "name")} #{S(r, "product")} · {HetznerCosts.Place(S(r, "location"))}", text + (id.Length > 0 ? $" · {id}" : ""), b));
         }
 
         /// <summary>Bestellfenster mit Beispielangebot (Screenshots).</summary>
         internal void ShowOrderDemo() =>
-            Order(new Offer("2781001", true, "SB43", "AMD Ryzen 5 3600", 64, 2, 512, "FSN1-DC14",
-                new[] { "AMD Ryzen 5 3600", "4x RAM 16384 MB DDR4", "2x SSD M.2 NVMe 512 GB" }, 44.62, 0, 0.07, 2.02, "EUR"));
+            Order(new Offer("3140446", true, "Server Auction", "AMD Ryzen 5 3600", 64, "2x SSD M.2 NVMe 512 GB", true, "FSN1-DC14",
+                new[] { "AMD Ryzen 5 3600", "4x RAM 16384 MB DDR4", "2x SSD M.2 NVMe 512 GB" }, 44.62, 0, 0.0715, 2.02, "EUR", "3140446"));
 
         void ShowDemo()
         {
@@ -400,8 +435,8 @@ namespace ProxkubeDesktop.Pages
             State("✓ Verbunden.", Res.Ok);
             ShowServers(JsonDocument.Parse("""[{"server_number":2345678,"server_name":"homelab-fsn","server_ip":"203.0.113.24","product":"AX42","dc":"FSN1-DC18","status":"ready"}]""").RootElement);
             ShowOffers(JsonDocument.Parse("""
-                [{"id":"2781001","market":true,"name":"SB43","cpu":"AMD Ryzen 5 3600","ramGB":64,"diskCount":2,"diskGB":512,"location":"FSN1-DC14","description":[],"monthly":44.62,"setup":0,"currency":"EUR"},
-                 {"id":"2781002","market":true,"name":"SB57","cpu":"Intel Xeon E-2276G","ramGB":128,"diskCount":2,"diskGB":960,"location":"HEL1-DC2","description":[],"monthly":58.90,"setup":0,"currency":"EUR"}]
+                [{"id":"3140446","market":true,"name":"Server Auction","cpu":"AMD Ryzen 5 3600","ramGB":64,"drives":"2x SSD M.2 NVMe 512 GB","ssd":true,"hourly":0.0715,"confirm":"3140446","location":"FSN1-DC14","description":[],"monthly":44.62,"setup":0,"currency":"EUR"},
+                 {"id":"3140466","market":true,"name":"Server Auction","cpu":"Intel Xeon E-2276G","ramGB":128,"drives":"2x SSD U.2 NVMe 960 GB","ssd":true,"hourly":0.0944,"confirm":"3140466","location":"HEL1-DC2","description":[],"monthly":58.90,"setup":0,"currency":"EUR"}]
                 """).RootElement);
         }
     }

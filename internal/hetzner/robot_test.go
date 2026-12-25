@@ -24,6 +24,7 @@ type fakeRobot struct {
 	clock    time.Duration // offset of Hetzner's clock
 	onOrder  func(w http.ResponseWriter, r *http.Request)
 	ordered  []string // JSON transactions
+	servers  []string
 	fail401  bool
 	hostKeys string
 	rescueOn bool
@@ -58,9 +59,9 @@ func (f *fakeRobot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
-	product := `{"product":{"id":42,"name":"SB64","description":["CPU"],"dist":["Rescue system"],"cpu":"Ryzen 5","memory_size":64,"hdd_size":512,"hdd_count":2,
+	product := `{"product":{"id":42,"name":"Server Auction","description":["CPU","2x HDD 4,0 TB SATA Enterprise","2x SSD M.2 NVMe 512 GB"],"dist":["Rescue system"],"cpu":"Ryzen 5","memory_size":64,"hdd_size":512,"hdd_count":2,
 		"datacenter":"FSN1-DC5","price_vat":"` + f.price + `","price_hourly_vat":"0.06","price_setup_vat":"0.0000",
-		"orderable_addons":[{"id":"primary_ipv4","prices":[{"location":"FSN1","price":{"gross":"2.0200"},"price_setup":{"gross":"0.0000"}}]}]}}`
+		"orderable_addons":[{"id":"primary_ipv4","prices":[{"location":"FSN1","price":{"gross":"2.0200","hourly_gross":"0.0032"},"price_setup":{"gross":"0.0000"}}]}]}}`
 	switch r.Method + " " + r.URL.Path {
 	case "GET /order/server_market/product":
 		fmt.Fprint(w, "["+product+"]")
@@ -80,6 +81,8 @@ func (f *fakeRobot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /key":
 		w.WriteHeader(http.StatusCreated)
 		fmt.Fprint(w, `{"key":{"name":"proxkube","fingerprint":"aa:bb","data":""}}`)
+	case "GET /server":
+		fmt.Fprint(w, "["+strings.Join(f.servers, ",")+"]")
 	case "GET /server/7":
 		fmt.Fprint(w, `{"server":{"server_number":7,"server_name":"box","server_ip":"192.0.2.7","product":"SB64","dc":"FSN1","status":"ready","rescue":true,"reset":true}}`)
 	case "GET /boot/7/rescue":
@@ -121,7 +124,7 @@ func startRobot(t *testing.T) (*fakeRobot, *Orders) {
 }
 
 func goodOrder() OrderRequest {
-	return OrderRequest{Market: true, Product: "42", Confirm: "sb64", Monthly: 42.02, PublicKey: testKey}
+	return OrderRequest{Market: true, Product: "42", Confirm: "#42", Hourly: 0.0632, Monthly: 42.02, PublicKey: testKey}
 }
 
 const orderCall = "POST /order/"
@@ -154,7 +157,9 @@ func TestOrderIsSentOnceWithIPv4AndRescue(t *testing.T) {
 
 func TestOrderRefusals(t *testing.T) {
 	for name, change := range map[string]func(*fakeRobot, *OrderRequest){
-		"wrong name":     func(_ *fakeRobot, r *OrderRequest) { r.Confirm = "SB65" },
+		"wrong name":     func(_ *fakeRobot, r *OrderRequest) { r.Confirm = "43" },
+		"generic name":   func(_ *fakeRobot, r *OrderRequest) { r.Confirm = "Server Auction" },
+		"hourly went up": func(_ *fakeRobot, r *OrderRequest) { r.Hourly = 0.06 },
 		"no name":        func(_ *fakeRobot, r *OrderRequest) { r.Confirm = "" },
 		"price went up":  func(f *fakeRobot, _ *OrderRequest) { f.price = "40.0100" },
 		"price unknown":  func(f *fakeRobot, _ *OrderRequest) { f.price = "" },
@@ -298,6 +303,32 @@ func TestClientRefusesPlainHTTP(t *testing.T) {
 	}
 	if _, err := NewClient("", "", ""); !errors.Is(err, ErrNoCredentials) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestAuctionOfferDetails(t *testing.T) {
+	_, o := startRobot(t)
+	l, err := o.Client.Offers(context.Background(), true)
+	if err != nil || len(l) != 1 {
+		t.Fatalf("%v, %v", l, err)
+	}
+	if l[0].Hourly != 0.0632 || l[0].Monthly != 42.02 || l[0].Confirm != "42" || !l[0].SSD ||
+		l[0].Drives != "2x HDD 4,0 TB SATA Enterprise + 2x SSD M.2 NVMe 512 GB" {
+		t.Errorf("offer = %+v", l[0])
+	}
+	for name, c := range map[string]struct {
+		f    Filter
+		want int
+	}{
+		"all": {Filter{}, 1}, "germany": {Filter{Country: "de", SSD: true, NoSetupFee: true, MaxHourly: 0.0632, MinRAM: 64}, 1},
+		"finland": {Filter{Country: "FI"}, 0}, "hourly": {Filter{MaxHourly: 0.06}, 0}, "ram": {Filter{MinRAM: 128}, 0},
+	} {
+		if got := len(c.f.Apply(l)); got != c.want {
+			t.Errorf("filter %s: %d offers", name, got)
+		}
+	}
+	if _, ssd := drives([]string{"2x HDD 4,0 TB SATA Enterprise"}); ssd {
+		t.Error("hard disks counted as SSD")
 	}
 }
 

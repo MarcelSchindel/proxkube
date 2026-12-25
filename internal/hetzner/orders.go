@@ -24,19 +24,22 @@ const (
 
 // Record is one order this computer has sent.
 type Record struct {
-	Time        time.Time `json:"time"`
-	State       string    `json:"state"`
-	Market      bool      `json:"market"`
-	Product     string    `json:"product"`
-	Name        string    `json:"name"`
-	Location    string    `json:"location"`
-	Monthly     float64   `json:"monthly"`
-	Setup       float64   `json:"setup"`
-	Transaction string    `json:"transaction,omitempty"`
-	Status      string    `json:"status,omitempty"` // Robot: "in process", "ready", "cancelled"
-	Server      int       `json:"server,omitempty"`
-	IP          string    `json:"ip,omitempty"`
-	Provisioned bool      `json:"provisioned,omitempty"` // setup has run once; no longer "empty and new"
+	Time        time.Time  `json:"time"`
+	State       string     `json:"state"`
+	Market      bool       `json:"market"`
+	Product     string     `json:"product"`
+	Name        string     `json:"name"`
+	Location    string     `json:"location"`
+	Monthly     float64    `json:"monthly"`
+	Setup       float64    `json:"setup"`
+	Hourly      float64    `json:"hourly,omitempty"`
+	Currency    string     `json:"currency,omitempty"`
+	Ended       *time.Time `json:"ended,omitempty"` // first seen missing from the account
+	Transaction string     `json:"transaction,omitempty"`
+	Status      string     `json:"status,omitempty"` // Robot: "in process", "ready", "cancelled"
+	Server      int        `json:"server,omitempty"`
+	IP          string     `json:"ip,omitempty"`
+	Provisioned bool       `json:"provisioned,omitempty"` // setup has run once; no longer "empty and new"
 }
 
 // Transaction is Robot's view of an order.
@@ -57,10 +60,12 @@ type OrderRequest struct {
 	Market   bool
 	Product  string
 	Location string
-	// Confirm is the server name the user typed.
+	// Confirm is what the user typed: Offer.Confirm.
 	Confirm string
 	// Monthly and Setup are the totals the user was shown; a higher current price stops the order.
 	Monthly, Setup float64
+	// Hourly is checked as well when the user was shown it.
+	Hourly float64
 	// Test sends the order with test=true: Hetzner checks it but does not process it.
 	Test bool
 	// Another allows a second order while an earlier one is still being delivered.
@@ -134,8 +139,10 @@ func (r OrderRequest) check(cur Offer) error {
 	switch {
 	case cur.Unsuitable != "":
 		return fmt.Errorf("%s cannot be used: %s", cur.Name, cur.Unsuitable)
-	case !sameName(r.Confirm, cur.Name):
-		return fmt.Errorf("confirmation does not match: the server is called %q", cur.Name)
+	case !sameName(strings.TrimPrefix(strings.TrimSpace(r.Confirm), "#"), cur.Confirm):
+		return fmt.Errorf("confirmation does not match: type %q", cur.Confirm)
+	case r.Hourly > 0 && cur.Hourly > r.Hourly+0.00004:
+		return fmt.Errorf("the hourly price has changed to %.4f (you agreed to %.4f) – nothing was ordered", cur.Hourly, r.Hourly)
 	case cur.Monthly > r.Monthly+0.004 || cur.Setup > r.Setup+0.004:
 		return fmt.Errorf("the price has changed: %.2f per month and %.2f setup (you agreed to %.2f and %.2f) – nothing was ordered",
 			cur.Monthly, cur.Setup, r.Monthly, r.Setup)
@@ -178,7 +185,7 @@ func (o *Orders) Place(ctx context.Context, r OrderRequest) (Record, error) {
 	}
 	rec := Record{
 		Time: o.Client.Now(), State: orderSending, Market: r.Market, Product: cur.ID, Name: cur.Name,
-		Location: cur.Location, Monthly: cur.Monthly, Setup: cur.Setup,
+		Location: cur.Location, Monthly: cur.Monthly, Setup: cur.Setup, Hourly: cur.Hourly, Currency: cur.Currency,
 	}
 	form := url.Values{"product_id": {cur.ID}, "authorized_key[]": {fp}, "dist": {"Rescue system"}, "addon[]": {ipv4Addon}}
 	if !r.Market {
