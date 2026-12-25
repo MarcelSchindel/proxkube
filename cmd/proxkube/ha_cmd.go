@@ -20,6 +20,7 @@ import (
 //	check             failure analysis of the configured plan (.env)
 //	status            failure analysis of the running cluster (where the VMs really are)
 //	qdevice           set up a corosync QDevice on a third machine (--host --user)
+//	test --all        act out every failure one after the other (ha_lab.go)
 //	test --node X     failover drill: stop the cluster VMs on X, check API/nodes, start them again
 
 const haUsage = `usage:
@@ -28,6 +29,7 @@ const haUsage = `usage:
   proxkube ha check [--json]
   proxkube ha status [--json]
   proxkube ha qdevice --host <ip> --user <ssh-user>
+  proxkube ha test --all --yes
   proxkube ha test --node <proxmox-node> [--yes]`
 
 func runHACLI(cfg runtimeConfig, _ string, args []string) error {
@@ -61,6 +63,9 @@ func runHACLI(cfg runtimeConfig, _ string, args []string) error {
 	case "qdevice":
 		return runHAQDevice(cfg, flagString(rest, "--host"), flagString(rest, "--user"))
 	case "test":
+		if hasFlag(rest, "--all") {
+			return runHATestAll(cfg, hasFlag(rest, "--yes"))
+		}
 		return runHATest(cfg, flagString(rest, "--node"), hasFlag(rest, "--yes"))
 	default:
 		return fmt.Errorf("%s", haUsage)

@@ -122,6 +122,7 @@ namespace ProxkubeDesktop.Core
         readonly TextBlock _percent = new() { FontFamily = Res.Display, FontSize = 34, HorizontalAlignment = HorizontalAlignment.Right };
         readonly TextBlock _elapsed = new() { Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Right };
         readonly ScaleTransform _fill = new() { ScaleX = 0 };
+        Rectangle _shine;
         readonly Border _fillBar = new() { CornerRadius = new CornerRadius(5) };
         readonly Grid _phaseRow = new();
         readonly List<(Ellipse circle, FontIcon icon, Ellipse ring, Storyboard ringAnim, TextBlock label, Rectangle link)> _phaseUi = new();
@@ -176,10 +177,10 @@ namespace ProxkubeDesktop.Core
             _vipBanner.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { vipDot, _vipText } };
             root.Children.Add(_vipBanner);
 
-            root.Children.Add(_hosts);
-
-            _result.Child = _resultText;
+            _result.Child = _resultText;   // über den VMs, sonst steht der Grund eines Abbruchs außerhalb des Bildes
             root.Children.Add(_result);
+
+            root.Children.Add(_hosts);
 
             Content = new ScrollViewer { Content = root };
             _clock.Tick += (_, _) => { UpdateElapsed(); Creep(); };
@@ -206,7 +207,7 @@ namespace ProxkubeDesktop.Core
             track.Children.Add(_fillBar);
 
             // Glanzlicht, das ständig über den Balken läuft
-            var shine = new Rectangle
+            var shine = _shine = new Rectangle
             {
                 Width = 90, HorizontalAlignment = HorizontalAlignment.Left,
                 Fill = new LinearGradientBrush
@@ -360,6 +361,7 @@ namespace ProxkubeDesktop.Core
             _result.Visibility = Visibility.Collapsed;
             for (var i = 0; i < _phaseUi.Count; i++) SetPhase(i, "pending");
             _start = DateTime.Now;
+            _shine.Visibility = Visibility.Visible;
             UpdateElapsed();
             _clock.Start();
         }
@@ -369,8 +371,9 @@ namespace ProxkubeDesktop.Core
         {
             _clock.Stop();
             UpdateElapsed();
-            if (_done) return;
+            _shine.Visibility = Visibility.Collapsed;
             foreach (var b in _builds) b.Finish(ok);
+            if (_done) return;
             if (ok && _step > 0) ShowSuccess();
             else if (!ok) ShowFailure(_result.Visibility == Visibility.Visible ? null : _error.Length > 0 ? _error : "Abgebrochen – Details in der Log-Ansicht.");
         }
@@ -529,7 +532,7 @@ namespace ProxkubeDesktop.Core
             if (_events)
             {
                 // Zustände kommen aus den Ereignissen; Textzeilen nur noch fürs Lauftext-Band
-                if (line.Contains("installer aborted")) _ticker.Text = "Räume die angelegten VMs wieder auf …";
+                if (Rollback(line)) { }
                 else if (!StepOk.IsMatch(line) && !StepFail.IsMatch(line)) Tick(line);
                 return;
             }
@@ -578,8 +581,18 @@ namespace ProxkubeDesktop.Core
                 var id = int.Parse(m.Groups[1].Value);
                 foreach (var vm in _vms.Values.Where(v => v.Vmid == id)) SetStage(vm, Stage.Removed);
             }
-            else if (line.Contains("installer aborted")) _ticker.Text = "Räume die angelegten VMs wieder auf …";
+            else if (Rollback(line)) { }
             Tick(line);
+        }
+
+        /// <summary>Aufräumen nach einem Abbruch; false, wenn die Zeile nichts damit zu tun hat.</summary>
+        bool Rollback(string line)
+        {
+            var text = line.Contains("installer aborted") ? "Räume die angelegten VMs wieder auf …"
+                : line.Contains("rollback complete") ? "Die angelegten VMs sind wieder entfernt. Du kannst neu starten."
+                : line.Contains("rollback warning") ? "Nicht alles ließ sich aufräumen, Details in der Log-Ansicht." : null;
+            if (text != null) _ticker.Text = text;
+            return text != null;
         }
 
         void StepBegins(int idx, int total, string title)
