@@ -146,7 +146,7 @@ func resizeVMNode(cfg runtimeConfig, node vmResizeNodeInfo, newCores, newMemoryM
 
 	if node.role == "control-plane" {
 		onLine("  → Waiting for API server /healthz…")
-		if err := waitAPIServerHealthy(cfg, 120*time.Second); err != nil {
+		if err := waitControlPlane(cfg, node.ip); err != nil {
 			return fmt.Errorf("API server did not recover: %w", err)
 		}
 		onLine("  ✓ API server healthy")

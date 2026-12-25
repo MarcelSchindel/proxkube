@@ -4,13 +4,11 @@ package main
 // that existing callers in the main package compile unchanged.
 
 import (
-	"time"
-
 	"github.com/MarcelSchindel/proxkube/internal/lifecycle/cert"
 )
 
-func waitAPIServerHealthy(cfg runtimeConfig, timeout time.Duration) error {
-	return cert.WaitAPIServerHealthy(cfg, timeout)
+func waitControlPlane(cfg runtimeConfig, ip string) error {
+	return cert.WaitControlPlane(cfg, ip)
 }
 
 type certExpirySnapshot = cert.ExpirySnapshot

@@ -14,27 +14,34 @@ import (
 // Stand-ins for the tools on a control plane. A container runs as long as its
 // manifest is there; the data is one file. "broken" keeps etcd from starting
 // on new data.
-const fakeCrictl = `#!/bin/bash
+const fakeCtr = `#!/bin/bash
 R=$PROXKUBE_ROOT
+[ ! -f "$R/nocontainerd" ] || exit 1
+[ "$1 $2" = "-n k8s.io" ] || exit 1
+shift 2
 bad() { [ -f "$R/broken" ] && grep -q "^restored" "$R/var/lib/etcd/member/snap/db"; }
-case $1 in
-ps) n=$(echo "$*" | sed 's/.*--name ^\([a-z-]*\)\$.*/\1/'); [ -f "$R/etc/kubernetes/manifests/$n.yaml" ] && echo "$n"; true ;;
-exec) case "$*" in
+case "$1 $2" in
+"containers ls") echo "$4" | sed 's/.*container.name"==\([a-z-]*\),.*/\1/' ;;
+"tasks ls")
+  echo "TASK PID STATUS"
+  for p in etcd kube-apiserver kube-controller-manager kube-scheduler; do
+    if [ -f "$R/etc/kubernetes/manifests/$p.yaml" ]; then echo "$p 1 RUNNING"; else echo "$p 1 STOPPED"; fi
+  done ;;
+"tasks exec") case "$*" in
   *"snapshot save"*) [ ! -f "$R/nosave" ] || { echo "etcd says no" >&2; exit 1; }; cp "$R/var/lib/etcd/member/snap/db" "${!#}" ;;
   *"member list"*) cat "$R/members" ;;
   *"endpoint health"*) ! bad ;;
   esac ;;
+"run "*)
+  src=$(echo "$*" | sed 's/.*src=\([^,]*\),.*/\1/')
+  while [ "$1" != etcdutl ]; do shift; done
+  [[ "$*" != *--help* ]] || { echo "--bump-revision"; exit 0; }
+  [ ! -f "$R/norestore" ] || { echo "boom"; exit 1; }
+  snap=$src${4#/hostlib}; new=$src${6#/hostlib}
+  mkdir -p "$new/member/snap"
+  { echo "restored $*"; cat "$snap"; } > "$new/member/snap/db" ;;
+*) exit 1 ;;
 esac
-`
-
-const fakeCtr = `#!/bin/bash
-src=$(echo "$*" | sed 's/.*src=\([^,]*\),.*/\1/')
-while [ "$1" != etcdutl ]; do shift; done
-[[ "$*" != *--help* ]] || { echo "--bump-revision"; exit 0; }
-[ ! -f "$PROXKUBE_ROOT/norestore" ] || { echo "boom"; exit 1; }
-snap=$src${4#/hostlib}; new=$src${6#/hostlib}
-mkdir -p "$new/member/snap"
-{ echo "restored $*"; cat "$snap"; } > "$new/member/snap/db"
 `
 
 type lab struct {
@@ -51,7 +58,6 @@ func newLab(t *testing.T, n int) *lab {
 	}
 	l := &lab{t: t, nodes: map[string]string{}, cfg: core.Config{CPCount: n, CPIPStart: "10.0.0.1"}}
 	bin := t.TempDir()
-	put(t, filepath.Join(bin, "crictl"), fakeCrictl)
 	put(t, filepath.Join(bin, "ctr"), fakeCtr)
 	put(t, filepath.Join(bin, "sudo"), "#!/bin/bash\nexec \"$@\"\n")
 	for i, ip := range ControlPlanes(l.cfg) {
@@ -185,6 +191,7 @@ func TestRestoreFailures(t *testing.T) {
 		"cannot prepare":       {"norestore", "", "nothing was changed"},
 		"etcd does not start":  {"broken", "", "back in the state before"},
 		"an external member":   {"members", "a\nb\nc\nd\n", "only reaches 3"},
+		"containerd is silent": {"nocontainerd", "", "containerd does not answer"},
 		"another manifest":     {"etc/kubernetes/manifests/etcd.yaml", "image: x\n", "no etcd member"},
 		"left by another tool": {"etc/kubernetes/proxkube-restore-1", "file, not a folder", ""},
 	} {

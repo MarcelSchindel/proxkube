@@ -242,7 +242,7 @@ print('patched')
 		// We just wait for /healthz to come back.
 		onLine("  → Waiting for API server to reload (~30s)…")
 		time.Sleep(15 * time.Second)
-		if err := certpkg.WaitAPIServerHealthy(cfg, 120*time.Second); err != nil {
+		if err := certpkg.WaitControlPlane(cfg, ip); err != nil {
 			return fmt.Errorf("cp-%d (%s): API server did not recover: %w", i+1, ip, err)
 		}
 		onLine("  ✓ API server healthy with OIDC config")

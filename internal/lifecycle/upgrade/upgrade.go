@@ -227,7 +227,7 @@ func aptUpgradeAndReboot(ctx context.Context, cfg core.Config, node NodeInfo, on
 
 	if node.Role == "control-plane" || node.Role == "master" {
 		onLine("  → Waiting for API server /healthz…")
-		if err := certpkg.WaitAPIServerHealthy(cfg, 120*time.Second); err != nil {
+		if err := certpkg.WaitControlPlane(cfg, node.IP); err != nil {
 			return fmt.Errorf("%s: API server did not recover: %w", node.Name, err)
 		}
 		onLine("  ✓ API server healthy")

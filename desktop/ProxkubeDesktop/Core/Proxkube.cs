@@ -31,7 +31,15 @@ namespace ProxkubeDesktop.Core
         public bool IsReady => Ready == "Ready";
         public Brush StateBrush => IsReady ? Res.Ok : Res.Err;
         public string Sub => $"{Role} · {Ip} · {Version}";
-        public string ResText => Cpu.Length == 0 ? "" : $"CPU {Cpu} · RAM {Mem} · Pods {Pods}";
+        /// <summary>Auslastung laut metrics-server, sonst die Größe des Nodes.</summary>
+        public string ResText
+        {
+            get
+            {
+                var live = ClusterWatch.Latest?.Nodes.FirstOrDefault(n => n.Name == Name);
+                return live == null ? "" : live.CpuPct >= 0 ? $"CPU {live.CpuPct} % · RAM {live.MemPct} %" : live.MemCap.Length > 0 ? $"{live.CpuCap} vCPU · {live.MemCap}" : "";
+            }
+        }
     }
 
     public class PodRow
