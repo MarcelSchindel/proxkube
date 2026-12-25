@@ -117,7 +117,7 @@ func gatherSecurityData(cfg runtimeConfig) (securityData, error) {
 	d.sections = append(d.sections, sec)
 	gaps += g
 
-	d.sections = append(d.sections, secTLSSection(ctx, client))
+	d.sections = append(d.sections, secTLSSection(ctx, client, clusterDomain(cfg)))
 
 	sec, g = secRuntimeSection(ctx, cfg, client)
 	d.sections = append(d.sections, sec)
@@ -293,12 +293,16 @@ func secNetworkSection(ctx context.Context, cfg runtimeConfig, client *kubernete
 	return sec, gaps
 }
 
-func secTLSSection(ctx context.Context, client *kubernetes.Clientset) hSection {
+func secTLSSection(ctx context.Context, client *kubernetes.Clientset, domain string) hSection {
 	sec := hSection{title: "TLS & Secret Management"}
 	if namespaceExists(ctx, client, "cert-manager") {
 		sec.items = append(sec.items, hItem{label: "cert-manager installed (auto TLS)", status: hOK, bar: -1})
 	} else {
-		sec.items = append(sec.items, hItem{label: "cert-manager not installed", status: hWarn, bar: -1})
+		status := hInfo // without a domain there is nothing to get a certificate for
+		if domain != "" {
+			status = hWarn
+		}
+		sec.items = append(sec.items, hItem{label: "cert-manager not installed", status: status, bar: -1})
 	}
 	if namespaceExists(ctx, client, "sealed-secrets") {
 		sec.items = append(sec.items, hItem{label: "sealed-secrets installed (Git-stored secrets)", status: hOK, bar: -1})
@@ -501,8 +505,8 @@ func oidcAPIServerItems(cfg runtimeConfig, ctx context.Context, client *kubernet
 
 	issuerURL, clientID := oidcParseSSHOutput(out)
 	if issuerURL == "" {
-		sec.items = append(sec.items, hItem{label: "kube-apiserver", value: "OIDC not configured", status: hWarn, bar: -1})
-		return gaps + 1
+		sec.items = append(sec.items, hItem{label: "kube-apiserver", value: "OIDC not configured", status: hInfo, bar: -1})
+		return gaps // optional: the admin certificate works without it
 	}
 
 	sec.items = append(sec.items, hItem{label: "kube-apiserver", value: "OIDC configured", status: hOK, bar: -1})
