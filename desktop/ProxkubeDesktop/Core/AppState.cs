@@ -59,6 +59,7 @@ namespace ProxkubeDesktop.Core
         /// </summary>
         public static void UseCluster(string path)
         {
+            if (!string.Equals(Cfg.ActiveConfig, path, StringComparison.OrdinalIgnoreCase)) Snapshot = null;   // gehört zum vorherigen Cluster
             Cfg.ActiveConfig = path;
             if (!File.Exists(path)) return;
             var env = Pk.ReadEnv(path);
@@ -173,9 +174,16 @@ namespace ProxkubeDesktop.Core
             if (Conn != ConnState.Ok) SetConn(ConnState.Busy, "Verbinde …");
             SnapshotChanged?.Invoke();
             bool ok;
+            var config = Cfg.ActiveConfig;
             try
             {
                 var s = await Task.Run(Pk.Snapshot);
+                if (config != Cfg.ActiveConfig)   // inzwischen umgeschaltet: Das Ergebnis gehört zum vorherigen Cluster
+                {
+                    Refreshing = false;
+                    RefreshSnapshot(done);
+                    return;
+                }
                 Snapshot = s;
                 SnapshotTime = DateTime.Now;
                 if (!Cfg.Ready) SetConn(ConnState.Error, "Einrichtung nötig");

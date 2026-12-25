@@ -411,7 +411,7 @@ namespace ProxkubeDesktop.Pages
                     var done = new TaskCompletionSource();
                     if (!DispatcherQueue.TryEnqueue(() =>
                         {
-                            try { AppState.UseCluster(path); AppState.Cfg.SetupDone = true; AppState.SaveConfig(); done.SetResult(); }
+                            try { AppState.UseCluster(path); AppState.Cfg.SetupDone = true; AppState.SaveConfig(); AppState.RefreshSnapshot(); done.SetResult(); }
                             catch (Exception ex) { done.SetException(ex); }
                         })) done.SetResult();
                     return done.Task;
