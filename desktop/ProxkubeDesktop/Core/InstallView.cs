@@ -61,7 +61,7 @@ namespace ProxkubeDesktop.Core
         static readonly (string label, string glyph)[] Phases =
         {
             ("Vorbereitung", ""), ("Vorlage", ""), ("VMs", ""),
-            ("Load-Balancer", ""), ("Kubernetes", ""), ("Abschluss", ""), ("Add-ons", "\uE71E"),
+            ("Load-Balancer", ""), ("Kubernetes", ""), ("Abschluss", ""), ("Add-ons", "\uEA86"),
         };
 
         static readonly Regex StepStart = new(@"^\[(\d+)/(\d+)\] (.+?) \.\.\.$");
@@ -79,9 +79,9 @@ namespace ProxkubeDesktop.Core
         static readonly Regex KeepalivedVip = new(@"keepalived configured \(VIP: ([\d.]+)\)");
         static readonly Regex Removed = new(@"removed VMID (\d+)");
 
-        readonly TextBlock _title = new() { FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _title = new() { FontFamily = Res.Display, FontSize = 24, TextWrapping = TextWrapping.Wrap };
         readonly TextBlock _ticker = new() { Opacity = 0.75, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
-        readonly TextBlock _percent = new() { FontSize = 30, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
+        readonly TextBlock _percent = new() { FontFamily = Res.Display, FontSize = 34, HorizontalAlignment = HorizontalAlignment.Right };
         readonly TextBlock _elapsed = new() { Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Right };
         readonly ScaleTransform _fill = new() { ScaleX = 0 };
         readonly Border _fillBar = new() { CornerRadius = new CornerRadius(5) };
@@ -145,15 +145,15 @@ namespace ProxkubeDesktop.Core
 
         FrameworkElement BuildProgressBar()
         {
-            var track = new Grid { Height = 10, Background = Ui.Color(40, 255, 255, 255), CornerRadius = new CornerRadius(5) };
+            var track = new Grid { Height = 10, Background = Res.Brush("SubtleFillColorSecondaryBrush", Windows.UI.Color.FromArgb(40, 255, 255, 255)), CornerRadius = new CornerRadius(5) };
             _fillBar.Background = new LinearGradientBrush
             {
                 StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
                 GradientStops =
                 {
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x7C, 0x5C, 0xFA), Offset = 0 },
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xA7, 0x8B, 0xFA), Offset = 0.6 },
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x3D, 0xD6, 0x8C), Offset = 1 },
+                    new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x4A, 0x3F, 0xD0), Offset = 0 },
+                    new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x8F, 0x86, 0xF5), Offset = 0.6 },
+                    new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xCF, 0xCA, 0xFF), Offset = 1 },
                 },
             };
             _fillBar.RenderTransform = _fill;

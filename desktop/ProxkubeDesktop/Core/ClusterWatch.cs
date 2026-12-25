@@ -122,6 +122,9 @@ namespace ProxkubeDesktop.Core
             RefreshNow();
         }
 
+        internal static void ShowDemo(Topology topo, HostState host, List<CertInfo> certs) =>
+            (Latest, Host, Certs, CertsTime) = (topo, host, certs, DateTime.Now);
+
         /// <summary>Freier Arbeitsspeicher aller bereiten Nodes in Bytes, -1 wenn unbekannt (kein metrics-server).</summary>
         public static long FreeBytes
         {
@@ -135,7 +138,7 @@ namespace ProxkubeDesktop.Core
 
         public static async void RefreshNow()
         {
-            if (_busy || !Pk.EngineOk) return;
+            if (Demo.On || _busy || !Pk.EngineOk) return;
             _busy = true;
             try
             {

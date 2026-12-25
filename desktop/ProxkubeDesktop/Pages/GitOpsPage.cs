@@ -16,7 +16,7 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("Einrichten",
                 "Legt das Repo in Gitea an, schreibt die Add-on-Werte hinein und verbindet ArgoCD (App-of-Apps). Voraussetzung: Add-ons gitea und argocd.",
                 _sync,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Nur prüfen", "", () => Run("GitOps prüfen", "gitops setup --report-only", refreshAfter: false)),
                     Act("Einrichten …", "", Setup))));
 

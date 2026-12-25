@@ -5,12 +5,22 @@ using ProxkubeDesktop.Core;
 namespace ProxkubeDesktop.Pages
 {
     /// <summary>
-    /// Grundlage der Aktions-Seiten: links Karten mit Knöpfen (scrollbar), rechts die Ausgabe der laufenden proxkube-Befehle.
+    /// Grundlage der Aktions-Seiten: Karten mit Knöpfen, auf breiten Fenstern in zwei Spalten. Sobald ein Befehl läuft, rücken
+    /// sie zusammen und rechts erscheint seine Ausgabe, bis man sie schließt.
     /// </summary>
     public abstract class ActionPage : Page, IShownPage
     {
         protected readonly ConsoleView Output = new() { MinHeight = 240 };
-        protected readonly StackPanel Cards = new() { Spacing = 16 };
+        readonly List<Border> _cards = new();
+        readonly StackPanel _left = new() { Spacing = 16 }, _right = new() { Spacing = 16 };
+        readonly Grid _cols = new();
+        readonly Grid _root = new() { Padding = new Thickness(36, 28, 36, 28), RowSpacing = 16 };
+        readonly Border _outCard;
+        readonly Button _reopen, _close;
+        bool _open, _two;
+
+        /// <summary>Karten nebeneinander, wenn Platz ist. Seiten mit Listen oder nummerierten Schritten schalten das ab.</summary>
+        protected virtual bool TwoColumns => true;
         readonly TextBlock _outTitle = new() { Text = "Ausgabe", VerticalAlignment = VerticalAlignment.Center };
         readonly ProgressRing _ring = new() { Width = 18, Height = 18, IsActive = false };
         readonly Button _cancel;
@@ -23,11 +33,11 @@ namespace ProxkubeDesktop.Pages
         {
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
-            var root = new Grid { Padding = new Thickness(36, 28, 36, 28), RowSpacing = 16, ColumnSpacing = 20 };
+            var root = _root;
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 380 });
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
 
             var head = new StackPanel();
             head.Children.Add(Ui.Title(title));
@@ -36,8 +46,19 @@ namespace ProxkubeDesktop.Pages
             head.Children.Add(sub);
             Grid.SetColumnSpan(head, 2);
             root.Children.Add(head);
+            _reopen = Ui.Btn("Ausgabe anzeigen", "\uE756", (_, _) => ShowOutput(true));
+            _reopen.HorizontalAlignment = HorizontalAlignment.Right;
+            _reopen.VerticalAlignment = VerticalAlignment.Top;
+            _reopen.Visibility = Visibility.Collapsed;
+            Grid.SetColumnSpan(_reopen, 2);
+            root.Children.Add(_reopen);
 
-            var scroll = new ScrollViewer { Content = Cards, Padding = new Thickness(0, 0, 14, 0) };
+            _cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
+            _cols.Children.Add(_left);
+            Grid.SetColumn(_right, 1);
+            _cols.Children.Add(_right);
+            var scroll = new ScrollViewer { Content = _cols, Padding = new Thickness(0, 0, 14, 0), Margin = new Thickness(0, 0, -14, 0) };
             Grid.SetRow(scroll, 1);
             root.Children.Add(scroll);
 
@@ -58,6 +79,12 @@ namespace ProxkubeDesktop.Pages
             _viewToggle.Click += (_, _) => { _showLog = !_showLog; ApplyView(); };
             Grid.SetColumn(_cancel, 3);
             bar.Children.Add(_cancel);
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _close = new Button { Content = new FontIcon { Glyph = "\uE711", FontSize = 13 }, Padding = new Thickness(9) };
+            ToolTipService.SetToolTip(_close, "Ausgabe schließen");
+            _close.Click += (_, _) => ShowOutput(false);
+            Grid.SetColumn(_close, 4);
+            bar.Children.Add(_close);
 
             var outGrid = new Grid { RowSpacing = 10 };
             outGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -66,13 +93,48 @@ namespace ProxkubeDesktop.Pages
             Grid.SetRow(Output, 1);
             outGrid.Children.Add(Output);
             _outGrid = outGrid;
-            var outCard = new Border { Style = Ui.St("CardStyle"), Child = outGrid };
+            var outCard = _outCard = new Border { Style = Ui.St("CardStyle"), Child = outGrid, Visibility = Visibility.Collapsed };
             Grid.SetRow(outCard, 1);
             Grid.SetColumn(outCard, 1);
             root.Children.Add(outCard);
 
             Content = Ui.Center(root);
             AppState.BusyChanged += UpdateBusy;
+            Output.Written += () => { if (!_open) DispatcherQueue.TryEnqueue(() => { if (!_hiddenByUser) ShowOutput(true); }); };
+            SizeChanged += (_, _) => Arrange();
+        }
+
+        bool _hiddenByUser;
+
+        void ShowOutput(bool on)
+        {
+            _hiddenByUser = !on;
+            _open = on;
+            _outCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            _reopen.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            _root.ColumnSpacing = on ? 20 : 0;
+            _root.ColumnDefinitions[1].Width = on ? new GridLength(1.15, GridUnitType.Star) : new GridLength(0);
+            Arrange();
+        }
+
+        /// <summary>Karten auf eine oder zwei Spalten verteilen (abwechselnd, damit die Reihenfolge erkennbar bleibt).</summary>
+        void Arrange()
+        {
+            var two = TwoColumns && !_open && ActualWidth >= 980;
+            if (two == _two && _left.Children.Count + _right.Children.Count == _cards.Count) return;
+            _two = two;
+            _left.Children.Clear();
+            _right.Children.Clear();
+            for (var i = 0; i < _cards.Count; i++) (two && i % 2 == 1 ? _right : _left).Children.Add(_cards[i]);
+            _cols.ColumnSpacing = two ? 16 : 0;
+            _cols.ColumnDefinitions[1].Width = two ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        }
+
+        /// <summary>Ausgabe mit Beispieltext zeigen (Screenshots).</summary>
+        internal void ShowSample(string title, params string[] lines)
+        {
+            _outTitle.Text = title;
+            foreach (var l in lines) Output.AppendLine(l);
         }
 
         public virtual void Shown() => UpdateBusy();
@@ -95,7 +157,11 @@ namespace ProxkubeDesktop.Pages
             return b;
         }
 
-        protected void Add(Border card) => Cards.Children.Add(card);
+        protected void Add(Border card)
+        {
+            _cards.Add(card);
+            _left.Children.Add(card);   // Arrange() verteilt sie, sobald die Breite feststeht
+        }
 
         Grid _outGrid;
         Action<string> _sink;
@@ -147,6 +213,7 @@ namespace ProxkubeDesktop.Pages
             if (AppState.Main.Busy) { AppState.Toast("Es läuft gerade noch eine andere Aktion.", InfoBarSeverity.Warning); return false; }
             Output.Clear();
             _outTitle.Text = title;
+            _hiddenByUser = false;
             SetVisual(wantVisual);
             if (_visualOn) _visual.Reset(title);
             var visual = _visualOn ? _visual : null;
@@ -155,7 +222,8 @@ namespace ProxkubeDesktop.Pages
                 visual?.Finish(ok);
                 done?.Invoke(ok);
             }, refreshAfter);
-            if (!started) SetVisual(false);
+            if (started) ShowOutput(true);
+            else SetVisual(false);
             return started;
         }
 
@@ -175,6 +243,7 @@ namespace ProxkubeDesktop.Pages
             };
             var dlg = new ContentDialog
             {
+                RequestedTheme = Res.Theme,
                 Title = title,
                 Content = new StackPanel
                 {

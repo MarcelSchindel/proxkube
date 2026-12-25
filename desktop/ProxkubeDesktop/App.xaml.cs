@@ -38,14 +38,16 @@ namespace ProxkubeDesktop
         {
             try
             {
+                Core.Demo.Parse(Environment.GetCommandLineArgs());
                 Core.AppState.Init(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+                Core.Demo.Fill();
                 Core.Lang.Init(Core.AppState.Cfg.Language);
                 _window = new MainWindow();
                 Core.AppState.Window = _window;
                 _window.Activate();
                 // Autostart: nur das Symbol im Infobereich, Fenster per Klick darauf
                 if (Environment.GetCommandLineArgs().Contains("--tray")) _window.AppWindow.Hide();
-                if (!Environment.GetCommandLineArgs().Contains("--selftest")) Core.Installation.Sync();
+                if (!Core.Demo.On && !Environment.GetCommandLineArgs().Contains("--selftest")) Core.Installation.Sync();
             }
             catch (Exception ex)
             {

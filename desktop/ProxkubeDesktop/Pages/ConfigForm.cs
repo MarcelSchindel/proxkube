@@ -264,7 +264,7 @@ namespace ProxkubeDesktop.Pages
         {
             var sp = new StackPanel { Spacing = 8, Padding = new Thickness(12), CornerRadius = new CornerRadius(8), Background = Res.Brush("LayerFillColorDefaultBrush", Windows.UI.Color.FromArgb(20, 255, 255, 255)) };
             sp.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Style = Ui.St("HintText") });
-            sp.Children.Add(Ui.Row(3, buttons));
+            sp.Children.Add(Ui.Row(buttons));
             return sp;
         }
 
@@ -359,6 +359,7 @@ namespace ProxkubeDesktop.Pages
                 Suggest();
                 var dlg = new ContentDialog
                 {
+                    RequestedTheme = Res.Theme,
                     Title = "Cloudflare-Token ist gültig ✓",
                     Content = new StackPanel { Spacing = 12, Children = { zoneBox, domainBox, Ui.Hint("Beispiel: Zone schindel.xyz, Cluster-Domain k8s.schindel.xyz → Headlamp unter headlamp.k8s.schindel.xyz") } },
                     PrimaryButtonText = "Übernehmen",

@@ -60,6 +60,8 @@ namespace ProxkubeDesktop.Core
                     }
                 }
                 Pieces.Sort((a, b) => b.de.Length.CompareTo(a.de.Length));
+                // die genaueste Vorlage zuerst: „Stand {0} · alle 60 s“ vor „Stand {0}“
+                Patterns.Sort((a, b) => b.re.ToString().Length.CompareTo(a.re.ToString().Length));
             }
             catch (Exception ex)
             {
