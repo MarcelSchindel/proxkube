@@ -523,6 +523,8 @@ namespace ProxkubeDesktop.Pages
             {
                 // Nur ein Teil ist bestellt. Nichts wiederholen und nichts einrichten – das entscheidet der Benutzer.
                 AppState.AddHistory($"Hetzner: {ids.Count} von {offers.Length} Servern bestellt", false);
+                Forget("offer-");
+                _offers.Children.Clear();
                 Choose("", null);
                 LoadServers();
                 _result.Children.Add(new TextBlock
@@ -535,6 +537,9 @@ namespace ProxkubeDesktop.Pages
                 return;
             }
             AppState.AddHistory($"Hetzner-Server {title} bestellt", true);
+            // Diese Angebote sind vergeben. Blieben sie gewählt, ließen sich die gelieferten Server unter „Deine Server“ nicht auswählen.
+            Forget("offer-");
+            _offers.Children.Clear();
             AppState.Toast($"{title} bestellt.", InfoBarSeverity.Success);
             _result.Children.Add(Ui.Hint("Bestellung, Kosten und Kündigung stehen auf der Seite „Hetzner“."));
             Choose("", null);
