@@ -161,17 +161,6 @@ jobs:
           path: out/screenshots/**/*.png
           retention-days: 3
 
-      - name: TEMP Screenshots in einen Branch
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          cd out/screenshots && git init -q -b ci-screenshots . && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots ${{ github.event.pull_request.head.sha }}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" ci-screenshots
-          rm -rf .git
-
       # Inno Setup nicht bei jedem Lauf per choco installieren
       - name: Inno Setup aus dem Cache
         uses: actions/cache@v6
