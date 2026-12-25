@@ -69,6 +69,7 @@ var configGroups = []cfgGroup{
 		Fields: []cfgFieldDef{
 			{Key: "HETZNER_PUBLIC_IP", Type: cfgString, Label: "Public IP", Desc: "Public IP of the Hetzner dedicated server"},
 			{Key: "HETZNER_SERVER_NUMBER", Type: cfgString, Label: "Server number", Desc: "Server number in Hetzner Robot (written by 'proxkube hetzner setup')"},
+			{Key: "HETZNER_HOSTS", Type: cfgString, Label: "Servers", Desc: "All servers of a cluster over several servers: node=address,… (written by 'proxkube hetzner setup --servers')"},
 			{Key: "HETZNER_ROBOT_USER", Type: cfgString, Label: "Robot user", Desc: "Web service user for 'proxkube hetzner' (Robot → Settings → Web service)"},
 			{Key: "HETZNER_ROBOT_PASSWORD", Type: cfgPassword, Label: "Robot password", Desc: "Web service password for 'proxkube hetzner'"},
 			{Key: "HETZNER_PRIVATE_NET", Type: cfgString, Label: "Private net base", Desc: "Private VM subnet base (e.g. 10.10.10)"},

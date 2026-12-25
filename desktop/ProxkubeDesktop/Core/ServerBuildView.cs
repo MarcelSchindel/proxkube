@@ -14,7 +14,7 @@ namespace ProxkubeDesktop.Core
     /// </summary>
     public sealed class ServerBuildView : UserControl
     {
-        const double W = 760, H = 330, ServerX = 40, ServerW = 400, ServerH = 104, LayerH = 42, TileSize = 44;
+        const double H = 330, ServerX = 40, ServerW = 400, ServerH = 104, LayerH = 42, TileSize = 44;
 
         static readonly Brush Ink = Hex(0x15, 0x10, 0x3A), Panel = Hex(0x2B, 0x24, 0x61), Edge = Hex(0x3B, 0x32, 0x7F), Shade = Hex(0x0C, 0x08, 0x26),
             Slot = Hex(0x4A, 0x41, 0x92), Lilac = Hex(0xCF, 0xCA, 0xFF), LilacDark = Hex(0x9D, 0x95, 0xF0), Good = Hex(0x5F, 0xE0, 0xA5), Bad = Hex(0xFF, 0x5C, 0x6C),
@@ -32,13 +32,17 @@ namespace ProxkubeDesktop.Core
             public bool Done;
         }
 
-        readonly Canvas _canvas = new() { Width = W, Height = H };
+        /// <summary>Einer von mehreren Servern nebeneinander: ohne Eckdaten daneben, dafür Name und Adresse darunter.</summary>
+        readonly bool _small;
+        readonly TextBlock _label = new() { Foreground = White, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 10, 8, 0) };
+
+        readonly Canvas _canvas = new() { Height = H };
         readonly Canvas _server = new() { Width = ServerW, Height = ServerH, RenderTransform = new TranslateTransform() };
         readonly List<Ellipse> _lamps = new();
         readonly Ellipse _power = new() { Width = 10, Height = 10 };
         readonly List<Layer> _layers = new();
         readonly List<string> _apps = new();
-        readonly StackPanel _facts = new() { Spacing = 9, Width = W - ServerX - ServerW - 60 };
+        readonly StackPanel _facts = new() { Spacing = 9, Width = 260 };
         readonly Dictionary<string, (TextBlock text, StackPanel row)> _factText = new();
         readonly Storyboard _blink = new() { RepeatBehavior = RepeatBehavior.Forever };
         readonly Border _restart;
@@ -46,8 +50,11 @@ namespace ProxkubeDesktop.Core
         Storyboard _waiting;
         bool _working, _up, _failed;
 
-        public ServerBuildView()
+        public ServerBuildView(string name = null)
         {
+            _small = name != null;
+            _label.Text = name ?? "";
+            _canvas.Width = _small ? ServerW + 2 * ServerX : 760;
             Box(_server, 0, 0, ServerW, ServerH, new CornerRadius(12, 12, 4, 4), Ink);
             Box(_server, 0, 0, ServerW, 14, new CornerRadius(12, 12, 0, 0), Edge);
             Box(_server, ServerW - 26, 14, 26, ServerH - 14, new CornerRadius(0, 0, 4, 0), Shade);
@@ -91,10 +98,10 @@ namespace ProxkubeDesktop.Core
                 _factText[key] = (t, row);
                 _facts.Children.Add(row);
             }
-            Put(_canvas, _facts, ServerX + ServerW + 40, H - ServerH - 44);
+            if (!_small) Put(_canvas, _facts, ServerX + ServerW + 40, H - ServerH - 44);
 
             var shelf = new Grid();
-            for (var i = 0; i < 3; i++) shelf.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var i = 0; i < 4; i++) shelf.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var drawing = new Viewbox { Stretch = Stretch.Uniform, Child = _canvas, MaxHeight = 360, Margin = new Thickness(0, 14, 0, 0) };
             var board = new Border { Height = 12, Background = Lilac };
             var board2 = new Border { Height = 6, Background = LilacDark };
@@ -103,6 +110,8 @@ namespace ProxkubeDesktop.Core
             shelf.Children.Add(drawing);
             shelf.Children.Add(board);
             shelf.Children.Add(board2);
+            Grid.SetRow(_label, 3);
+            if (_small) shelf.Children.Add(_label);
             Content = new Border { Background = Res.Frame, CornerRadius = new CornerRadius(16), Child = shelf, Padding = new Thickness(0, 0, 0, 14) };
             Reset();
         }
@@ -166,6 +175,7 @@ namespace ProxkubeDesktop.Core
 
         public void Fact(string key, string text)
         {
+            if (_small && key == "ip" && text.Length > 0) _label.Text = _label.Text.Split('\n')[0] + "\n" + text;
             if (text.Length == 0 || !_factText.TryGetValue(key, out var f)) return;
             var (t, row) = f;   // t.Parent ist null, solange die Zeile nicht im sichtbaren Baum hängt
             t.Text = Lang.T(text);
@@ -181,12 +191,12 @@ namespace ProxkubeDesktop.Core
             if (_layers.Any(l => l.Id == id)) return;
             foreach (var l in _layers) Complete(l);
             var mark = new FontIcon { Glyph = glyph, FontSize = 17, Foreground = White };
-            var state = new TextBlock { Text = "wird installiert", FontSize = 12.5, Foreground = Lilac, VerticalAlignment = VerticalAlignment.Center };
+            var state = new TextBlock { Text = "wird installiert", FontSize = 12.5, Visibility = _small ? Visibility.Collapsed : Visibility.Visible, Foreground = Lilac, VerticalAlignment = VerticalAlignment.Center };
             var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(16, 0, 16, 0) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var name = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = White, VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = _small ? 21 : 15, Foreground = White, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(name, 1);
             Grid.SetColumn(state, 2);
             g.Children.Add(mark);
@@ -218,6 +228,7 @@ namespace ProxkubeDesktop.Core
             l.Box.Background = Ink;
             l.Box.BorderBrush = Edge;
             l.State.Text = "✓";
+            l.State.Visibility = Visibility.Visible;
             l.State.Foreground = Good;
             l.State.FontSize = 17;
         }
@@ -225,7 +236,7 @@ namespace ProxkubeDesktop.Core
         /// <summary>App oder Add-on obendrauf stellen (Name aus AppIcons).</summary>
         public void App(string name)
         {
-            if (_apps.Contains(name) || !AppIcons.Has(name) || _apps.Count >= 7) return;
+            if (_apps.Contains(name) || !AppIcons.Has(name) || _apps.Count >= (_small ? 6 : 7)) return;
             foreach (var l in _layers) Complete(l);
             var tile = AppIcons.Tile(name, TileSize);
             tile.Tag = "app";

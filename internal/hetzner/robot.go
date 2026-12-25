@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -62,12 +63,12 @@ type Client struct {
 	base, user, password string
 	http                 *http.Client
 	authFailed           error
-	clockOffset          time.Duration // Hetzner's clock minus ours
+	clockOffset          atomic.Int64 // Hetzner's clock minus ours, in nanoseconds
 }
 
 // Now is the current time by Hetzner's clock (the PC's may be wrong, and
 // finding a lost order again depends on comparable times).
-func (c *Client) Now() time.Time { return time.Now().Add(c.clockOffset).UTC() }
+func (c *Client) Now() time.Time { return time.Now().Add(time.Duration(c.clockOffset.Load())).UTC() }
 
 // NewClient returns a client for the web service login. baseURL "" means the
 // real service; anything else must be HTTPS or local (tests).
@@ -121,7 +122,7 @@ func (c *Client) call(ctx context.Context, method, path string, form url.Values,
 	}
 	defer resp.Body.Close()
 	if d, err := http.ParseTime(resp.Header.Get("Date")); err == nil {
-		c.clockOffset = time.Until(d)
+		c.clockOffset.Store(int64(time.Until(d)))
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {

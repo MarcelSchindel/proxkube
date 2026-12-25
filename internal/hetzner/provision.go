@@ -20,6 +20,9 @@ type Provisioner struct {
 	Emit func(Event)
 	// Wait replaces the pauses in tests.
 	Wait func(context.Context, time.Duration) error
+
+	number int    // of the server, for the events
+	node   string // its Proxmox name
 }
 
 // Request says which server to set up and what may be erased.
@@ -33,6 +36,8 @@ type Request struct {
 	Reinstall bool
 	// Cluster names the Proxmox API token.
 	Cluster string
+	// Node is the Proxmox node name ("pve" if empty).
+	Node string
 }
 
 // Host is the finished Proxmox host.
@@ -68,10 +73,12 @@ const steps = 7
 //	delivery|check|rescue|hardware|debian|kernel|proxmox|token|ready  a step begins
 //	reboot|up                                                         the server restarts / answers again
 //	facts                                                             Threads, RAMGB, Disks
+//	network|cluster                                                   several servers are being joined (no Server)
 type Event struct {
 	T        string   `json:"t"`
 	ID       string   `json:"id"`
 	Server   int      `json:"server,omitempty"`
+	Node     string   `json:"node,omitempty"`
 	IP       string   `json:"ip,omitempty"`
 	Location string   `json:"location,omitempty"`
 	Threads  int      `json:"threads,omitempty"`
@@ -81,7 +88,7 @@ type Event struct {
 
 func (p *Provisioner) emit(ev Event) {
 	if p.Emit != nil {
-		ev.T = "server"
+		ev.T, ev.Server, ev.Node = "server", p.number, p.node
 		p.Emit(ev)
 	}
 }
@@ -97,11 +104,12 @@ type system struct {
 	Ready bool   // ours and completely set up
 	PVE   bool   // Proxmox kernel is running
 	Boot  string
+	Node  string // host name
 }
 
 const probeScript = `if [ -f /etc/proxkube-hetzner ]; then echo kind=ours; grep -q '^ready' /etc/proxkube-hetzner && echo ready=1
 elif [ -x /root/.oldroot/nfs/install/installimage ]; then echo kind=rescue; else echo kind=other; fi
-uname -r | grep -q pve && echo pve=1; echo "boot=$(cat /proc/sys/kernel/random/boot_id)"`
+uname -r | grep -q pve && echo pve=1; echo "node=$(hostname -s)"; echo "boot=$(cat /proc/sys/kernel/random/boot_id)"`
 
 func (p *Provisioner) probe(ctx context.Context) (system, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -119,6 +127,8 @@ func (p *Provisioner) probe(ctx context.Context) (system, error) {
 			s.PVE = true
 		case "boot":
 			s.Boot = v
+		case "node":
+			s.Node = v
 		}
 	}
 	return s, err
@@ -127,13 +137,27 @@ func (p *Provisioner) probe(ctx context.Context) (system, error) {
 // Run brings the server from whatever it is to a finished Proxmox host. It can
 // be repeated after an interruption and continues where it stopped.
 func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
-	p.step(1, "check", "checking the server")
-	srv, err := p.Client.Server(ctx, r.Server)
+	srv, err := p.prepare(ctx, r)
 	if err != nil {
 		return Host{}, err
 	}
+	p.step(7, "token", "creating the Proxmox API token")
+	return p.finish(ctx, srv, r.Cluster)
+}
+
+// prepare leaves the server with a running Proxmox VE.
+func (p *Provisioner) prepare(ctx context.Context, r Request) (Server, error) {
+	if r.Node == "" {
+		r.Node = nodeName
+	}
+	p.number, p.node = r.Server, r.Node
+	p.step(1, "check", "checking the server")
+	srv, err := p.Client.Server(ctx, r.Server)
+	if err != nil {
+		return srv, err
+	}
 	if err := srv.usable(); err != nil {
-		return Host{}, err
+		return srv, err
 	}
 	p.logf("  %s", strings.Join(strings.Fields(fmt.Sprintf("#%d %s (%s, %s) %s", srv.Number, srv.Name, srv.Product, srv.DC, srv.IP)), " "))
 	p.emit(Event{ID: "up", Server: srv.Number, IP: srv.IP, Location: srv.DC})
@@ -142,25 +166,28 @@ func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
 	}
 
 	now, _ := p.probe(ctx)
-	if now.Kind != "ours" || r.Reinstall {
+	switch {
+	case now.Kind != "ours" || r.Reinstall:
 		if strings.TrimSpace(r.Confirm) != srv.IP {
 			if now = p.delivered(ctx, r, now); now.Kind != "rescue" {
-				return Host{}, fmt.Errorf("%w (%s)", ErrNeedsConfirmation, srv.IP)
+				return srv, fmt.Errorf("%w (%s)", ErrNeedsConfirmation, srv.IP)
 			}
 		}
-		if now, err = p.reinstall(ctx, srv, now); err != nil {
-			return Host{}, err
+		if now, err = p.reinstall(ctx, srv, now, r.Node); err != nil {
+			return srv, err
 		}
-	} else {
+	case now.Node != "" && now.Node != r.Node:
+		// the name of a Proxmox node cannot be changed any more
+		return srv, fmt.Errorf("this server already runs as %q, but it is to become %q – it has to be erased for that (--reinstall)", now.Node, r.Node)
+	default:
 		p.logf("  proxkube has already installed this server – continuing without erasing anything")
 	}
 	if !now.Ready {
 		if err := p.installProxmox(ctx, now); err != nil {
-			return Host{}, err
+			return srv, err
 		}
 	}
-	p.step(7, "token", "creating the Proxmox API token")
-	return p.finish(ctx, srv, r.Cluster)
+	return srv, nil
 }
 
 // delivered waits until a new server answers with the rescue system it is
@@ -194,7 +221,7 @@ func (s Server) usable() error {
 }
 
 // reinstall erases the server and leaves it running a fresh Debian.
-func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system) (system, error) {
+func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system, node string) (system, error) {
 	p.step(2, "rescue", "starting the rescue system")
 	if now.Kind == "rescue" {
 		p.logf("  already running")
@@ -230,7 +257,7 @@ func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system) (sy
 
 	p.step(4, "debian", "installing Debian 13 (about 5 minutes)")
 	body := script("installimage", map[string]string{
-		"CONFIG":       installConfig(facts, disks),
+		"CONFIG":       installConfig(facts, disks, node),
 		"POST_INSTALL": script("post-install", map[string]string{"PUBLIC_KEY": strings.TrimSpace(p.PublicKey)}),
 	})
 	log, err := p.runJob(ctx, "installimage", body, time.Hour)
@@ -355,13 +382,15 @@ func (p *Provisioner) installProxmox(ctx context.Context, now system) error {
 
 var tokenSecret = regexp.MustCompile(`"value"\s*:\s*"([^"]+)"`)
 
-const finishScript = `set -e
+const hostScript = `set -e
 echo "node=$(hostname -s)"
 awk '/MemTotal/{print "ram=" int($2/1024)}' /proc/meminfo
 echo "cores=$(nproc)"
 echo "pool=$(lvs --noheadings --units g --nosuffix -o lv_size vg0/data | cut -d. -f1 | tr -d ' ')"
 echo "pin=$(openssl x509 -in /etc/pve/local/pve-ssl.pem -pubkey -noout | openssl pkey -pubin -outform der | sha256sum | cut -d' ' -f1)"
-pveum user token remove root@pam %[1]s >/dev/null 2>&1 || true
+`
+
+const tokenScript = `pveum user token remove root@pam %[1]s >/dev/null 2>&1 || true
 pveum user token add root@pam %[1]s --privsep 0 --comment proxkube --output-format json
 `
 
@@ -369,11 +398,35 @@ pveum user token add root@pam %[1]s --privsep 0 --comment proxkube --output-form
 // secret, so it is never logged.
 func (p *Provisioner) finish(ctx context.Context, srv Server, cluster string) (Host, error) {
 	token := "proxkube-" + cluster
-	out, err := p.Remote.Run(ctx, "bash -s", fmt.Sprintf(finishScript, token))
+	out, err := p.Remote.Run(ctx, "bash -s", hostScript+fmt.Sprintf(tokenScript, token))
 	if err != nil {
 		return Host{}, fmt.Errorf("create API token: %w", err)
 	}
-	h := Host{IP: srv.IP, TokenID: "root@pam!" + token}
+	h, err := parseHost(srv, out)
+	if err != nil {
+		return Host{}, err
+	}
+	h.TokenID = "root@pam!" + token
+	if m := tokenSecret.FindStringSubmatch(out); m != nil {
+		h.TokenSecret = m[1]
+	}
+	if h.TokenSecret == "" {
+		return Host{}, fmt.Errorf("proxmox did not return a complete API token")
+	}
+	return h, nil
+}
+
+// readHost is finish without a token.
+func (p *Provisioner) readHost(ctx context.Context, srv Server) (Host, error) {
+	out, err := p.Remote.Run(ctx, "bash -s", hostScript)
+	if err != nil {
+		return Host{}, fmt.Errorf("read the Proxmox host: %w", err)
+	}
+	return parseHost(srv, out)
+}
+
+func parseHost(srv Server, out string) (Host, error) {
+	h := Host{IP: srv.IP}
 	for _, l := range strings.Split(out, "\n") {
 		k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
 		switch k {
@@ -389,11 +442,8 @@ func (p *Provisioner) finish(ctx context.Context, srv Server, cluster string) (H
 			h.TLSPin = v
 		}
 	}
-	if m := tokenSecret.FindStringSubmatch(out); m != nil {
-		h.TokenSecret = m[1]
-	}
-	if h.TokenSecret == "" || h.Node == "" || len(h.TLSPin) != 64 {
-		return Host{}, fmt.Errorf("proxmox did not return a complete API token")
+	if h.Node == "" || len(h.TLSPin) != 64 {
+		return Host{}, fmt.Errorf("the Proxmox host did not report its name and certificate")
 	}
 	return h, nil
 }

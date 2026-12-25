@@ -205,23 +205,66 @@ func HetznerIngressIP(cfg core.Config) string {
 	return first("WORKER_IP_START", ".210")
 }
 
-// StepEnsureHostNetwork configures vmbr1 and NAT on the Proxmox host for
-// Hetzner deployments (no-op for non-Hetzner targets).
+// hetznerAPIIP is where port 6443 of the public addresses leads.
+func hetznerAPIIP(cfg core.Config) string {
+	switch {
+	case cfg.LBPair():
+		return strings.TrimSpace(cfg.LBVIP)
+	case cfg.LBEnabled && strings.TrimSpace(cfg.LBIP) != "":
+		return strings.TrimSpace(cfg.LBIP)
+	}
+	return core.IncrementIPv4(cfg.CPIPStart, 0)
+}
+
+// HetznerForward is one port forwarded from the public address into the cluster.
+type HetznerForward struct {
+	Port   int
+	IP     string
+	Target int
+}
+
+// HetznerForwards lists the forwarded ports. With a load balancer pair the web
+// traffic goes to its virtual address too, so no single worker is needed.
+func HetznerForwards(cfg core.Config) []HetznerForward {
+	web, http, https := HetznerIngressIP(cfg), 30080, 30443
+	if cfg.LBPair() {
+		web, http, https = strings.TrimSpace(cfg.LBVIP), 80, 443
+	}
+	return []HetznerForward{{80, web, http}, {443, web, https}, {6443, hetznerAPIIP(cfg), 6443}}
+}
+
+// StepEnsureHostNetwork configures vmbr1, NAT and port forwards on every
+// Proxmox host of a Hetzner deployment (no-op for other targets).
 func StepEnsureHostNetwork(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
 	return func(_ context.Context, cfg core.Config, _ proxmox.Client, _ Options, r Reporter) error {
 		if strings.ToLower(strings.TrimSpace(cfg.EnvString("DEPLOY_TARGET"))) != "hetzner" {
 			return nil
 		}
-		privateNet := strings.TrimSpace(cfg.EnvString("HETZNER_PRIVATE_NET"))
-		if privateNet == "" {
-			privateNet = "10.10.10"
+		hosts := cfg.HetznerHosts()
+		if len(hosts) == 0 {
+			return ensureHostNetwork(deps, cfg, r)
 		}
-		vmGW := strings.TrimSpace(cfg.EnvString("HETZNER_VM_GW"))
-		if vmGW == "" {
-			vmGW = privateNet + ".1"
+		for _, h := range hosts {
+			r.StepEvent(fmt.Sprintf("  - host %s (%s)", h.Node, h.IP))
+			if err := ensureHostNetwork(deps, cfg.OnHost(h), r); err != nil {
+				return fmt.Errorf("%s: %w", h.Node, err)
+			}
 		}
-		r.StepEvent("  - ensuring vmbr1 and NAT on Proxmox host")
-		bridgeBlock := fmt.Sprintf(`
+		return nil
+	}
+}
+
+func ensureHostNetwork(deps Deps, cfg core.Config, r Reporter) error {
+	privateNet := strings.TrimSpace(cfg.EnvString("HETZNER_PRIVATE_NET"))
+	if privateNet == "" {
+		privateNet = "10.10.10"
+	}
+	vmGW := strings.TrimSpace(cfg.EnvString("HETZNER_VM_GW"))
+	if vmGW == "" {
+		vmGW = privateNet + ".1"
+	}
+	r.StepEvent("  - ensuring vmbr1 and NAT on Proxmox host")
+	bridgeBlock := fmt.Sprintf(`
 grep -q '^auto vmbr1' /etc/network/interfaces || cat >> /etc/network/interfaces <<'EOF'
 
 auto vmbr1
@@ -233,49 +276,38 @@ iface vmbr1 inet static
 EOF
 ifup vmbr1 2>/dev/null || true
 `, vmGW)
-		if _, err := deps.PveSSH(cfg, "bash -lc "+ShellEscape(bridgeBlock)); err != nil {
-			return fmt.Errorf("ensure vmbr1: %w", err)
-		}
-		natCmd := fmt.Sprintf(
-			`bash -lc 'echo 1 > /proc/sys/net/ipv4/ip_forward; echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-proxkube.conf; mkdir -p /etc/iptables; iptables -t nat -C POSTROUTING -s %s.0/24 ! -o vmbr1 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s %s.0/24 ! -o vmbr1 -j MASQUERADE; iptables -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -I FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu; iptables-save > /etc/iptables/rules.v4 2>/dev/null || true'`,
-			privateNet, privateNet,
-		)
-		if _, err := deps.PveSSH(cfg, natCmd); err != nil {
-			return fmt.Errorf("ensure nat: %w", err)
-		}
-		r.StepEvent(fmt.Sprintf("  - vmbr1, NAT and MSS-clamping ready (%s.0/24)", privateNet))
+	if _, err := deps.PveSSH(cfg, "bash -lc "+ShellEscape(bridgeBlock)); err != nil {
+		return fmt.Errorf("ensure vmbr1: %w", err)
+	}
+	natCmd := fmt.Sprintf(
+		`bash -lc 'echo 1 > /proc/sys/net/ipv4/ip_forward; echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-proxkube.conf; mkdir -p /etc/iptables; iptables -t nat -C POSTROUTING -s %[1]s.0/24 ! -o vmbr1 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s %[1]s.0/24 ! -o vmbr1 -j MASQUERADE; iptables -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -I FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu; iptables-save > /etc/iptables/rules.v4 2>/dev/null || true'`,
+		privateNet,
+	)
+	if _, err := deps.PveSSH(cfg, natCmd); err != nil {
+		return fmt.Errorf("ensure nat: %w", err)
+	}
+	r.StepEvent(fmt.Sprintf("  - vmbr1, NAT and MSS-clamping ready (%s.0/24)", privateNet))
 
-		workerIP := HetznerIngressIP(cfg)
-		cp1IP := core.IncrementIPv4(cfg.CPIPStart, 0)
-		lbOrCP1IP := cp1IP
-		if cfg.LBEnabled && strings.TrimSpace(cfg.LBIP) != "" {
-			lbOrCP1IP = strings.TrimSpace(cfg.LBIP)
-		}
-		r.StepEvent(fmt.Sprintf("  - forwarding :80/:443 → %s:30080/30443 (Traefik NodePort)", workerIP))
-		r.StepEvent(fmt.Sprintf("  - forwarding :6443 → %s:6443 (kube-apiserver)", lbOrCP1IP))
-		fwdCmd := fmt.Sprintf(`bash -lc '
+	var rules strings.Builder
+	for _, f := range HetznerForwards(cfg) {
+		r.StepEvent(fmt.Sprintf("  - forwarding :%d → %s:%d", f.Port, f.IP, f.Target))
+		fmt.Fprintf(&rules, "add_rule PREROUTING ! -i vmbr1 -p tcp --dport %d -j DNAT --to-destination %s:%d\n", f.Port, f.IP, f.Target)
+		fmt.Fprintf(&rules, "add_fwd FORWARD -p tcp -d %s --dport %d -j ACCEPT\n", f.IP, f.Target)
+		fmt.Fprintf(&rules, "add_rule POSTROUTING -p tcp -d %s --dport %d -j MASQUERADE\n", f.IP, f.Target)
+	}
+	fwdCmd := `bash -lc '
 add_rule() {
   iptables -t nat -C "$@" 2>/dev/null || iptables -t nat -A "$@"
 }
 add_fwd() {
   iptables -C "$@" 2>/dev/null || iptables -A "$@"
 }
-add_rule PREROUTING ! -i vmbr1 -p tcp --dport 80   -j DNAT --to-destination %s:30080
-add_rule PREROUTING ! -i vmbr1 -p tcp --dport 443  -j DNAT --to-destination %s:30443
-add_rule PREROUTING ! -i vmbr1 -p tcp --dport 6443 -j DNAT --to-destination %s:6443
-add_fwd  FORWARD -p tcp -d %s --dport 30080 -j ACCEPT
-add_fwd  FORWARD -p tcp -d %s --dport 30443 -j ACCEPT
-add_fwd  FORWARD -p tcp -d %s --dport 6443  -j ACCEPT
-add_rule POSTROUTING -p tcp -d %s --dport 30080 -j MASQUERADE
-add_rule POSTROUTING -p tcp -d %s --dport 30443 -j MASQUERADE
-add_rule POSTROUTING -p tcp -d %s --dport 6443  -j MASQUERADE
-iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
-'`, workerIP, workerIP, lbOrCP1IP, workerIP, workerIP, lbOrCP1IP, workerIP, workerIP, lbOrCP1IP)
-		if _, err := deps.PveSSH(cfg, fwdCmd); err != nil {
-			r.StepEvent(fmt.Sprintf("  - warn: port-forward rule: %v", err))
-		}
-		return nil
+` + rules.String() + `iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
+'`
+	if _, err := deps.PveSSH(cfg, fwdCmd); err != nil {
+		r.StepEvent(fmt.Sprintf("  - warn: port-forward rule: %v", err))
 	}
+	return nil
 }
 
 // StepTemplateExists checks whether the template VM exists and optionally

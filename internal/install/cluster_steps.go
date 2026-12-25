@@ -59,6 +59,11 @@ func StepInitControlPlane(deps Deps) func(context.Context, core.Config, proxmox.
 				r.StepEvent(fmt.Sprintf("  - auto-detected public IP for certSAN: %s", pubIP))
 			}
 		}
+		for _, ip := range cfg.PublicIPs() { // every server forwards port 6443
+			if ip != api {
+				sanSet[ip] = struct{}{}
+			}
+		}
 		certSANsBlock := ""
 		if len(sanSet) > 0 {
 			var sb strings.Builder
@@ -580,11 +585,7 @@ func kubeconfigForHost(cfg core.Config, raw []byte) []byte {
 	if !sshpkg.ViaHost(cfg) {
 		return raw
 	}
-	host := core.IncrementIPv4(cfg.CPIPStart, 0)
-	if cfg.LBEnabled && strings.TrimSpace(cfg.LBIP) != "" {
-		host = strings.TrimSpace(cfg.LBIP)
-	}
-	return kubeconfigServer(raw, host)
+	return kubeconfigServer(raw, hetznerAPIIP(cfg))
 }
 
 // StepFetchKubeconfig fetches the kubeconfig from cp1 and writes it locally.

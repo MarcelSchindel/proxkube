@@ -145,6 +145,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		cfg = useLivingHost(cfg, hostAnswers)
 		exportKubeconfig(cfg)
 	}
 	return def.run(cfg, cfgPath, args)
@@ -167,6 +168,7 @@ func runMenuAndDispatch(args []string) error {
 	cfg, cfgErr := loadRuntimeConfig(cfgPath)
 	cfgLoaded := cfgErr == nil
 	if cfgLoaded {
+		cfg = useLivingHost(cfg, hostAnswers)
 		exportKubeconfig(cfg)
 	}
 

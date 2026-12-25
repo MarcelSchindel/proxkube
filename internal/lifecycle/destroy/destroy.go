@@ -333,21 +333,24 @@ func CleanupHetznerPortForwarding(cfg core.Config) {
 	if strings.ToLower(strings.TrimSpace(cfg.EnvString("DEPLOY_TARGET"))) != "hetzner" {
 		return
 	}
-	workerIP := installpkg.HetznerIngressIP(cfg)
 	fmt.Println("  removing Hetzner port-forwarding rules")
-	cmd := fmt.Sprintf(`bash -lc '
+	var rules strings.Builder
+	for _, f := range installpkg.HetznerForwards(cfg) {
+		fmt.Fprintf(&rules, "del_rule PREROUTING ! -i vmbr1 -p tcp --dport %d -j DNAT --to-destination %s:%d\n", f.Port, f.IP, f.Target)
+		fmt.Fprintf(&rules, "del_fwd FORWARD -p tcp -d %s --dport %d -j ACCEPT\n", f.IP, f.Target)
+		fmt.Fprintf(&rules, "del_rule POSTROUTING -p tcp -d %s --dport %d -j MASQUERADE\n", f.IP, f.Target)
+	}
+	cmd := `bash -lc '
 del_rule() { iptables -t nat -D "$@" 2>/dev/null || true; }
 del_fwd()  { iptables -D "$@" 2>/dev/null || true; }
-del_rule PREROUTING ! -i vmbr1 -p tcp --dport 80  -j DNAT --to-destination %s:30080
-del_rule PREROUTING ! -i vmbr1 -p tcp --dport 443 -j DNAT --to-destination %s:30443
-del_fwd  FORWARD -p tcp -d %s --dport 30080 -j ACCEPT
-del_fwd  FORWARD -p tcp -d %s --dport 30443 -j ACCEPT
-del_rule POSTROUTING -p tcp -d %s --dport 30080 -j MASQUERADE
-del_rule POSTROUTING -p tcp -d %s --dport 30443 -j MASQUERADE
-iptables -t nat -S | grep -E -- "--dport 6443 " | sed "s/^-A/-D/" | while read -r r; do iptables -t nat $r; done
-iptables -S FORWARD | grep -E -- "--dport 6443 " | sed "s/^-A/-D/" | while read -r r; do iptables $r; done
-iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
-'`, workerIP, workerIP, workerIP, workerIP, workerIP, workerIP)
+` + rules.String() + `iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
+'`
+	if hosts := cfg.HetznerHosts(); len(hosts) > 0 {
+		for _, h := range hosts {
+			_, _ = sshpkg.Run(cfg.OnHost(h), cmd)
+		}
+		return
+	}
 	_, _ = sshpkg.Run(cfg, cmd)
 }
 

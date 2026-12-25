@@ -106,6 +106,17 @@ namespace ProxkubeDesktop.Core
                 """@@EV {"t":"server","id":"facts","threads":12,"ramGB":64,"disks":["512 GB","512 GB"]}""", """@@EV {"t":"server","id":"debian"}""",
                 """@@EV {"t":"server","id":"kernel"}""",
             };
+            if (tag == "build3")
+            {
+                var three = new List<string>();
+                for (var i = 1; i <= 3; i++)
+                {
+                    three.Add($$"""@@EV {"t":"server","id":"up","node":"pve{{i}}","ip":"203.0.113.2{{i}}","location":"FSN1-DC10"}""");
+                    foreach (var id in new[] { "debian", "kernel" }.Take(i == 2 ? 1 : 2)) three.Add($$"""@@EV {"t":"server","id":"{{id}}","node":"pve{{i}}"}""");
+                }
+                three.Add("""@@EV {"t":"server","id":"reboot","node":"pve3"}""");
+                return three.ToArray();
+            }
             if (tag == "build") server.Add("    Installing the Proxmox kernel");
             if (tag == "build") return server.ToArray();
             var cluster = new[]
@@ -126,22 +137,23 @@ namespace ProxkubeDesktop.Core
             var root = w.Root;
             root.Width = Width;
             root.Height = Height;
-            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("build").Append("build2").Append("vms"))
+            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order").Append("rent3").Append("order3").Append("build").Append("build2").Append("build3").Append("vms"))
             {
                 try
                 {
-                    w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "build" or "build2" => "setup-hetzner", "vms" => "setup-proxmox", _ => tag });
+                    w.Navigate(tag switch { "run" => "cluster", "rent" or "order" or "rent3" or "order3" or "build" or "build2" or "build3" => "setup-hetzner", "vms" => "setup-proxmox", _ => tag });
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
-                    if (tag == "rent") await Task.Delay(600);   // erst nach dem Layout ist die Höhe bekannt
-                    if (tag == "rent" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, Math.Min(700, sv.ScrollableHeight), null, true);
+                    if (tag is "rent3" or "order3") (w.Page as Pages.HetznerSetupPage)?.ShowGroupDemo(tag == "order3");
+                    if (tag is "rent" or "rent3") await Task.Delay(600);   // erst nach dem Layout ist die Höhe bekannt
+                    if (tag is "rent" or "rent3" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, Math.Min(700, sv.ScrollableHeight), null, true);
                     if (tag == "order") (w.Page as Pages.HetznerSetupPage)?.ShowOrderDemo();
-                    if (tag is "build" or "build2" or "vms" && w.Page is Pages.ActionPage run) run.ShowVisualSample("Hetzner-Server hetzner", tag != "vms", Sample(tag));
+                    if (tag is "build" or "build2" or "build3" or "vms" && w.Page is Pages.ActionPage run) run.ShowVisualSample("Hetzner-Server hetzner", tag switch { "vms" => 0, "build3" => 3, _ => 1 }, Sample(tag));
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
                     var bmp = new RenderTargetBitmap();
                     // Ein Dialog liegt über dem Fenster und muss für sich gerendert werden
-                    var popup = tag == "order" ? VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).FirstOrDefault()?.Child : null;
-                    if (tag == "order" && popup == null) throw new InvalidOperationException("Bestellfenster nicht offen");
+                    var popup = tag is "order" or "order3" ? VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).FirstOrDefault()?.Child : null;
+                    if (tag is "order" or "order3" && popup == null) throw new InvalidOperationException("Bestellfenster nicht offen");
                     await bmp.RenderAsync(popup ?? root, Width * 2, Height * 2);
                     var px = (await bmp.GetPixelsAsync()).ToArray();
                     using var file = File.Create(Path.Combine(_dir, $"{tag}-{_theme}.png"));

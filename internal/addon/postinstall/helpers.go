@@ -310,8 +310,9 @@ func ApplyNetworkPolicies(deps *Deps, cfg core.Config, ns, addonName string) {
 // ── annotation / domain helpers ───────────────────────────────────────────────
 
 func addonPublicTarget(cfg core.Config) string {
-	if t := strings.TrimSpace(envString(cfg, "HETZNER_PUBLIC_IP")); t != "" {
-		return t
+	// several servers: one DNS record with all addresses, clients try the next one if a server is down
+	if ips := cfg.PublicIPs(); len(ips) > 0 {
+		return strings.Join(ips, ",")
 	}
 	return strings.TrimSpace(envString(cfg, "PROXMOX_HOST"))
 }

@@ -25,6 +25,13 @@ namespace ProxkubeDesktop.Pages
             public string Title => Market ? $"{Cpu} · #{Id}" : Name;
         }
 
+        /// <summary>Was hinter einer Zeile in Schritt 2 steckt: ein vorhandener Server, eine offene Bestellung oder ein Angebot.</summary>
+        sealed record Item(string Title, string Location, Server Server = null, string OrderId = null, Offer Offer = null)
+        {
+            /// <summary>FSN1-DC5 → FSN. Ein Cluster braucht kurze Wege, also einen gemeinsamen Standort.</summary>
+            public string Site => new(Location.TakeWhile(char.IsLetter).ToArray());
+        }
+
         /// <summary>Was in Schritt 2 gewählt ist und was der Knopf in Schritt 4 damit macht.</summary>
         sealed record Choice(string Title, string Text, string Button, Action Go);
 
@@ -40,6 +47,9 @@ namespace ProxkubeDesktop.Pages
         readonly CheckBox _ssd = new() { Content = "Nur mit SSD", IsChecked = true };
         readonly CheckBox _noSetup = new() { Content = "Ohne Einrichtungsgebühr" };
         readonly StackPanel _offers = new() { Spacing = 8 };
+        readonly ComboBox _size = Ui.Combo("Cluster auf", new[] { "1 Server", "3 Server (hochverfügbar)", "4 Server (hochverfügbar)", "5 Server (hochverfügbar)" }, 0, 260);
+        readonly TextBlock _sizeHint = Ui.Hint("");
+        readonly CheckBox _replicate = new() { Content = "Daten der Apps auf mehrere Server kopieren (Longhorn)", IsChecked = true, Visibility = Visibility.Collapsed };
         readonly TextBox _name = Ui.Input("Clustername", "hetzner", "", 200);
         readonly BundlePicker _apps = new();
         readonly TextBlock _chosenText = new() { TextWrapping = TextWrapping.Wrap };
@@ -47,6 +57,9 @@ namespace ProxkubeDesktop.Pages
         readonly TextBlock _goText = new();
         readonly StackPanel _result = new() { Spacing = 8 };
         readonly List<(string key, Button button, TextBlock text)> _picks = new();
+        readonly Dictionary<string, Item> _items = new();
+        /// <summary>Gewählte Zeilen, wenn der Cluster auf mehrere Server kommt.</summary>
+        readonly List<string> _group = new();
         string _chosen = "";
         Choice _choice;
         bool _loaded;
@@ -69,6 +82,7 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("2 · Server wählen",
                 "Einen Server, den du schon hast, oder einen neuen. Preise inklusive IPv4-Adresse und Mehrwertsteuer, so wie Hetzner sie für dein Konto meldet. " +
                 "Auf Festplatten (HDD) läuft Kubernetes spürbar langsamer. Cloud-Server fehlen, weil Proxmox dort keine VMs starten kann.",
+                _size, _sizeHint,
                 Ui.Strong("Deine Server"),
                 _servers,
                 Act("Server laden", "\uE72C", LoadServers),
@@ -80,7 +94,7 @@ namespace ProxkubeDesktop.Pages
 
             Add(Ui.Card("3 · Cluster festlegen",
                 "Die Größe der VMs passt proxkube an den Server an, ändern geht später unter Konfiguration.",
-                _name, _apps.Box));
+                _name, _replicate, _apps.Box));
 
             _go = Act("", "\uE768", () => _choice?.Go(), accent: true);
             ((StackPanel)_go.Content).Children.RemoveAt(1);
@@ -89,7 +103,8 @@ namespace ProxkubeDesktop.Pages
                 "Installiert Debian 13 und Proxmox VE 9 aus dem Rescue-System, danach den Cluster und die Apps (zusammen etwa 45 Minuten). " +
                 "Alle Daten auf den Systemplatten werden dabei gelöscht. Nach einer Unterbrechung macht ein neuer Start dort weiter, wo es stehen blieb.",
                 _chosenText, _go, _result));
-            Choose("", null);
+            _size.SelectionChanged += (_, _) => SizeChosen();
+            SizeChosen();
         }
 
         public override void Shown()
@@ -109,12 +124,26 @@ namespace ProxkubeDesktop.Pages
 
         // ── Auswahl ─────────────────────────────────────────────────────────────
 
-        /// <summary>Knopf „Auswählen“ in einer Zeile; es ist immer höchstens ein Server gewählt.</summary>
-        Button Pick(string key, Choice c)
+        /// <summary>Auf wie viele Server der Cluster kommt.</summary>
+        int Count => _size.SelectedIndex <= 0 ? 1 : _size.SelectedIndex + 2;
+
+        void SizeChosen()
         {
+            _group.Clear();
+            _replicate.Visibility = Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            _sizeHint.Text = Count > 1
+                ? $"Wähle {Count} Server am selben Standort. Fällt einer davon aus, läuft der Cluster weiter. proxkube verbindet sie über ein privates Netz von Hetzner (kostenlos) zu einem Proxmox-Cluster."
+                : "Der einfachste Weg. Fällt der Server aus, steht auch der Cluster.";
+            Choose("", null);
+        }
+
+        /// <summary>Knopf „Auswählen“ in einer Zeile. Auf einem Server ist höchstens eine Zeile gewählt, sonst so viele wie nötig.</summary>
+        Button Pick(string key, Choice c, Item item)
+        {
+            _items[key] = item;
             var text = new TextBlock();
             var b = new Button { Content = text, MinWidth = 120, MinHeight = 36 };
-            b.Click += (_, _) => Choose(key, c);
+            b.Click += (_, _) => { if (Count > 1) Toggle(key); else Choose(key, c); };
             _picks.Add((key, b, text));
             Mark(key, b, text);
             return b;
@@ -122,7 +151,7 @@ namespace ProxkubeDesktop.Pages
 
         void Mark(string key, Button b, TextBlock text)
         {
-            var on = key == _chosen;
+            var on = key == _chosen || _group.Contains(key);
             text.Text = on ? "✓ Ausgewählt" : "Auswählen";
             if (on) b.Style = Ui.St("AccentButtonStyle");
             else b.ClearValue(FrameworkElement.StyleProperty);
@@ -131,11 +160,60 @@ namespace ProxkubeDesktop.Pages
         void Choose(string key, Choice c)
         {
             (_chosen, _choice) = (key, c);
+            if (c == null && Count > 1) { UpdateGroup(); return; }
+            Present();
+        }
+
+        void Present(string missing = "Noch kein Server gewählt (Schritt 2).")
+        {
+            var c = _choice;
             foreach (var p in _picks) Mark(p.key, p.button, p.text);
-            _chosenText.Text = c == null ? "Noch kein Server gewählt (Schritt 2)." : $"{c.Title}\n{c.Text}";
+            _chosenText.Text = c == null ? missing : $"{c.Title}\n{c.Text}";
             _chosenText.Foreground = c == null ? Res.Warn : Res.Text;
             _go.Visibility = c == null ? Visibility.Collapsed : Visibility.Visible;
             _goText.Text = Lang.T(c?.Button ?? "");
+        }
+
+        /// <summary>Alle Zeilen einer Liste vergessen, bevor sie neu geladen wird.</summary>
+        void Forget(string prefix)
+        {
+            _picks.RemoveAll(p => p.key.StartsWith(prefix));
+            foreach (var k in _items.Keys.Where(k => k.StartsWith(prefix)).ToList()) _items.Remove(k);
+            if (_group.RemoveAll(k => k.StartsWith(prefix)) > 0 || _chosen.StartsWith(prefix)) Choose("", null);
+        }
+
+        void Toggle(string key)
+        {
+            if (!_group.Remove(key))
+            {
+                var it = _items[key];
+                var first = _group.Count > 0 ? _items[_group[0]] : null;
+                if (first != null && ((first.Offer != null) != (it.Offer != null) || first.Offer?.Market != it.Offer?.Market))
+                {
+                    AppState.Toast("Bestellte und neue Server lassen sich nicht mischen. Bestelle den fehlenden erst einzeln, danach stehen alle unter „Deine Server“.", InfoBarSeverity.Warning);
+                    return;
+                }
+                if (first != null && first.Site != it.Site) { AppState.Toast("Alle Server müssen am selben Standort stehen.", InfoBarSeverity.Warning); return; }
+                if (it.Offer is { Market: false }) _group.Clear();   // ein Modell, davon so viele wie nötig
+                else if (_group.Count >= Count) { AppState.Toast($"Es sind schon {Count} Server gewählt. Wähle erst einen ab.", InfoBarSeverity.Informational); return; }
+                _group.Add(key);
+            }
+            UpdateGroup();
+        }
+
+        void UpdateGroup()
+        {
+            var items = _group.Select(k => _items[k]).ToList();
+            if (items.Count == 1 && items[0].Offer is { Market: false }) items = Enumerable.Repeat(items[0], Count).ToList();
+            _choice = null;
+            if (items.Count == Count)
+            {
+                var text = string.Join("\n", items.Select(i => $"{i.Title} · {HetznerCosts.Place(i.Location)}"));
+                _choice = items[0].Offer != null
+                    ? new Choice($"{Count} Server", text, "Server bestellen …", () => Order(items.Select(i => i.Offer).ToArray()))
+                    : new Choice($"{Count} Server", text, "Server einrichten …", () => SetupGroup(items));
+            }
+            Present($"{items.Count} von {Count} Servern gewählt (Schritt 2).");
         }
 
         // ── 1 · Verbinden ───────────────────────────────────────────────────────
@@ -176,15 +254,14 @@ namespace ProxkubeDesktop.Pages
 
         void ShowServers(JsonElement list, JsonElement? orders)
         {
-            _picks.RemoveAll(p => p.key.StartsWith("server-"));
-            if (_choice != null && _chosen.StartsWith("server-")) Choose("", null);
+            Forget("server-");
             foreach (var s in list.EnumerateArray().Select(e => new Server((int)D(e, "server_number"), S(e, "server_name"), S(e, "server_ip"), S(e, "product"),
                          S(e, "dc"), S(e, "status"), B(e, "cancelled"), S(e, "paid_until"))))
             {
                 var note = s.Status != "ready" ? "wird noch bereitgestellt" : s.Cancelled ? $"gekündigt, läuft bis {s.PaidUntil}" : s.Ip.Length == 0 ? "ohne IPv4-Adresse nicht nutzbar" : "";
                 var title = $"{s.Product} · {(s.Name.Length > 0 ? s.Name : "#" + s.Number)}";
                 var text = string.Join(" · ", new[] { s.Ip, HetznerCosts.Place(s.Dc), "#" + s.Number, note }.Where(x => x.Length > 0));
-                var b = Pick("server-" + s.Number, new Choice(title, text, "Server einrichten …", () => SetupServer(s)));
+                var b = Pick("server-" + s.Number, new Choice(title, text, "Server einrichten …", () => SetupServer(s)), new Item(title, s.Dc, Server: s));
                 b.Visibility = s.Status == "ready" && s.Ip.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 _servers.Children.Add(RowCard(title, text, b));
             }
@@ -194,7 +271,7 @@ namespace ProxkubeDesktop.Pages
                     var (id, title) = (S(r, "transaction"), $"{S(r, "name")} #{S(r, "product")}");
                     var text = $"bestellt, wird bereitgestellt · {HetznerCosts.Place(S(r, "location"))}";
                     _servers.Children.Add(RowCard(title, text, Pick("server-" + id, new Choice(title, text, "Einrichten, sobald er geliefert ist",
-                        () => { if (ClusterFile(0, out var path)) StartSetup(path, "--order " + id); }))));
+                        () => { if (ClusterFile("", out var path)) StartSetup(path, "--order " + id); }), new Item(title, S(r, "location"), OrderId: id))));
                 }
             if (_servers.Children.Count == 0) _servers.Children.Add(Ui.Hint("In diesem Konto gibt es keinen dedizierten Server."));
         }
@@ -219,8 +296,7 @@ namespace ProxkubeDesktop.Pages
                 e.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.Array ? d.EnumerateArray().Select(x => x.GetString() ?? "").ToArray() : Array.Empty<string>(),
                 D(e, "monthly"), D(e, "setup"), D(e, "hourly"), D(e, "ipv4Monthly"), S(e, "currency"), S(e, "confirm"))).ToList();
             if (all.Count == 0) _offers.Children.Add(Ui.Hint("Kein passendes Angebot. Preis erhöhen, weniger RAM wählen oder HDD zulassen."));
-            _picks.RemoveAll(p => p.key.StartsWith("offer-"));
-            if (_choice != null && _chosen.StartsWith("offer-")) Choose("", null);
+            Forget("offer-");
             foreach (var o in all)
             {
                 var price = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -233,7 +309,7 @@ namespace ProxkubeDesktop.Pages
                 });
                 _offers.Children.Add(RowCard($"{o.Title} · {o.Ram} GB RAM", string.Join(" · ", Details(o)), price,
                     Ui.Btn("Ansehen", "\uE8A7", (_, _) => Tools.OpenUrl(OfferUrl(o)), tip: "Dieses Angebot auf der Hetzner-Seite öffnen"),
-                    Pick("offer-" + o.Id + o.Location, new Choice(o.Title, $"{HetznerCosts.Place(o.Location)} · {(o.Hourly > 0 ? $"{Hour(o)} pro Stunde" : $"{Money(o.Monthly, o.Currency)} pro Monat")}", "Server bestellen …", () => Order(o)))));
+                    Pick("offer-" + o.Id + o.Location, new Choice(o.Title, $"{HetznerCosts.Place(o.Location)} · {(o.Hourly > 0 ? $"{Hour(o)} pro Stunde" : $"{Money(o.Monthly, o.Currency)} pro Monat")}", "Server bestellen …", () => Order(o)), new Item(o.Title, o.Location, Offer: o))));
             }
         }
 
@@ -259,7 +335,7 @@ namespace ProxkubeDesktop.Pages
 
         async void SetupServer(Server s)
         {
-            if (!ClusterFile(s.Number, out var path)) return;
+            if (!ClusterFile(s.Number.ToString(), out var path)) return;
             if (!await Confirm("Server einrichten",
                     $"{s.Product} mit der Adresse {s.Ip} wird gelöscht und neu installiert. ALLE DATEN auf seinen Systemplatten gehen verloren.\n\n" +
                     "Hat proxkube den Server schon einmal eingerichtet, wird nichts gelöscht, sondern dort weitergemacht.",
@@ -267,8 +343,25 @@ namespace ProxkubeDesktop.Pages
             StartSetup(path, $"--server {s.Number} --confirm {s.Ip}");
         }
 
+        async void SetupGroup(List<Item> items)
+        {
+            var servers = items.Where(i => i.Server != null).Select(i => i.Server).ToList();
+            var orders = items.Where(i => i.OrderId != null).Select(i => i.OrderId).ToList();
+            if (!ClusterFile(orders.Count == 0 ? string.Join(",", servers.Select(s => s.Number)) : "", out var path)) return;
+            if (servers.Count > 0 && !await Confirm("Server einrichten",
+                    "Diese Server werden gelöscht und neu installiert. ALLE DATEN auf ihren Systemplatten gehen verloren:\n\n" +
+                    string.Join("\n", servers.Select(s => $"{s.Product} · {s.Ip} · #{s.Number}")) +
+                    "\n\nHat proxkube sie schon einmal für diesen Cluster eingerichtet, wird nichts gelöscht, sondern dort weitergemacht.",
+                    "Löschen und einrichten", _name.Text.Trim())) return;
+            var args = new List<string>();
+            if (orders.Count > 0) args.Add("--orders " + string.Join(",", orders));
+            if (servers.Count > 0) args.Add($"--servers {string.Join(",", servers.Select(s => s.Number))} --confirm {string.Join(",", servers.Select(s => s.Ip))}");
+            StartSetup(path, string.Join(" ", args), items.Count);
+        }
+
         /// <summary>Konfigurationsdatei zum Clusternamen; false, wenn der Name nicht geht oder schon einem anderen Cluster gehört.</summary>
-        bool ClusterFile(int server, out string path)
+        /// <param name="servers">Nummern der Server, durch Komma getrennt; leer, solange sie noch nicht feststehen.</param>
+        bool ClusterFile(string servers, out string path)
         {
             var name = _name.Text.Trim();
             path = Path.Combine(Config.ClustersDir, name + ".env");
@@ -280,13 +373,14 @@ namespace ProxkubeDesktop.Pages
             if (!File.Exists(path)) return true;
             var env = Pk.ReadEnv(path);
             var number = env.GetValueOrDefault("HETZNER_SERVER_NUMBER", "");
-            if (env.GetValueOrDefault("DEPLOY_TARGET", "") == "hetzner" && (number.Length == 0 || number == server.ToString())) return true;
+            if (env.GetValueOrDefault("DEPLOY_TARGET", "") == "hetzner" && (number.Length == 0 || number.Split(',').ToHashSet().SetEquals(servers.Split(',')))) return true;
             AppState.Toast($"Eine Konfiguration „{name}“ gibt es schon – anderen Namen wählen.", InfoBarSeverity.Warning);
             return false;
         }
 
-        void StartSetup(string path, string args)
+        void StartSetup(string path, string args, int servers = 1)
         {
+            var replicated = servers > 1 && _replicate.IsChecked == true;
             if (AppState.Main.Busy) { AppState.Toast("Es läuft gerade noch eine andere Aktion.", InfoBarSeverity.Warning); return; }
             if (Login() is not { } login) return;
             var name = Path.GetFileNameWithoutExtension(path);
@@ -310,7 +404,7 @@ namespace ProxkubeDesktop.Pages
 
             var steps = new List<Step>
             {
-                Pk.JobStep("Server einrichten", "hetzner", $"hetzner setup {args} --name {name}", config: path, extraEnv: login),
+                Pk.JobStep("Server einrichten", "hetzner", $"hetzner setup {args} --name {name}{(replicated ? " --replicated-storage" : "")}", config: path, extraEnv: login),
                 // Erst jetzt umschalten: schlägt die Einrichtung fehl, bleibt der bisherige Cluster aktiv
                 new Step("Zum neuen Cluster wechseln", (log, _) =>
                 {
@@ -324,18 +418,32 @@ namespace ProxkubeDesktop.Pages
                 }),
                 Pk.JobStep("Cluster installieren", "install", "install", config: path),
             };
-            steps.AddRange(AddonSteps(new[] { "local-path", "metrics-server", "traefik", "homepage" }, path));
+            steps.AddRange(AddonSteps(new[] { replicated ? "longhorn" : "local-path", "metrics-server", "traefik", "homepage" }, path));
             steps.AddRange(_apps.Steps(path));
-            UseInstallView(server: true);
+            if (servers > 1) steps.Add(Pk.JobStep("Ausfallsicherheit prüfen", "ha", "ha check", config: path));
+            UseInstallView(servers);
             RunSteps("Hetzner-Server " + name, steps, ok =>
             {
                 if (ok) AppState.Window?.Navigate("dash");
             });
         }
 
-        async void Order(Offer o)
+        /// <summary>Ein Angebot bestellen oder mehrere mit einer gemeinsamen Bestätigung.</summary>
+        async void Order(params Offer[] offers)
         {
-            if (!ClusterFile(0, out var path)) return;
+            if (!ClusterFile("", out var path)) return;
+            var many = offers.Length > 1;
+            var o = offers[0];
+            var place = o.Location;
+            if (many)
+                // Summe aller Angebote; bestätigt wird der Gesamtpreis, denn eine einzelne Nummer sagt hier nichts aus
+                o = o with
+                {
+                    Monthly = Math.Round(offers.Sum(x => x.Monthly), 2), Setup = Math.Round(offers.Sum(x => x.Setup), 2), Hourly = offers.Sum(x => x.Hourly), Ipv4 = offers.Sum(x => x.Ipv4),
+                    Confirm = Num(Math.Round(offers.Sum(x => x.Monthly), 2)), Description = offers.Select(x => $"{x.Title} · {x.Ram} GB RAM · {x.Drives}").ToArray(),
+                };
+            var title = many ? $"{offers.Length} Server" : o.Title;
+            string Typed(string s) => many ? s.Trim().Replace(',', '.') : s.Trim().TrimStart('#');
             var test = new RadioButton { Content = "Nur testen: Hetzner prüft die Bestellung, es entstehen keine Kosten", IsChecked = true, GroupName = "order" };
             var real = new RadioButton { Content = "Zahlungspflichtig bestellen", GroupName = "order" };
             var auto = new CheckBox { Content = $"Danach automatisch als Cluster „{_name.Text.Trim()}“ einrichten", IsChecked = o.Market, IsEnabled = false };
@@ -344,11 +452,11 @@ namespace ProxkubeDesktop.Pages
             hours.Visibility = Visibility.Collapsed;
             var keepHint = Ui.Hint("");
             keepHint.Visibility = Visibility.Collapsed;
-            var typed = new TextBox { Header = o.Market ? $"Zur Bestätigung die Angebotsnummer {o.Confirm} eingeben" : $"Zur Bestätigung \"{o.Confirm}\" eingeben" };
+            var typed = new TextBox { Header = many ? $"Zur Bestätigung den Gesamtpreis pro Monat eingeben: {o.Confirm}" : o.Market ? $"Zur Bestätigung die Angebotsnummer {o.Confirm} eingeben" : $"Zur Bestätigung \"{o.Confirm}\" eingeben" };
             var dlg = new ContentDialog
             {
                 RequestedTheme = Res.Theme,
-                Title = "Server bestellen",
+                Title = many ? $"{offers.Length} Server bestellen" : "Server bestellen",
                 Content = new ScrollViewer
                 {
                     Content = new StackPanel
@@ -356,10 +464,10 @@ namespace ProxkubeDesktop.Pages
                         Spacing = 12, MaxWidth = 480,
                         Children =
                         {
-                            Ui.Strong(o.Title),
-                            Ui.Hint(HetznerCosts.Place(o.Location)),
+                            Ui.Strong(title),
+                            Ui.Hint(HetznerCosts.Place(place)),
                             new TextBlock { Text = string.Join("\n", o.Description), TextWrapping = TextWrapping.Wrap },
-                            Ui.Strong((o.Hourly > 0 ? $"{Hour(o)} pro Stunde · " : "") + $"{Money(o.Monthly, o.Currency)} pro Monat"),
+                            Ui.Strong((many ? "Zusammen " : "") + (o.Hourly > 0 ? $"{Hour(o)} pro Stunde · " : "") + $"{Money(o.Monthly, o.Currency)} pro Monat"),
                             Ui.Strong(o.Setup > 0 ? $"Dazu einmalig {Money(o.Setup, o.Currency)} Einrichtungsgebühr" : "Keine Einrichtungsgebühr"),
                             Ui.Hint($"Inklusive Mehrwertsteuer und IPv4-Adresse ({Money(o.Ipv4, o.Currency)} pro Monat). Der Server kostet Geld, bis du ihn in Robot kündigst." +
                                     (o.Market ? " Server aus der Börse rechnet Hetzner stundengenau ab." : o.Setup > 0 ? " Die Einrichtungsgebühr fällt auch bei sofortiger Kündigung an." : "")),
@@ -377,7 +485,7 @@ namespace ProxkubeDesktop.Pages
             };
             void Update()
             {
-                dlg.IsPrimaryButtonEnabled = typed.Text.Trim().TrimStart('#') == o.Confirm;
+                dlg.IsPrimaryButtonEnabled = Typed(typed.Text) == o.Confirm;
                 dlg.PrimaryButtonText = Lang.T(real.IsChecked == true ? "Zahlungspflichtig bestellen" : "Test senden");
                 auto.IsEnabled = keep.IsEnabled = real.IsChecked == true;
                 hours.Visibility = keepHint.Visibility = real.IsChecked == true && keep.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -390,7 +498,7 @@ namespace ProxkubeDesktop.Pages
             typed.TextChanged += (_, _) => Update();
             real.Checked += (_, _) => Update();
             test.Checked += (_, _) => Update();
-            if (await dlg.ShowAsync() != ContentDialogResult.Primary || typed.Text.Trim().TrimStart('#') != o.Confirm) return;
+            if (await dlg.ShowAsync() != ContentDialogResult.Primary || Typed(typed.Text) != o.Confirm) return;
             var buy = real.IsChecked == true;
 
             var after = buy && keep.IsChecked == true ? double.IsNaN(hours.Value) ? 0 : hours.Value : 0;
@@ -402,28 +510,54 @@ namespace ProxkubeDesktop.Pages
             }
 
             // Genau ein Aufruf. Bleibt die Antwort aus, merkt sich die Engine das und nimmt keine weitere Bestellung an.
-            var res = await Call($"order --product \"{o.Id}\" {(o.Market ? "--auction " : $"--location \"{o.Location}\" ")}--confirm \"{o.Confirm}\" --hourly-price {o.Hourly.ToString("0.####", CultureInfo.InvariantCulture)} " +
+            var res = await Call($"order --product \"{string.Join(",", offers.Select(x => x.Id))}\" {(o.Market ? "--auction " : $"--location \"{o.Location}\" ")}--confirm \"{o.Confirm}\" --hourly-price {o.Hourly.ToString("0.####", CultureInfo.InvariantCulture)} " +
                                  $"--price {Num(o.Monthly)} --setup-price {Num(o.Setup)}{(buy ? " --buy" : "")}{(after > 0 ? " --cancel-after " + after.ToString("0.##", CultureInfo.InvariantCulture) : "")} --key \"{AppState.Cfg.Key.Replace("\\", "/")}\"", _result);
             if (res is not { } r) return;
             if (!buy)
             {
-                _result.Children.Add(new TextBlock { Text = $"✓ Test bestanden: Hetzner würde die Bestellung von {o.Title} annehmen. Es wurde nichts gekauft.", Foreground = Res.Ok, TextWrapping = TextWrapping.Wrap });
+                _result.Children.Add(new TextBlock { Text = $"✓ Test bestanden: Hetzner würde die Bestellung von {title} annehmen. Es wurde nichts gekauft.", Foreground = Res.Ok, TextWrapping = TextWrapping.Wrap });
                 return;
             }
-            AppState.AddHistory($"Hetzner-Server {o.Title} bestellt", true);
-            AppState.Toast($"{o.Title} ist bestellt.", InfoBarSeverity.Success);
-            var id = S(r, "transaction");
+            var ids = many ? r.GetProperty("orders").EnumerateArray().Select(x => S(x, "transaction")).ToList() : new List<string> { S(r, "transaction") };
+            if (many && S(r, "error") is { Length: > 0 } error)
+            {
+                // Nur ein Teil ist bestellt. Nichts wiederholen und nichts einrichten – das entscheidet der Benutzer.
+                AppState.AddHistory($"Hetzner: {ids.Count} von {offers.Length} Servern bestellt", false);
+                Choose("", null);
+                LoadServers();
+                _result.Children.Add(new TextBlock
+                {
+                    Text = $"{ids.Count} von {offers.Length} Servern sind bestellt und kosten Geld. Der Rest nicht: {Error(error)}\n" +
+                           "Bestelle einen Ersatz einzeln, danach kannst du alle zusammen unter „Deine Server“ auswählen und einrichten. Oder kündige die bestellten auf der Seite „Hetzner“.",
+                    Foreground = Res.Err, TextWrapping = TextWrapping.Wrap,
+                });
+                HetznerCosts.Refresh(TimeSpan.Zero);
+                return;
+            }
+            AppState.AddHistory($"Hetzner-Server {title} bestellt", true);
+            AppState.Toast($"{title} bestellt.", InfoBarSeverity.Success);
             _result.Children.Add(Ui.Hint("Bestellung, Kosten und Kündigung stehen auf der Seite „Hetzner“."));
             Choose("", null);
-            (_chosenText.Text, _chosenText.Foreground) = ($"✓ {o.Title} ist bestellt.", Res.Ok);
+            (_chosenText.Text, _chosenText.Foreground) = ($"✓ {title} bestellt.", Res.Ok);
             HetznerCosts.Refresh(TimeSpan.Zero);
-            if (auto.IsChecked == true && Pk.SafeId(id)) StartSetup(path, "--order " + id);
+            if (auto.IsChecked == true && ids.All(Pk.SafeId)) StartSetup(path, (many ? "--orders " : "--order ") + string.Join(",", ids), offers.Length);
         }
 
         /// <summary>Bestellfenster mit Beispielangebot (Screenshots).</summary>
         internal void ShowOrderDemo() =>
             Order(new Offer("3140446", true, "Server Auction", "AMD Ryzen 5 3600", 64, "2x SSD M.2 NVMe 512 GB", true, "FSN1-DC14",
                 new[] { "AMD Ryzen 5 3600", "4x RAM 16384 MB DDR4", "2x SSD M.2 NVMe 512 GB" }, 44.62, 0, 0.0715, 2.02, "EUR", "3140446"));
+
+        /// <summary>Drei Server für einen hochverfügbaren Cluster (Screenshots).</summary>
+        internal void ShowGroupDemo(bool order)
+        {
+            _size.SelectedIndex = 1;
+            var offers = new[] { ("3140446", "AMD Ryzen 5 3600", 44.62, 0.0715), ("3140466", "Intel Core i7-8700", 42.10, 0.0675), ("3140471", "Intel Xeon E-2276G", 48.90, 0.0784) }
+                .Select(x => new Offer(x.Item1, true, "Server Auction", x.Item2, 64, "2x SSD M.2 NVMe 512 GB", true, "FSN1-DC14", Array.Empty<string>(), x.Item3, 0, x.Item4, 2.02, "EUR", x.Item1)).ToArray();
+            if (order) { Order(offers); return; }
+            ShowOffers(JsonDocument.Parse(JsonSerializer.Serialize(offers.Select(x => new { id = x.Id, market = true, name = x.Name, cpu = x.Cpu, ramGB = x.Ram, drives = x.Drives, ssd = true, hourly = x.Hourly, confirm = x.Confirm, location = x.Location, monthly = x.Monthly, setup = 0, currency = "EUR" }))).RootElement);
+            foreach (var x in offers.Take(2)) Toggle("offer-" + x.Id + x.Location);
+        }
 
         void ShowDemo()
         {

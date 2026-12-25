@@ -51,6 +51,11 @@ func CreateTemplateOnProxmox(deps Deps, cfg core.Config) error {
 		bridge = "vmbr0"
 	}
 
+	netdev := install.ShellEscape(bridge)
+	if len(cfg.HetznerHosts()) > 0 {
+		netdev += ",mtu=1" // take over the bridge's MTU: a Hetzner vSwitch carries 1400 bytes only
+	}
+
 	deps.Eventf("  - fetching latest stable Kubernetes version")
 	k8sVersion, err := deps.LatestStableK8sVersion()
 	if err != nil {
@@ -86,8 +91,8 @@ func CreateTemplateOnProxmox(deps Deps, cfg core.Config) error {
 
 	createCmd := fmt.Sprintf(
 		"qm create %d --name %s --memory 2048 --cores 2 --net0 virtio,bridge=%s --ostype l26 --machine q35 --bios ovmf --efidisk0 %s:0,efitype=4m 2>/dev/null || qm create %d --name %s --memory 2048 --cores 2 --net0 virtio,bridge=%s --ostype l26",
-		cfg.TemplateVMID, install.ShellEscape(templateName), install.ShellEscape(bridge), install.ShellEscape(cfg.ProxmoxStorage),
-		cfg.TemplateVMID, install.ShellEscape(templateName), install.ShellEscape(bridge),
+		cfg.TemplateVMID, install.ShellEscape(templateName), netdev, install.ShellEscape(cfg.ProxmoxStorage),
+		cfg.TemplateVMID, install.ShellEscape(templateName), netdev,
 	)
 	if _, err := deps.PveSSH(cfg, createCmd); err != nil {
 		return fmt.Errorf("qm create template vm: %w", err)

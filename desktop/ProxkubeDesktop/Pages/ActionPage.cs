@@ -177,16 +177,17 @@ namespace ProxkubeDesktop.Pages
         /// die Konsole bleibt über „Log anzeigen“ erreichbar. Gilt nur für diese eine Aktion.
         /// </summary>
         /// <param name="server">Beginnt beim gemieteten Server (Hetzner) statt bei einem fertigen Proxmox.</param>
-        protected void UseInstallView(bool server = false) => (_wantVisual, _fromServer) = (true, server);
+        protected void UseInstallView(int servers = 0) => (_wantVisual, _serverCount) = (true, servers);
 
-        bool _wantVisual, _fromServer;
+        bool _wantVisual;
+        int _serverCount;
 
         /// <summary>Installationsansicht mit Beispielzeilen (Screenshots).</summary>
-        internal void ShowVisualSample(string title, bool server, params string[] lines)
+        internal void ShowVisualSample(string title, int servers, params string[] lines)
         {
             _outTitle.Text = title;
             SetVisual(true);
-            _visual.Reset(title, server);
+            _visual.Reset(title, servers);
             foreach (var l in lines) _visual.Feed(l);
             ShowOutput(true);
         }
@@ -226,7 +227,7 @@ namespace ProxkubeDesktop.Pages
             _outTitle.Text = title;
             _hiddenByUser = false;
             SetVisual(wantVisual);
-            if (_visualOn) _visual.Reset(title, _fromServer);
+            if (_visualOn) _visual.Reset(title, _serverCount);
             var visual = _visualOn ? _visual : null;
             var started = AppState.Run(title, steps, Sink, ok =>
             {

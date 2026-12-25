@@ -25,8 +25,11 @@ const hetznerUsage = `usage:
   proxkube hetzner servers [--json]
   proxkube hetzner details --server <number> [--json]   hardware, network cards, addresses
   proxkube hetzner setup  --server <number> | --order <id>  [--name <cluster>] [--confirm <ip>] [--reinstall] [--install]
+  proxkube hetzner setup  --servers <n1,n2,n3> | --orders <id1,id2,id3>  [--confirm <ip1,ip2,ip3>] …
+                          one highly available cluster over 3 to 8 servers at one location
   proxkube hetzner offers [--auction] [--min-ram GB] [--max-hourly EUR] [--max-price EUR] [--ssd] [--no-setup-fee] [--country DE|FI] [--limit N] [--json]
   proxkube hetzner order  --product <id> [--auction] [--location FSN1] [--buy] [--another] [--cancel-after HOURS] [--json]
+                          several servers with one confirmation: --product <id1,id2,id3>
                           without --buy the order is only a test and costs nothing
   proxkube hetzner orders [--json]
   proxkube hetzner costs  [--json]
@@ -164,6 +167,9 @@ func (h *hetznerCLI) order(ctx context.Context) error {
 	}
 	if r.Product == "" {
 		return errors.New(hetznerUsage)
+	}
+	if strings.Contains(r.Product, ",") {
+		return h.orderGroup(ctx, r)
 	}
 	var err error
 	if r.Monthly, err = h.number("--price"); err != nil {
@@ -444,6 +450,9 @@ func (h *hetznerCLI) waitForDelivery(ctx context.Context, id string) (hetzner.Re
 var clusterName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
 
 func (h *hetznerCLI) setup(ctx context.Context) error {
+	if h.flag("--servers") != "" || h.flag("--orders") != "" {
+		return h.setupGroup(ctx)
+	}
 	req := hetzner.Request{Confirm: h.flag("--confirm"), Reinstall: hasFlag(h.args, "--reinstall"), Cluster: h.clusterName()}
 	if !clusterName.MatchString(req.Cluster) {
 		return fmt.Errorf("cluster name %q: only lower-case letters, digits and -", req.Cluster)
@@ -488,6 +497,11 @@ func (h *hetznerCLI) setup(ctx context.Context) error {
 	emitServer(hetzner.Event{T: "server", ID: "ready"})
 	fmt.Printf("✓ Proxmox is ready on %s, config written to %s\n", host.IP, h.cfgPath)
 	fmt.Println("  The server costs money until you cancel it in Robot – deleting the cluster does not do that.")
+	return h.install()
+}
+
+// install goes on with the cluster if the user asked for it.
+func (h *hetznerCLI) install() error {
 	if !hasFlag(h.args, "--install") {
 		fmt.Printf("Next: proxkube --config %s install\n", h.cfgPath)
 		return nil
