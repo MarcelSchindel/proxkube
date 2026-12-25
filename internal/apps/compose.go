@@ -69,7 +69,7 @@ func FromCompose(name string, data []byte, o CustomOptions) (App, []string, erro
 	if o.VolumeSize == "" {
 		o.VolumeSize = "5Gi"
 	}
-	a := App{Name: SanitizeName(name), Label: name, Category: "Eigene", Custom: true, Description: "Aus docker-compose.yml"}
+	a := App{Name: SanitizeName(name), Label: name, Category: "Custom", Custom: true, Description: "From docker-compose.yml"}
 	var warns []string
 	names := make([]string, 0, len(f.Services))
 	for n := range f.Services {
@@ -95,7 +95,7 @@ func composeComponent(n string, s composeService, o CustomOptions) (Component, [
 	var warns []string
 	c := Component{Name: SanitizeName(n), Image: strings.TrimSpace(s.Image)}
 	if c.Name != n {
-		warns = append(warns, fmt.Sprintf("Dienst %q heißt in Kubernetes %q – Verweise darauf ggf. anpassen", n, c.Name))
+		warns = append(warns, fmt.Sprintf("Service %q is called %q in Kubernetes – adjust references to it if needed", n, c.Name))
 	}
 	if c.Image == "" {
 		if s.Build != nil {
@@ -116,7 +116,7 @@ func composeComponent(n string, s composeService, o CustomOptions) (Component, [
 	for i, v := range s.Volumes {
 		vol, warn, ok := parseComposeVolume(c.Name, i, v, o.VolumeSize)
 		if warn != "" {
-			warns = append(warns, fmt.Sprintf("Dienst %s: %s", n, warn))
+			warns = append(warns, fmt.Sprintf("Service %s: %s", n, warn))
 		}
 		if ok {
 			c.Volumes = append(c.Volumes, vol)
@@ -149,7 +149,7 @@ func FromImage(name, image string, ports []int, volumes []string, env []string, 
 		k, v, _ := strings.Cut(e, "=")
 		c.Env = append(c.Env, Env{Name: strings.TrimSpace(k), Value: v})
 	}
-	a := App{Name: SanitizeName(name), Label: name, Category: "Eigene", Custom: true, Description: c.Image, Components: []Component{c}}
+	a := App{Name: SanitizeName(name), Label: name, Category: "Custom", Custom: true, Description: c.Image, Components: []Component{c}}
 	if len(c.Ports) > 0 {
 		a.Web, a.WebPort = c.Name, c.Ports[0].Port
 	}
@@ -197,7 +197,7 @@ func composeEnv(service string, v any, warns []string) ([]Env, []string) {
 	var out []Env
 	add := func(k, val string) {
 		if unresolved.MatchString(val) {
-			warns = append(warns, fmt.Sprintf("Dienst %s: %s=%s enthält eine Variable, die hier nicht ersetzt wird", service, k, val))
+			warns = append(warns, fmt.Sprintf("Service %s: %s=%s contains a variable that is not substituted here", service, k, val))
 		}
 		out = append(out, Env{Name: k, Value: val})
 	}
@@ -275,18 +275,18 @@ func parseComposeVolume(component string, i int, v any, size string) (Volume, st
 		}
 	}
 	if !strings.HasPrefix(target, "/") {
-		return Volume{}, fmt.Sprintf("Volume %v ignoriert (kein Zielpfad)", v), false
+		return Volume{}, fmt.Sprintf("Volume %v ignored (no target path)", v), false
 	}
 	if src == "/var/run/docker.sock" {
-		return Volume{}, "Docker-Socket gibt es in Kubernetes nicht – ignoriert", false
+		return Volume{}, "There is no Docker socket in Kubernetes – ignored", false
 	}
 	base := target[strings.LastIndex(target, "/")+1:]
 	if strings.Contains(base, ".") && (strings.HasPrefix(src, ".") || strings.HasPrefix(src, "/")) {
-		return Volume{}, fmt.Sprintf("Datei-Einbindung %s → %s ignoriert – die Datei nach dem Start in das Volume kopieren oder als Umgebungsvariable setzen", src, target), false
+		return Volume{}, fmt.Sprintf("Single-file mount %s → %s ignored – copy the file into the volume after the start or pass it as an environment variable", src, target), false
 	}
 	warn := ""
 	if strings.HasPrefix(src, ".") || strings.HasPrefix(src, "/") {
-		warn = fmt.Sprintf("Ordner %s wird ein leeres Volume (%s) – vorhandene Daten bitte selbst übertragen", src, size)
+		warn = fmt.Sprintf("Folder %s becomes an empty volume (%s) – copy existing data over yourself", src, size)
 	}
 	name := volumeName(component, i, target)
 	if src != "" && !strings.HasPrefix(src, ".") && !strings.HasPrefix(src, "/") {

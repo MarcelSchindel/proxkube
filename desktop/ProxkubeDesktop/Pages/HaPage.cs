@@ -170,11 +170,12 @@ namespace ProxkubeDesktop.Pages
 
         static Report ReadReport(JsonElement r) => new()
         {
-            Tolerates = B(r, "tolerates"), Summary = S(r, "summary"), Advice = Strs(r, "advice"),
+            Tolerates = B(r, "tolerates"), Summary = Lang.FromEngine(S(r, "summary")), Advice = Strs(r, "advice").Select(Lang.FromEngine).ToList(),
             Impacts = r.TryGetProperty("impacts", out var im) && im.ValueKind == JsonValueKind.Array
                 ? im.EnumerateArray().Select(i => new Impact
                 {
-                    Host = S(i, "host"), Verdict = S(i, "verdict"), Lost = Strs(i, "lost"), Notes = Strs(i, "notes"),
+                    Host = S(i, "host"), Verdict = Lang.FromEngine(S(i, "verdict")), Lost = Strs(i, "lost").Select(Lang.FromEngine).ToList(),
+                    Notes = Strs(i, "notes").Select(Lang.FromEngine).ToList(),
                     EtcdLeft = (int)L(i, "etcdLeft"), EtcdTotal = (int)L(i, "etcdTotal"),
                     ApiOk = B(i, "apiOk"), AppsOk = B(i, "appsOk"), PveQuorumOk = B(i, "pveQuorumOk"),
                 }).ToList() : new(),
@@ -284,7 +285,7 @@ namespace ProxkubeDesktop.Pages
                 _cpNodes = Strs(p, "cpNodes");
                 _lbNodes = Strs(p, "lbNodes");
                 _workerNodes = Strs(p, "workerNodes");
-                var problems = Strs(p, "problems");
+                var problems = Strs(p, "problems").Select(Lang.FromEngine).ToList();
                 var perHost = p.GetProperty("perHostMiB").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt64());
                 var free = p.GetProperty("freeMiB").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt64());
                 _planReport = ReadReport(doc.RootElement.GetProperty("report"));

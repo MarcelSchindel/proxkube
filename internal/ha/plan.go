@@ -37,7 +37,7 @@ func Place(d Discovery, o PlanOptions) Placement {
 	names, free := usableHosts(d, o.Hosts)
 	p := Placement{PerHostMiB: map[string]int{}, FreeMiB: free}
 	if len(names) == 0 {
-		p.Problems = append(p.Problems, "Kein Proxmox-Node erreichbar.")
+		p.Problems = append(p.Problems, "No Proxmox node reachable.")
 		return p
 	}
 	cps := max(1, 3-o.ExternalCPs)
@@ -57,11 +57,11 @@ func Place(d Discovery, o PlanOptions) Placement {
 	}
 	for _, h := range names {
 		if int64(p.PerHostMiB[h]) > free[h] {
-			p.Problems = append(p.Problems, fmt.Sprintf("%s: geplant %.1f GB, frei nur %.1f GB.", h, float64(p.PerHostMiB[h])/1024, float64(free[h])/1024))
+			p.Problems = append(p.Problems, fmt.Sprintf("%s: planned %.1f GB, only %.1f GB free.", h, float64(p.PerHostMiB[h])/1024, float64(free[h])/1024))
 		}
 	}
 	if len(names) == 1 && o.ExternalCPs == 0 {
-		p.Problems = append(p.Problems, "Nur ein Proxmox-Host – fällt er aus, ist alles weg. Für Ausfallsicherheit mindestens zwei Hosts plus eine dritte Stimme.")
+		p.Problems = append(p.Problems, "Only one Proxmox host – if it fails, everything is gone. Fault tolerance needs at least two hosts plus a third vote.")
 	}
 	return p
 }

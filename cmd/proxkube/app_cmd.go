@@ -98,7 +98,7 @@ func customAppFromFlags(args []string) (apps.App, error) {
 		}
 		a, warns, err := apps.FromCompose(name, data, opts)
 		for _, w := range warns {
-			fmt.Println("  hinweis: " + w)
+			fmt.Println("  note: " + w)
 		}
 		return a, err
 	}

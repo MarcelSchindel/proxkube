@@ -142,16 +142,16 @@ func impactOf(in Input, host string) Impact {
 	imp.AppsOK = capacity > 0
 	switch {
 	case !imp.AppsOK:
-		imp.Notes = append(imp.Notes, "Kein Node für Apps übrig.")
+		imp.Notes = append(imp.Notes, "No node left for apps.")
 	case t.workersLeft < t.workers:
-		imp.Notes = append(imp.Notes, fmt.Sprintf("%d von %d Workern übrig – Pods ziehen um (nach ca. 5 Minuten).", t.workersLeft, t.workers))
+		imp.Notes = append(imp.Notes, fmt.Sprintf("%d of %d workers left – pods move (after about 5 minutes).", t.workersLeft, t.workers))
 	}
 	if in.LocalStorage && len(t.lost) > 0 {
-		imp.Notes = append(imp.Notes, "Apps mit Volumes auf local-path auf diesem Host starten erst wieder, wenn er zurück ist (Longhorn repliziert sie).")
+		imp.Notes = append(imp.Notes, "Apps with local-path volumes on this host only start again when it is back (Longhorn replicates them).")
 	}
 	imp.PVEQuorumOK = pveQuorumAfter(in, host)
 	if !imp.PVEQuorumOK {
-		imp.Notes = append(imp.Notes, "Proxmox verliert das Quorum: laufende VMs laufen weiter, aber nichts lässt sich starten oder ändern (QDevice hilft).")
+		imp.Notes = append(imp.Notes, "Proxmox loses quorum: running VMs keep running, but nothing can be started or changed (a QDevice helps).")
 	}
 	switch {
 	case !imp.APIOK || !imp.AppsOK:
@@ -167,11 +167,11 @@ func impactOf(in Input, host string) Impact {
 func apiNotes(t tally, etcdOK, endpointOK, useLB bool) []string {
 	switch {
 	case !etcdOK && t.cps > 0:
-		return []string{fmt.Sprintf("etcd verliert die Mehrheit (%d von %d übrig, %d nötig) – die Steuerung steht.", t.cpsLeft, t.cps, quorum(t.cps))}
+		return []string{fmt.Sprintf("etcd loses its majority (%d of %d left, %d needed) – control stops.", t.cpsLeft, t.cps, quorum(t.cps))}
 	case !endpointOK && useLB:
-		return []string{"Kein Load-Balancer mehr – die API-Adresse ist nicht erreichbar."}
+		return []string{"No load balancer left – the API address is unreachable."}
 	case !endpointOK:
-		return []string{"Die API-Adresse ist cp-1 – ohne Load-Balancer fällt sie mit ihm aus."}
+		return []string{"The API address is cp-1 – without a load balancer it fails with it."}
 	}
 	return nil
 }
@@ -199,7 +199,7 @@ func pveQuorumAfter(in Input, host string) bool {
 func summarize(in Input, rep Report) (string, []string) {
 	advice := adviceFor(in, rep)
 	if rep.Tolerates {
-		return "Der Cluster übersteht den Ausfall jedes einzelnen Hosts.", advice
+		return "The cluster survives the failure of any single host.", advice
 	}
 	var bad []string
 	for _, imp := range rep.Impacts {
@@ -208,9 +208,9 @@ func summarize(in Input, rep Report) (string, []string) {
 		}
 	}
 	if len(bad) == 0 {
-		return "Nicht ausfallsicher: es gibt nur einen Host.", advice
+		return "Not fault tolerant: there is only one host.", advice
 	}
-	return "Nicht ausfallsicher: ein Ausfall von " + strings.Join(bad, ", ") + " legt den Cluster lahm.", advice
+	return fmt.Sprintf("Not fault tolerant: a failure of %s brings the cluster down.", strings.Join(bad, ", ")), advice
 }
 
 func adviceFor(in Input, rep Report) []string {
@@ -224,7 +224,7 @@ func adviceFor(in Input, rep Report) []string {
 		}
 	}
 	if cps < 3 {
-		advice = append(advice, "Für Ausfallsicherheit braucht etcd 3 Control-Planes (ungerade Zahl).")
+		advice = append(advice, "For fault tolerance etcd needs 3 control planes (an odd number).")
 	}
 	hosts := make([]string, 0, len(cpHosts))
 	for h := range cpHosts {
@@ -233,17 +233,17 @@ func adviceFor(in Input, rep Report) []string {
 	sort.Strings(hosts)
 	for _, h := range hosts {
 		if n := cpHosts[h]; cps >= 3 && n >= quorum(cps) {
-			advice = append(advice, fmt.Sprintf("Auf %s liegen %d von %d Control-Planes – fällt er aus, ist die Mehrheit weg. Eine Control-Plane auf einen dritten Rechner legen (z. B. Raspberry Pi).", h, n, cps))
+			advice = append(advice, fmt.Sprintf("%s holds %d of %d control planes – if it fails, the majority is gone. Put one control plane on a third machine (e.g. a Raspberry Pi).", h, n, cps))
 		}
 	}
 	if !in.LBEnabled && cps > 1 {
-		advice = append(advice, "Load-Balancer einschalten (LB_ENABLED, LB_COUNT=2) – sonst hängt die API an cp-1.")
+		advice = append(advice, "Enable the load balancer (LB_ENABLED, LB_COUNT=2) – otherwise the API depends on cp-1.")
 	}
 	if len(in.PVEVotes) == 2 && !in.QDevice {
-		advice = append(advice, "Zwei Proxmox-Hosts ohne QDevice: fällt einer aus, verliert Proxmox das Quorum. Ein QDevice (Pi/Mini-PC) gibt die dritte Stimme.")
+		advice = append(advice, "Two Proxmox hosts without QDevice: if one fails, Proxmox loses quorum. A QDevice (Pi/mini PC) gives the third vote.")
 	}
 	if in.LocalStorage && rep.Tolerates {
-		advice = append(advice, "Daten liegen auf local-path (an einen Host gebunden) – Longhorn mit 2–3 Replikas einschalten, damit auch Apps mit Daten umziehen.")
+		advice = append(advice, "Data lives on local-path (bound to one host) – enable Longhorn with 2–3 replicas so apps with data can move too.")
 	}
 	return advice
 }

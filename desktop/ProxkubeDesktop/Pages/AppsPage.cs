@@ -116,8 +116,8 @@ namespace ProxkubeDesktop.Pages
                 foreach (var a in doc.RootElement.GetProperty("apps").EnumerateArray())
                     apps.Add(new AppInfo
                     {
-                        Name = S(a, "name"), Label = S(a, "label"), Description = S(a, "description"), Category = S(a, "category"),
-                        Login = S(a, "login"), Note = S(a, "note"), Web = S(a, "web"), Pods = S(a, "pods"), Url = S(a, "url"),
+                        Name = S(a, "name"), Label = S(a, "label"), Description = Lang.FromEngine(S(a, "description")), Category = Lang.FromEngine(S(a, "category")),
+                        Login = Lang.FromEngine(S(a, "login")), Note = Lang.FromEngine(S(a, "note")), Web = S(a, "web"), Pods = S(a, "pods"), Url = S(a, "url"),
                         MemMiB = L(a, "memMiB"), WebPort = (int)L(a, "webPort"),
                         Installed = B(a, "installed"), Ready = B(a, "ready"), Addon = B(a, "addon"), Custom = B(a, "custom"),
                     });
@@ -125,7 +125,7 @@ namespace ProxkubeDesktop.Pages
                 foreach (var b in doc.RootElement.GetProperty("bundles").EnumerateArray())
                     bundles.Add(new BundleInfo
                     {
-                        Name = S(b, "name"), Label = S(b, "label"), Description = S(b, "description"),
+                        Name = S(b, "name"), Label = Lang.FromEngine(S(b, "label")), Description = Lang.FromEngine(S(b, "description")),
                         Items = b.GetProperty("items").EnumerateArray().Select(i => i.GetString() ?? "").ToList(),
                     });
                 _apps = apps;
@@ -401,7 +401,7 @@ namespace ProxkubeDesktop.Pages
                 try
                 {
                     using var doc = JsonDocument.Parse(json.Substring(start));
-                    text = doc.RootElement.GetProperty("login").GetString() ?? text;
+                    text = Lang.FromEngine(doc.RootElement.GetProperty("login").GetString() ?? text);
                 }
                 catch (JsonException) { }
             }
