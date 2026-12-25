@@ -241,8 +241,43 @@ namespace ProxkubeDesktop.Pages
             }
         }
 
+        /// <summary>
+        /// Was dem Add-on zwingend fehlt, als Text; leer, wenn nichts fehlt. Wird vor dem Snapshot gefragt: Sonst liefe der
+        /// erst durch und die Installation bräche danach sofort ab.
+        /// </summary>
+        static async Task<string> Missing(AddonRow r)
+        {
+            try
+            {
+                var (code, text) = await Task.Run(() => Pk.RunQuick($"addon check {r.Name} --json", 60000));
+                var start = text.IndexOf('[');
+                if (code != 0 || start < 0) return "";   // die Installation meldet es dann selbst
+                using var doc = System.Text.Json.JsonDocument.Parse(text[start..]);
+                var lines = new List<string>();
+                foreach (var n in doc.RootElement.EnumerateArray().Where(n => HetznerApi.B(n, "required")))
+                {
+                    var label = HetznerApi.S(n, "label");
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(label, @"(addon|env): (\S+)"))
+                    {
+                        var key = m.Groups[2].Value;
+                        lines.Add("• " + (m.Groups[1].Value == "addon"
+                            ? Lang.T($"Add-on „{Pk.Catalog().FirstOrDefault(a => a.Name == key)?.Label ?? key}“")
+                            : Lang.T($"Einstellung „{(!Lang.En && ConfigLabelsDe.Map.TryGetValue(key, out var l) ? l.Label : key)}“ (Stift neben dem Add-on oder Seite Konfiguration)")));
+                    }
+                    lines.Add("   " + Lang.FromEngine(HetznerApi.S(n, "reason")));
+                }
+                return string.Join("\n", lines);
+            }
+            catch (Exception ex) { App.Log("Add-on prüfen", ex); return ""; }
+        }
+
         async void Install(AddonRow r)
         {
+            if (await Missing(r) is { Length: > 0 } missing)
+            {
+                await Ui.Info(XamlRoot, $"{r.Label} braucht noch etwas", Lang.T("Das fehlt noch:") + "\n\n" + missing);
+                return;
+            }
             var snap = await ConfirmWithSnapshot($"{r.Label} installieren", $"{r.Label} ({r.Description}) im Cluster installieren?", "Installieren", r.Name);
             if (snap == null) return;
             RunSteps($"{r.Label} installieren", WithSnapshot(snap, Pk.JobStep($"{r.Label} installieren", "addon", $"addon install {r.Name}")),
