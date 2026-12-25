@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>proxkube – Kubernetes on Proxmox</title>
+<meta name="theme-color" content="#4a3fd0">
 <meta name="description" content="Turn your Proxmox server into a Kubernetes cluster. Free and open source, for Windows, Linux and iPhone.">
 <link rel="canonical" href="https://proxkube.dev/">
 <meta property="og:type" content="website">
@@ -14,97 +15,67 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
-<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <a class="logo" href="/"><img src="favicon.svg" alt="" width="30" height="30">proxkube</a>
-    <a class="sec" href="#windows">Windows</a>
-    <a class="sec" href="#linux">Linux</a>
-    <a class="sec" href="#iphone">iPhone</a>
-    <a href="https://github.com/MarcelSchindel/proxkube">GitHub</a>
-  </header>
-
-  <main>
-    <div class="hero">
-      <h1>Kubernetes for your Proxmox server.</h1>
-      <p>proxkube creates the VMs, the cluster and everything your apps need. Free and open source.</p>
-      <div class="get">
-        <a class="btn" href="https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe">Download for Windows</a>
-        <a class="btn alt" href="#linux">Install on Linux</a>
-        <a class="btn alt" href="#iphone">Get it on iPhone</a>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="window"><img src="img/desktop.webp" width="1800" height="1057" alt="proxkube on Windows: cluster overview"></div>
-      <div class="window term"><img src="img/terminal.webp" width="1720" height="820" alt="proxkube in a Linux terminal: main menu"></div>
-      <div class="phone"><img src="img/phone-home.webp" width="640" height="1387" alt="proxkube on an iPhone: everything is running"></div>
-    </div>
-
-    <section class="product" id="windows">
-      <div class="text">
-        <h2>Windows</h2>
-        <p>Set up your cluster and install apps with a few clicks.</p>
-        <a class="btn" href="https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe">Download</a>
-      </div>
-      <div class="panel"><div class="window"><img src="img/desktop-apps.webp" width="1800" height="1057" loading="lazy" alt="App catalog with Jellyfin, Immich and Nextcloud"></div></div>
-    </section>
-
-    <section class="product" id="linux">
-      <div class="text">
-        <h2>Linux</h2>
-        <p>One binary, with a menu or as commands for your scripts.</p>
-        <div class="cmd"><code>curl -fsSL https://proxkube.dev/install.sh | sh</code><button type="button">Copy</button></div>
-      </div>
-      <div class="panel"><div class="window"><img src="img/terminal.webp" width="1720" height="820" loading="lazy" alt=""></div></div>
-    </section>
-
-    <section class="product" id="iphone">
-      <div class="text">
-        <h2>iPhone</h2>
-        <p>See what is running and get notified when something fails. Private, over Tailscale.</p>
-        <div class="cmd"><code>proxkube addon install mobile</code><button type="button">Copy</button></div>
-      </div>
-      <div class="panel phones">
-        <div class="phone"><img src="img/phone-home.webp" width="640" height="1387" loading="lazy" alt="Overview with nodes, apps, CPU and memory"></div>
-        <div class="phone"><img src="img/phone-proxmox.webp" width="640" height="1387" loading="lazy" alt="Proxmox hosts and virtual machines"></div>
-      </div>
-    </section>
-
-    <section class="more">
-      <h2>Ready for your apps</h2>
-      <dl class="facts">
-        <div><dt>29 add-ons</dt><dd>Certificates, single sign-on, monitoring and backups.</dd></div>
-        <div><dt>App catalog</dt><dd>Install Jellyfin or Immich, or bring your docker-compose file.</dd></div>
-        <div><dt>High availability</dt><dd>Spread the cluster over several Proxmox hosts.</dd></div>
-      </dl>
-      <ul class="icons">
-        <li><img src="img/apps/jellyfin.webp" width="40" height="40" loading="lazy" alt="Jellyfin" title="Jellyfin"></li>
-        <li><img src="img/apps/immich.webp" width="40" height="40" loading="lazy" alt="Immich" title="Immich"></li>
-        <li><img src="img/apps/nextcloud.webp" width="40" height="40" loading="lazy" alt="Nextcloud" title="Nextcloud"></li>
-        <li><img src="img/apps/paperless-ngx.webp" width="40" height="40" loading="lazy" alt="Paperless-ngx" title="Paperless-ngx"></li>
-        <li><img src="img/apps/adguard-home.webp" width="40" height="40" loading="lazy" alt="AdGuard Home" title="AdGuard Home"></li>
-        <li><img src="img/apps/vaultwarden.webp" width="40" height="40" loading="lazy" alt="Vaultwarden" title="Vaultwarden"></li>
-        <li><img src="img/apps/traefik.webp" width="40" height="40" loading="lazy" alt="Traefik" title="Traefik"></li>
-        <li><img src="img/apps/monitoring.webp" width="40" height="40" loading="lazy" alt="Grafana and Prometheus" title="Grafana and Prometheus"></li>
-        <li><img src="img/apps/argocd.webp" width="40" height="40" loading="lazy" alt="Argo CD" title="Argo CD"></li>
-        <li><img src="img/apps/authentik.webp" width="40" height="40" loading="lazy" alt="Authentik" title="Authentik"></li>
-        <li><img src="img/apps/longhorn.webp" width="40" height="40" loading="lazy" alt="Longhorn" title="Longhorn"></li>
-        <li><img src="img/apps/cert-manager.webp" width="40" height="40" loading="lazy" alt="cert-manager" title="cert-manager"></li>
-      </ul>
-    </section>
-  </main>
-
-  <footer class="bottom">
-    <span>MIT License</span>
-    <a href="https://github.com/MarcelSchindel/proxkube#readme">Docs</a>
-    <a href="https://github.com/MarcelSchindel/proxkube/releases">Releases</a>
-    <a href="impressum">About</a>
-  </footer>
+<header class="wrap top"><a class="logo" href="/"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<main>
+<div class="wrap hero">
+  <h1>Kubernetes for your Proxmox server.</h1>
+  <div class="row">
+    <p>proxkube creates the VMs, the cluster and everything your apps need. Free and open source.</p>
+    <div class="get"><a class="btn" href="#windows">Windows</a><a class="btn" href="#linux">Linux</a><a class="btn" href="#iphone">iPhone</a></div>
+  </div>
 </div>
+<div class="shelf">
+<svg viewBox="0 0 1360 330" role="img" aria-label="Three small servers on a shelf with app icons standing on top of them">
+<path d="M0 250h1360v22H0z" fill="#cfcaff"/><path d="M0 272h1360v14H0z" fill="#9d95f0"/><path d="M0 286h1360v44H0z" fill="#3d33b4"/>
+<path d="M150 250h330l46 22H196zM560 250h300l46 22H606zM960 250h246l46 22h-246z" fill="#a9a1f3"/>
+<path d="M480 196c40 0 34 38 80 38M860 190c44 0 46 44 100 44" fill="none" stroke="#2a218f" stroke-width="7" stroke-linecap="round"/>
+<rect x="150" y="110" width="330" height="140" rx="12" fill="#15103a"/><path d="M162 110h306a12 12 0 0 1 12 12v4H150v-4a12 12 0 0 1 12-12z" fill="#3b327f"/><path d="M452 126h28v112a12 12 0 0 1-12 12h-16z" fill="#0c0826"/><rect x="172" y="146" width="46" height="82" rx="4" fill="#2b2461"/><rect x="178" y="154" width="34" height="5" rx="2.5" fill="#4a4192"/><circle cx="195" cy="215" r="3.5" fill="#cfcaff"/><rect x="226" y="146" width="46" height="82" rx="4" fill="#2b2461"/><rect x="232" y="154" width="34" height="5" rx="2.5" fill="#4a4192"/><circle cx="249" cy="215" r="3.5" fill="#cfcaff"/><rect x="280" y="146" width="46" height="82" rx="4" fill="#2b2461"/><rect x="286" y="154" width="34" height="5" rx="2.5" fill="#4a4192"/><circle cx="303" cy="215" r="3.5" fill="#cfcaff"/><rect x="334" y="146" width="46" height="82" rx="4" fill="#2b2461"/><rect x="340" y="154" width="34" height="5" rx="2.5" fill="#4a4192"/><circle cx="357" cy="215" r="3.5" fill="#cfcaff"/><rect x="388" y="146" width="46" height="82" rx="4" fill="#2b2461"/><rect x="394" y="154" width="34" height="5" rx="2.5" fill="#4a4192"/><circle cx="411" cy="215" r="3.5" fill="#cfcaff"/>
+<rect x="560" y="184" width="300" height="66" rx="12" fill="#f0eeff"/><path d="M832 184h16a12 12 0 0 1 12 12v42a12 12 0 0 1-12 12h-16z" fill="#c6c0f7"/><circle cx="592" cy="217" r="9" fill="none" stroke="#15103a" stroke-width="4"/><rect x="624" y="210" width="34" height="14" rx="3" fill="#15103a"/><rect x="668" y="210" width="34" height="14" rx="3" fill="#15103a"/><circle cx="806" cy="217" r="5" fill="#4a3fd0"/>
+<rect x="576" y="124" width="268" height="60" rx="12" fill="#2b2461"/><path d="M588 124h244a12 12 0 0 1 12 12v2H576v-2a12 12 0 0 1 12-12z" fill="#4a4192"/><path d="M820 138h24v34a12 12 0 0 1-12 12h-12z" fill="#1b1548"/><circle cx="606" cy="156" r="8" fill="none" stroke="#f0eeff" stroke-width="3.5"/><rect x="634" y="150" width="30" height="12" rx="3" fill="#0c0826"/><rect x="674" y="150" width="30" height="12" rx="3" fill="#0c0826"/><circle cx="796" cy="156" r="5" fill="#cfcaff"/>
+<rect x="960" y="66" width="246" height="184" rx="14" fill="#15103a"/><path d="M974 66h218a14 14 0 0 1 14 14v4H960v-4a14 14 0 0 1 14-14z" fill="#3b327f"/><path d="M1176 84h30v152a14 14 0 0 1-14 14h-16z" fill="#0c0826"/><rect x="984" y="102" width="168" height="8" rx="4" fill="#2b2461"/><rect x="984" y="124" width="168" height="8" rx="4" fill="#2b2461"/><rect x="984" y="146" width="168" height="8" rx="4" fill="#2b2461"/><rect x="984" y="168" width="168" height="8" rx="4" fill="#2b2461"/><rect x="984" y="190" width="168" height="8" rx="4" fill="#2b2461"/><circle cx="998" cy="226" r="9" fill="none" stroke="#f0eeff" stroke-width="3.5"/><circle cx="1138" cy="226" r="4.5" fill="#cfcaff"/>
+</svg>
+    <img src="img/apps/jellyfin.webp" alt="Jellyfin" width="96" height="96" style="left:12.2%;bottom:66.5%">
+    <img src="img/apps/immich.webp" alt="Immich" width="96" height="96" style="left:18.4%;bottom:66.5%">
+    <img src="img/apps/nextcloud.webp" alt="Nextcloud" width="96" height="96" style="left:25%;bottom:66.5%">
+    <img src="img/apps/paperless-ngx.webp" alt="Paperless-ngx" width="96" height="96" style="left:15.4%;bottom:87.6%;rotate:-7deg">
+    <img src="img/apps/monitoring.webp" alt="Grafana" width="96" height="96" style="left:44.6%;bottom:62.3%">
+    <img src="img/apps/adguard-home.webp" alt="AdGuard Home" width="96" height="96" style="left:51.8%;bottom:62.3%;rotate:4deg">
+    <img src="img/apps/vaultwarden.webp" alt="Vaultwarden" width="96" height="96" style="left:72.4%;bottom:79.8%">
+    <img src="img/apps/traefik.webp" alt="Traefik" width="96" height="96" style="left:79%;bottom:79.8%">
+</div>
+
+<section class="wrap" id="windows">
+  <div class="row"><div><h2>On Windows</h2><p>Set up your cluster and install apps with a few clicks.</p></div><a class="btn" href="https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe">Download</a></div>
+  <img class="screen" src="img/desktop-apps.webp" width="1800" height="1057" loading="lazy" alt="App catalog in the Windows app">
+</section>
+
+<section class="wrap" id="linux">
+  <div class="row"><div><h2>On Linux</h2><p>One binary, with a menu or as commands for your scripts.</p></div><div class="cmd"><code>curl -fsSL https://proxkube.dev/install.sh | sh</code><button type="button">Copy</button></div></div>
+  <div class="screen term"><img src="img/terminal.webp" width="1720" height="820" loading="lazy" alt="Main menu in the terminal"></div>
+</section>
+
+<section id="iphone">
+  <div class="wrap pair">
+    <div class="text"><h2>On your iPhone</h2><p>See what is running and get notified when something fails. Private, over Tailscale.</p><div class="cmd"><code>proxkube addon install mobile</code><button type="button">Copy</button></div></div>
+    <div class="phones">
+      <img src="img/phone-home.webp" width="640" height="1387" loading="lazy" alt="Overview: everything is running">
+      <img src="img/phone-proxmox.webp" width="640" height="1387" loading="lazy" alt="Proxmox hosts and virtual machines">
+    </div>
+  </div>
+  <div class="plank"></div>
+</section>
+
+<section class="wrap facts">
+  <div><h3>29 add-ons</h3><p>Certificates, single sign-on, monitoring and backups.</p></div>
+  <div><h3>Your own apps</h3><p>Pick from the catalog or bring your <span>docker-compose</span> file.</p></div>
+  <div><h3>Several hosts</h3><p>Spread the cluster, so it survives losing one server.</p></div>
+</section>
+</main>
+<footer class="wrap bottom"><span>MIT License</span><a href="https://github.com/MarcelSchindel/proxkube#readme">Docs</a><a href="https://github.com/MarcelSchindel/proxkube/releases">Releases</a><a href="impressum">About</a></footer>
 <script>
 for (const b of document.querySelectorAll(".cmd button")) b.onclick = async () => {
   try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = "Copied"; }
