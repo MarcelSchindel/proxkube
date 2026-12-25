@@ -22,7 +22,8 @@ spec:
       containers:
       - name: minio
         image: minio/minio:RELEASE.2024-11-07T00-52-20Z
-        command: ["minio", "server", "/data", "--console-address", ":9001"]
+        # a folder at the top is a bucket
+        command: ["sh", "-c", "mkdir -p /data/{{ .Bucket }} && exec minio server /data --console-address :9001"]
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -36,9 +37,9 @@ spec:
             memory: 1Gi
         env:
         - name: MINIO_ROOT_USER
-          value: "{{ .RootUser }}"
+          valueFrom: {secretKeyRef: {name: minio-credentials, key: root-user}}
         - name: MINIO_ROOT_PASSWORD
-          value: "{{ .RootPassword }}"
+          valueFrom: {secretKeyRef: {name: minio-credentials, key: root-password}}
         ports:
         - containerPort: 9000
           name: s3

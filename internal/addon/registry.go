@@ -314,7 +314,7 @@ var Registry = []Def{
 		HelmNamespace:    "velero",
 		HelmChart:        "vmware-tanzu/velero",
 		Namespace:        "velero",
-		PodSecurity:      "baseline",
+		PodSecurity:      "privileged", // the node agent reads the volumes on the host
 		HealthLabel:      "Velero",
 		HealthCategory:   "Storage",
 		DeleteNSOnRemove: true,

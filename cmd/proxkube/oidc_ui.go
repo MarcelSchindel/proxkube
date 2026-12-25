@@ -133,9 +133,13 @@ func oidcRunBothCmd(cfg runtimeConfig, issuerURL, clientID string) tea.Cmd {
 	go func() {
 		logPath := oidcLogPath(cfg)
 		logF, _ := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+		secret := "" // shown once, never written to the log
 		emit := func(l string) {
 			lineCh <- l
 			if logF != nil {
+				if secret != "" {
+					l = strings.ReplaceAll(l, secret, "********")
+				}
 				fmt.Fprintln(logF, l)
 			}
 		}
@@ -146,6 +150,7 @@ func oidcRunBothCmd(cfg runtimeConfig, issuerURL, clientID string) tea.Cmd {
 
 		emit("Step 1/2 — Creating Authentik OAuth2 provider…")
 		cID, cSecret, err := createAuthentikOIDCProvider(cfg, func(l string) { emit(l) })
+		secret = cSecret
 		if err != nil {
 			emit("⚠ Authentik setup failed: " + err.Error())
 			emit("  Continuing with provided client ID…")

@@ -2,8 +2,11 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
+
+	"github.com/MarcelSchindel/proxkube/internal/core"
 
 	installview "github.com/MarcelSchindel/proxkube/internal/views/install"
 	"github.com/charmbracelet/lipgloss"
@@ -220,7 +223,7 @@ func (m installerModel) celebrationView() string {
 	// export KUBECONFIG hint
 	if m.kubeconfigPath != "" {
 		exportLine := sty(clrGray, false, "run in your shell:  ") +
-			sty(clrAccent, true, "export KUBECONFIG="+m.kubeconfigPath)
+			sty(clrAccent, true, core.KubeconfigCommand(runtime.GOOS, m.kubeconfigPath))
 		content = append(content, center(reveal(3, exportLine)))
 	}
 

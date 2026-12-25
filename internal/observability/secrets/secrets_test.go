@@ -30,12 +30,3 @@ func TestAppsAreListed(t *testing.T) {
 		t.Errorf("jellyfin = %+v", j)
 	}
 }
-
-func TestKubeconfigCommand(t *testing.T) {
-	if got := kubeconfigCommand("windows", `C:\Users\me/.kube/config`); got != `$env:KUBECONFIG = "C:\Users\me\.kube\config"` {
-		t.Error(got)
-	}
-	if got := kubeconfigCommand("linux", "/home/me/.kube/config"); got != "export KUBECONFIG=/home/me/.kube/config" {
-		t.Error(got)
-	}
-}

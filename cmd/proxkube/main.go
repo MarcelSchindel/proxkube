@@ -224,8 +224,10 @@ func runMenuAndDispatch(args []string) error {
 	return fmt.Errorf("unknown menu action: %s", action)
 }
 
-func printHelp() {
-	fmt.Println(`proxkube — Kubernetes cluster manager for Proxmox
+func printHelp() { fmt.Println(helpText) }
+
+// helpText is also the source of the shell completion.
+const helpText = `proxkube — Kubernetes cluster manager for Proxmox
 
 Usage:
   proxkube init                  create a config (~/.config/proxkube/proxkube.env)
@@ -234,6 +236,7 @@ Usage:
   proxkube <command> [flags]     run command directly
 
 Cluster Management:
+  init         Create a commented config
   install      Create a new cluster
   reinstall    Tear down and recreate cluster
   destroy      Delete all cluster VMs
@@ -289,12 +292,12 @@ Other:
   app          Homelab apps: list | install <name> | deploy --image/--compose | login <name> | remove <name>
   addon-outdated Installed vs. newest chart version of every addon as JSON
   cert-status  Certificate expiry (kubeadm + cluster TLS secrets) as JSON
+  help         Show this help
   update       Update proxkube binary to latest release
   version      Print version
 
 Update flags:
-  --force          Download again even if already up to date`)
-}
+  --force          Download again even if already up to date`
 
 // setValuesConfigPath tells the addon-values package which cluster config is in
 // use (also when it is auto-detected), so overrides are found next to it.

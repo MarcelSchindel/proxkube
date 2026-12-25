@@ -15,3 +15,11 @@ func UnixLines(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 func BashCommand(script string) string {
 	return `bash -c "$(echo ` + base64.StdEncoding.EncodeToString([]byte(UnixLines(script))) + ` | base64 -d)"`
 }
+
+// KubeconfigCommand sets KUBECONFIG in the shell of this computer.
+func KubeconfigCommand(goos, path string) string {
+	if goos == "windows" {
+		return `$env:KUBECONFIG = "` + strings.ReplaceAll(path, "/", `\`) + `"`
+	}
+	return "export KUBECONFIG=" + path
+}

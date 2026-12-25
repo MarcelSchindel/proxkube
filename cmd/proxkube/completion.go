@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -16,11 +17,11 @@ func runCompletion(args []string) error {
 	}
 	switch shell {
 	case "bash":
-		fmt.Print(bashCompletionScript)
+		fmt.Print(withCommands(bashCompletionScript))
 	case "zsh":
-		fmt.Print(zshCompletionScript)
+		fmt.Print(withCommands(zshCompletionScript))
 	case "fish":
-		fmt.Print(fishCompletionScript)
+		fmt.Print(withCommands(fishCompletionScript))
 	case "", "help":
 		fmt.Fprintln(os.Stderr, `proxkube completion — generate shell completion scripts
 
@@ -44,6 +45,23 @@ Examples:
 	return nil
 }
 
+var helpLine = regexp.MustCompile(`(?m)^  ([a-z][a-z-]*)\s+(\S.*)$`)
+
+// withCommands fills in the commands that the help lists, so the completion
+// never falls behind.
+func withCommands(script string) string {
+	var words, zsh, fish strings.Builder
+	_, list, _ := strings.Cut(helpText, "Cluster Management:")
+	for _, m := range helpLine.FindAllStringSubmatch(list, -1) {
+		text, _, _ := strings.Cut(m[2], "  ") // without the arguments
+		text = strings.NewReplacer("'", "", ":", " -", `"`, "").Replace(text)
+		fmt.Fprintf(&words, "%s ", m[1])
+		fmt.Fprintf(&zsh, "        '%s:%s'\n", m[1], text)
+		fmt.Fprintf(&fish, "complete -c proxkube -n $no_sub -a %s -d '%s'\n", m[1], text)
+	}
+	return strings.NewReplacer("@@WORDS@@", strings.TrimSpace(words.String()), "@@ZSH@@", zsh.String(), "@@FISH@@", fish.String()).Replace(script)
+}
+
 const bashCompletionScript = `# proxkube bash completion — source <(proxkube completion bash)
 _proxkube() {
     local cur prev words cword
@@ -53,7 +71,7 @@ _proxkube() {
         prev="${COMP_WORDS[COMP_CWORD-1]}"
     }
 
-    local top_cmds="install reinstall destroy status health list addon gitops logs diagram secrets update completion cost scale upgrade vm-snap etcd-snap check-urls check-updates version help"
+    local top_cmds="@@WORDS@@"
 
     case "${prev}" in
         proxkube)
@@ -102,29 +120,7 @@ _proxkube() {
     local -a top_cmds addon_cmds gitops_cmds scale_cmds shells
 
     top_cmds=(
-        'install:Create a new Kubernetes cluster on Proxmox'
-        'reinstall:Tear down and recreate the cluster from scratch'
-        'destroy:Permanently delete all cluster VMs and config'
-        'status:Show nodes and running workloads'
-        'health:Run health checks'
-        'list:List known clusters'
-        'addon:Manage addons (install/remove/upgrade/list)'
-        'gitops:Manage GitOps with Gitea and ArgoCD'
-        'logs:Stream addon logs'
-        'diagram:Print ASCII cluster diagram'
-        'secrets:Show addon credentials, URLs and tokens'
-        'update:Update proxkube binary to latest release'
-        'completion:Generate shell completion script'
-        'cost:Show Proxmox resource usage per VM'
-        'scale:Add or remove worker nodes'
-        'upgrade:Guided Kubernetes version upgrade pipeline'
-        'vm-snap:Manage Proxmox VM snapshots (create/rollback/delete)'
-        'etcd-snap:Create and manage etcd backups'
-        'check-urls:Validate addon ingress URLs'
-        'check-updates:Check for Kubernetes version updates'
-        'version:Print version'
-        'help:Show help'
-    )
+@@ZSH@@    )
 
     addon_cmds=(
         'list:List all addons and their status'
@@ -199,29 +195,7 @@ complete -c proxkube -l version -s v -d 'Show version'
 
 # Top-level commands (only when no subcommand given)
 set -l no_sub '__fish_use_subcommand'
-complete -c proxkube -n $no_sub -a install       -d 'Create a new Kubernetes cluster'
-complete -c proxkube -n $no_sub -a reinstall      -d 'Tear down and recreate the cluster'
-complete -c proxkube -n $no_sub -a destroy        -d 'Delete all cluster VMs'
-complete -c proxkube -n $no_sub -a status         -d 'Show nodes and workloads'
-complete -c proxkube -n $no_sub -a health         -d 'Run health checks'
-complete -c proxkube -n $no_sub -a list           -d 'List known clusters'
-complete -c proxkube -n $no_sub -a addon          -d 'Manage addons'
-complete -c proxkube -n $no_sub -a gitops         -d 'Manage GitOps (Gitea + ArgoCD)'
-complete -c proxkube -n $no_sub -a logs           -d 'Stream addon logs'
-complete -c proxkube -n $no_sub -a diagram        -d 'Print ASCII cluster diagram'
-complete -c proxkube -n $no_sub -a secrets        -d 'Show addon credentials and tokens'
-complete -c proxkube -n $no_sub -a update         -d 'Update proxkube binary'
-complete -c proxkube -n $no_sub -a completion     -d 'Generate shell completion script'
-complete -c proxkube -n $no_sub -a cost           -d 'Show Proxmox resource usage per VM'
-complete -c proxkube -n $no_sub -a scale          -d 'Add or remove worker nodes'
-complete -c proxkube -n $no_sub -a upgrade        -d 'Guided Kubernetes version upgrade'
-complete -c proxkube -n $no_sub -a vm-snap        -d 'Manage VM snapshots (create/rollback/delete)'
-complete -c proxkube -n $no_sub -a etcd-snap      -d 'Create and manage etcd backups'
-complete -c proxkube -n $no_sub -a check-urls     -d 'Validate addon ingress URLs'
-complete -c proxkube -n $no_sub -a check-updates  -d 'Check for Kubernetes version updates'
-complete -c proxkube -n $no_sub -a version        -d 'Print version'
-complete -c proxkube -n $no_sub -a help           -d 'Show help'
-
+@@FISH@@
 # addon subcommands
 complete -c proxkube -n '__fish_seen_subcommand_from addon' -a list    -d 'List addons and status'
 complete -c proxkube -n '__fish_seen_subcommand_from addon' -a install  -d 'Install an addon'

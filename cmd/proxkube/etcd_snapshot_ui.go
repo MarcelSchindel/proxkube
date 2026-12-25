@@ -361,37 +361,29 @@ func (m etcdSnapUIModel) viewList() []string {
 }
 
 func (m etcdSnapUIModel) viewConfirmRestore() []string {
-	var lines []string
 	if m.cursor >= len(m.data.Snapshots) {
-		return lines
+		return nil
 	}
 	snap := m.data.Snapshots[m.cursor]
-	lines = append(lines,
-		"  "+etcdRedStyle.Render("⚠  DESTRUCTIVE: Restore etcd from snapshot?"),
+	return []string{
+		"  " + etcdRedStyle.Render("⚠  DESTRUCTIVE: Restore etcd from snapshot?"),
 		"",
-		"  "+etcdMutedStyle.Render(snap.Name),
-		"  "+etcdDimStyle.Render(snap.ModTime.Local().Format("2006-01-02 15:04:05")+
+		"  " + etcdMutedStyle.Render(snap.Name),
+		"  " + etcdDimStyle.Render(snap.ModTime.Local().Format("2006-01-02 15:04:05")+
 			"  "+fmtBytes(uint64(snap.Size))+
 			"  ("+formatAge(snap.ModTime)+")"),
 		"",
-		"  "+etcdRedStyle.Render("This will ROLL THE CLUSTER BACK to the snapshot state."),
-		"  "+etcdRedStyle.Render("All changes written after the snapshot time will be lost."),
+		"  " + etcdRedStyle.Render("This will ROLL THE CLUSTER BACK to the snapshot state."),
+		"  " + etcdRedStyle.Render("All changes written after the snapshot time will be lost."),
 		"",
-		"  "+etcdMutedStyle.Render("During the restore:"),
-		"  "+etcdMutedStyle.Render("  • kube-apiserver and etcd will be stopped on the control plane"),
-		"  "+etcdMutedStyle.Render("  • the current /var/lib/etcd will be moved to /var/lib/etcd-prerestore-<ts>"),
-		"  "+etcdMutedStyle.Render("  • etcdutl will rebuild the data dir from the snapshot"),
-		"  "+etcdMutedStyle.Render("  • the static pods will be restarted and cluster health verified"),
+		"  " + etcdMutedStyle.Render("During the restore:"),
+		"  " + etcdMutedStyle.Render("  • the control plane stops for a short time, running apps stay on"),
+		"  " + etcdMutedStyle.Render("  • the current /var/lib/etcd will be moved to /var/lib/etcd-prerestore-<ts>"),
+		"  " + etcdMutedStyle.Render("  • if etcd does not start with the snapshot, the current data comes back"),
+		"  " + etcdMutedStyle.Render("  • the static pods will be restarted and cluster health verified"),
 		"",
-		"  "+etcdAmberStyle.Render("Press y to confirm, n or esc to cancel."),
-	)
-	if m.cfg.CPCount > 1 {
-		lines = append(lines, "",
-			"  "+etcdRedStyle.Render(fmt.Sprintf("⚠  Multi-CP cluster detected (CPCount=%d).", m.cfg.CPCount)),
-			"  "+etcdRedStyle.Render("   Automated multi-CP restore is not yet supported — the run will fail."),
-		)
+		"  " + etcdAmberStyle.Render("Press y to confirm, n or esc to cancel."),
 	}
-	return lines
 }
 
 func (m etcdSnapUIModel) viewConfirmDelete() []string {

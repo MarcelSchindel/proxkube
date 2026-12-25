@@ -114,7 +114,7 @@ func init() {
 			post:       falcoPostInstall,
 			valuesYAML: falcoValuesYAML,
 		},
-		"velero":  {post: veleroPostInstall},
+		"velero":  {pre: veleroPreInstall, post: veleroPostInstall, valuesYAML: veleroValuesYAML},
 		"kyverno": {post: kyvernoPostInstall},
 		"loki":    {valuesYAML: lokiValuesYAML},
 	}

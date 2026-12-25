@@ -187,17 +187,9 @@ func (b *builder) addHetznerSSH() {
 	b.add("SSH Access (Hetzner)", rows)
 }
 
-// kubeconfigCommand sets KUBECONFIG in the shell of this computer.
-func kubeconfigCommand(goos, path string) string {
-	if goos == "windows" {
-		return `$env:KUBECONFIG = "` + strings.ReplaceAll(path, "/", `\`) + `"`
-	}
-	return "export KUBECONFIG=" + path
-}
-
 func (b *builder) addKubectl() {
 	b.add("kubectl", []Row{
-		b.cmdRow("KUBECONFIG", kubeconfigCommand(runtime.GOOS, core.ExpandHome(b.cfg.KubeconfigPath))),
+		b.cmdRow("KUBECONFIG", core.KubeconfigCommand(runtime.GOOS, core.ExpandHome(b.cfg.KubeconfigPath))),
 		b.cmdRow("Context", fmt.Sprintf("kubectl config use-context %s", b.cfg.ClusterName)),
 	})
 }
