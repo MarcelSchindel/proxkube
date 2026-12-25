@@ -127,7 +127,7 @@ func TestScripts(t *testing.T) {
 }
 
 func TestIncompleteVolumes(t *testing.T) {
-	if got := incompleteVolumes("a attached healthy\nb attached degraded\nc detached unknown\nd attaching\n"); got != "b, d" {
+	if got := incompleteVolumes("a attached healthy apps x\nb attached degraded apps data\nc detached unknown\nd attaching <none> <none> <none>\n"); got != "apps/data, d" {
 		t.Errorf("incomplete = %q", got)
 	}
 }

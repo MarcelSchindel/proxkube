@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -195,7 +196,7 @@ func refreshKubeconfigs(cfg core.Config, onLine func(string)) error {
 	if err != nil {
 		return err
 	}
-	local := core.ExpandHome(strings.TrimSpace(cfg.KubeconfigPath))
+	local := filepath.FromSlash(core.ExpandHome(strings.TrimSpace(cfg.KubeconfigPath)))
 	old, err := os.ReadFile(local)
 	if err != nil {
 		return err
@@ -311,74 +312,42 @@ func bouncePostRotation(cfg core.Config, onLine func(string)) {
 		}
 		onLine("  ✓ " + t.NS + "/" + ref)
 	}
-	bounceLonghornInstanceManagers(cfg, onLine)
+	checkVolumes(cfg, onLine)
 }
 
-func bounceLonghornInstanceManagers(cfg core.Config, onLine func(string)) {
+// checkVolumes waits until Longhorn has all copies again after its managers
+// were restarted. Its instance managers are left alone: they do not talk to the
+// API server, and restarting them would detach the volumes of running apps.
+func checkVolumes(cfg core.Config, onLine func(string)) {
+	if out, err := kctl.Run(cfg, "get", "crd", "volumes.longhorn.io", "--ignore-not-found", "-o", "name"); err != nil || strings.TrimSpace(out) == "" {
+		return // no Longhorn
+	}
 	onLine("")
-	onLine("→ Bouncing longhorn instance-manager pods (node-by-node)…")
-	onLine("  (their engine/replica gRPC state gets stale after rotation —")
-	onLine("   brief I/O pause per node while the IM restarts)")
-
-	client, err := core.NewK8sClient(cfg)
-	if err != nil {
-		onLine("  ○ skipped (k8s client: " + err.Error() + ")")
+	onLine("→ Checking the Longhorn volumes…")
+	if bad := waitVolumesHealthy(cfg, 5*time.Minute, onLine); bad != "" {
+		onLine("  ⚠ these volumes do not have all their copies yet: " + bad)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	pods, err := client.CoreV1().Pods("longhorn-system").List(ctx, metav1.ListOptions{
-		LabelSelector: "longhorn.io/component=instance-manager",
-	})
-	cancel()
-	if err != nil {
-		onLine("  ○ skipped (no longhorn-system / failed to list IM pods)")
-		return
-	}
-	if len(pods.Items) == 0 {
-		onLine("  ○ no instance-manager pods present — skipping")
-		return
-	}
-
-	for _, p := range pods.Items {
-		pod, node := p.Name, p.Spec.NodeName
-		if pod == "" || node == "" {
-			continue
-		}
-		onLine(fmt.Sprintf("  → %s (on %s)", pod, node))
-		if bad := waitVolumesHealthy(cfg, 10*time.Minute); bad != "" {
-			onLine("    ⚠ stopped here, these volumes do not have all their copies yet: " + bad)
-			return
-		}
-
-		delCtx, delCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		derr := client.CoreV1().Pods("longhorn-system").Delete(delCtx, pod, metav1.DeleteOptions{})
-		delCancel()
-		if derr != nil {
-			onLine("    ✗ delete failed: " + derr.Error())
-			continue
-		}
-
-		if waitLonghornIMReady(cfg, node, pod, 120*time.Second) {
-			onLine("    ✓ replacement IM ready on " + node)
-		} else {
-			onLine("    ⚠ timed out waiting for replacement IM on " + node)
-		}
-	}
+	onLine("  ✓ all volumes have all their copies")
 }
 
-// waitVolumesHealthy waits until all volumes in use have all their copies.
-// Restarting the next node earlier could take the last good copy away. It
+// waitVolumesHealthy waits until all volumes in use have all their copies. It
 // returns the volumes that are still incomplete.
-func waitVolumesHealthy(cfg core.Config, timeout time.Duration) string {
+func waitVolumesHealthy(cfg core.Config, timeout time.Duration, onLine func(string)) string {
+	said := ""
 	for deadline := time.Now().Add(timeout); ; time.Sleep(5 * time.Second) {
 		out, err := kctl.Run(cfg, "-n", "longhorn-system", "get", "volumes.longhorn.io", "--no-headers", "-o",
-			"custom-columns=N:.metadata.name,S:.status.state,R:.status.robustness")
+			"custom-columns=N:.metadata.name,S:.status.state,R:.status.robustness,NS:.status.kubernetesStatus.namespace,PVC:.status.kubernetesStatus.pvcName")
 		bad := incompleteVolumes(out)
 		if err != nil {
 			bad = "unknown (" + strings.TrimSpace(out) + ")"
 		}
 		if bad == "" || time.Now().After(deadline) {
 			return bad
+		}
+		if bad != said {
+			onLine("  … waiting for all copies of: " + bad)
+			said = bad
 		}
 	}
 }
@@ -387,36 +356,12 @@ func incompleteVolumes(out string) string {
 	var bad []string
 	for _, l := range strings.Split(out, "\n") {
 		if f := strings.Fields(l); len(f) >= 2 && f[1] != "detached" && (len(f) < 3 || f[2] != "healthy") {
-			bad = append(bad, f[0])
+			name := f[0]
+			if len(f) >= 5 && f[4] != "<none>" {
+				name = f[3] + "/" + f[4]
+			}
+			bad = append(bad, name)
 		}
 	}
 	return strings.Join(bad, ", ")
-}
-
-func waitLonghornIMReady(cfg core.Config, node, oldName string, timeout time.Duration) bool {
-	client, err := core.NewK8sClient(cfg)
-	if err != nil {
-		return false
-	}
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		pods, err := client.CoreV1().Pods("longhorn-system").List(ctx, metav1.ListOptions{
-			LabelSelector: "longhorn.io/component=instance-manager",
-			FieldSelector: "spec.nodeName=" + node,
-		})
-		cancel()
-		if err == nil {
-			for _, p := range pods.Items {
-				if p.Name == oldName || p.Status.Phase != "Running" {
-					continue
-				}
-				if len(p.Status.ContainerStatuses) > 0 && p.Status.ContainerStatuses[0].Ready {
-					return true
-				}
-			}
-		}
-		time.Sleep(3 * time.Second)
-	}
-	return false
 }
