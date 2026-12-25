@@ -1,0 +1,360 @@
+package hetzner
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Provisioner turns a server into a Proxmox host.
+type Provisioner struct {
+	Client    *Client
+	Remote    Remote
+	PublicKey string
+	Log       func(string)
+	// Wait replaces the pauses in tests.
+	Wait func(context.Context, time.Duration) error
+}
+
+// Request says which server to set up and what may be erased.
+type Request struct {
+	Server int
+	// Confirm is the server's IP address, typed by the user: consent to erase it.
+	Confirm string
+	// Fresh marks a newly ordered server: no confirmation needed while it still runs the rescue system.
+	Fresh bool
+	// Reinstall erases a server even if proxkube has set it up before.
+	Reinstall bool
+	// Cluster names the Proxmox API token.
+	Cluster string
+}
+
+// Host is the finished Proxmox host.
+type Host struct {
+	IP, Node              string
+	TokenID, TokenSecret  string
+	TLSPin                string
+	RAMMiB, Cores, PoolGB int
+}
+
+// ErrNeedsConfirmation means the server would be erased without consent.
+var ErrNeedsConfirmation = errors.New("ALL DATA on the server will be erased – confirm with its IP address")
+
+func (p *Provisioner) logf(format string, a ...any) { p.Log(fmt.Sprintf(format, a...)) }
+
+func (p *Provisioner) sleep(ctx context.Context, d time.Duration) error {
+	if p.Wait != nil {
+		return p.Wait(ctx, d)
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+const steps = 7
+
+func (p *Provisioner) step(n int, title string) { p.logf("[%d/%d] %s", n, steps, title) }
+
+// system is what currently runs on the server.
+type system struct {
+	Kind  string // "rescue", "ours", "other", "" = no connection
+	Ready bool   // ours and completely set up
+	PVE   bool   // Proxmox kernel is running
+	Boot  string
+}
+
+const probeScript = `if [ -f /etc/proxkube-hetzner ]; then echo kind=ours; grep -q '^ready' /etc/proxkube-hetzner && echo ready=1
+elif [ -x /root/.oldroot/nfs/install/installimage ]; then echo kind=rescue; else echo kind=other; fi
+uname -r | grep -q pve && echo pve=1; echo "boot=$(cat /proc/sys/kernel/random/boot_id)"`
+
+func (p *Provisioner) probe(ctx context.Context) (system, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := p.Remote.Run(ctx, "bash -s", probeScript)
+	var s system
+	for _, l := range strings.Split(out, "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
+		switch k {
+		case "kind":
+			s.Kind = v
+		case "ready":
+			s.Ready = true
+		case "pve":
+			s.PVE = true
+		case "boot":
+			s.Boot = v
+		}
+	}
+	return s, err
+}
+
+// Run brings the server from whatever it is to a finished Proxmox host. It can
+// be repeated after an interruption and continues where it stopped.
+func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
+	p.step(1, "checking the server")
+	srv, err := p.Client.Server(ctx, r.Server)
+	if err != nil {
+		return Host{}, err
+	}
+	if err := srv.usable(); err != nil {
+		return Host{}, err
+	}
+	p.logf("  #%d %s (%s, %s) %s", srv.Number, srv.Name, srv.Product, srv.DC, srv.IP)
+	if srv.Cancelled {
+		p.logf("  WARN: this server is cancelled and will be switched off (paid until %s)", srv.PaidUntil)
+	}
+
+	now, _ := p.probe(ctx)
+	if now.Kind != "ours" || r.Reinstall {
+		if strings.TrimSpace(r.Confirm) != srv.IP {
+			if now = p.delivered(ctx, r, now); now.Kind != "rescue" {
+				return Host{}, fmt.Errorf("%w (%s)", ErrNeedsConfirmation, srv.IP)
+			}
+		}
+		if now, err = p.reinstall(ctx, srv, now); err != nil {
+			return Host{}, err
+		}
+	} else {
+		p.logf("  proxkube has already installed this server – continuing without erasing anything")
+	}
+	if !now.Ready {
+		if err := p.installProxmox(ctx, now); err != nil {
+			return Host{}, err
+		}
+	}
+	p.step(7, "creating the Proxmox API token")
+	return p.finish(ctx, srv, r.Cluster)
+}
+
+// delivered waits until a new server answers with the rescue system it is
+// delivered with. Only that proves it is still empty: anything else may have
+// been installed by the user in the meantime and needs a typed confirmation.
+func (p *Provisioner) delivered(ctx context.Context, r Request, now system) system {
+	if !r.Fresh {
+		return system{}
+	}
+	if now.Kind != "" {
+		return now
+	}
+	p.logf("  waiting for the new server to answer")
+	s, err := p.waitFor(ctx, 15*time.Minute, "the new server", func(s system) bool { return s.Kind != "" })
+	if err != nil {
+		return system{}
+	}
+	return s
+}
+
+func (s Server) usable() error {
+	switch {
+	case s.IP == "":
+		return fmt.Errorf("server %d has no IPv4 address – add one in Robot (IPs → order Primary IPv4)", s.Number)
+	case s.Status != "" && s.Status != "ready":
+		return fmt.Errorf("server %d is not ready yet (status: %s)", s.Number, s.Status)
+	case !s.Rescue:
+		return fmt.Errorf("server %d has no rescue system", s.Number)
+	}
+	return nil
+}
+
+// reinstall erases the server and leaves it running a fresh Debian.
+func (p *Provisioner) reinstall(ctx context.Context, srv Server, now system) (system, error) {
+	p.step(2, "starting the rescue system")
+	if now.Kind == "rescue" {
+		p.logf("  already running")
+	} else if err := p.bootRescue(ctx, srv); err != nil {
+		return system{}, err
+	}
+
+	p.step(3, "checking the hardware")
+	out, err := p.Remote.Run(ctx, "bash -s", factsScript)
+	if err != nil {
+		return system{}, fmt.Errorf("read hardware: %w", err)
+	}
+	facts, err := parseFacts(out)
+	if err != nil {
+		return system{}, err
+	}
+	if err := facts.check(); err != nil {
+		return system{}, err
+	}
+	disks, rest, err := pickDisks(facts.Disks)
+	if err != nil {
+		return system{}, err
+	}
+	p.logf("  %d threads, %d GB RAM, system on %s", facts.Cores, (facts.RAMMiB+512)/1024, describeDisks(disks))
+	if len(rest) > 0 {
+		p.logf("  not used and not erased: %s", describeDisks(rest))
+	}
+
+	p.step(4, "installing Debian 13 (about 5 minutes)")
+	body := script("installimage", map[string]string{
+		"CONFIG":       installConfig(facts, disks),
+		"POST_INSTALL": script("post-install", map[string]string{"PUBLIC_KEY": strings.TrimSpace(p.PublicKey)}),
+	})
+	log, err := p.runJob(ctx, "installimage", body, time.Hour)
+	if err != nil {
+		return system{}, err
+	}
+	key := hostKeyLine.FindStringSubmatch(log)
+	if key == nil || !strings.Contains(log, "PK_POST_OK") {
+		return system{}, fmt.Errorf("installimage did not finish the installation – see /root/debug.txt in the rescue system")
+	}
+
+	p.logf("  restarting into the new system")
+	p.reboot(ctx)
+	if err := p.Remote.Pin(key[1]); err != nil {
+		return system{}, err
+	}
+	return p.waitFor(ctx, 15*time.Minute, "the new Debian", func(s system) bool { return s.Kind == "ours" })
+}
+
+var hostKeyLine = regexp.MustCompile(`(?m)^PK_HOSTKEY (ssh-ed25519 [A-Za-z0-9+/=]+)\s*$`)
+
+func describeDisks(d []Disk) string {
+	names := make([]string, len(d))
+	for i, x := range d {
+		names[i] = fmt.Sprintf("%s (%d GB)", x.Name, x.Size/1e9)
+	}
+	return strings.Join(names, ", ")
+}
+
+func (p *Provisioner) bootRescue(ctx context.Context, srv Server) error {
+	fp, err := p.Client.EnsureKey(ctx, p.PublicKey)
+	if err != nil {
+		return err
+	}
+	hostKeys, err := p.Client.ActivateRescue(ctx, srv.Number, fp)
+	if err != nil {
+		return fmt.Errorf("activate rescue system: %w", err)
+	}
+	if err := p.Client.Reset(ctx, srv.Number); err != nil {
+		return fmt.Errorf("reset server: %w", err)
+	}
+	p.logf("  server restarted, waiting for the rescue system (2–5 minutes)")
+	deadline, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	for {
+		// The rescue system brings its own host key: pin whatever answers, keep it once it is the rescue system.
+		if err := p.Remote.Forget(); err != nil {
+			return err
+		}
+		if s, _ := p.probe(deadline); s.Kind == "rescue" {
+			break
+		}
+		if p.sleep(deadline, 10*time.Second) != nil {
+			return fmt.Errorf("the rescue system did not come up within 15 minutes – check the server in Robot and run the setup again")
+		}
+	}
+	if len(hostKeys) == 0 {
+		return nil
+	}
+	seen, err := p.Remote.Fingerprints(ctx)
+	if err != nil {
+		return err
+	}
+	for _, s := range seen {
+		for _, k := range hostKeys {
+			if strings.EqualFold(s, k) {
+				p.logf("  host key matches the one Robot reports")
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("the host key of %s is not the one Robot reports – stopped, nothing was erased", srv.IP)
+}
+
+// reboot restarts the server; the connection breaks, so errors mean nothing.
+func (p *Provisioner) reboot(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	_, _ = p.Remote.Run(ctx, "nohup sh -c 'sleep 2; systemctl reboot || reboot' >/dev/null 2>&1 &", "")
+}
+
+func (p *Provisioner) waitFor(ctx context.Context, timeout time.Duration, what string, ok func(system) bool) (system, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	last := errors.New("still the previous system")
+	for {
+		s, err := p.probe(ctx)
+		if err == nil && ok(s) {
+			return s, nil
+		}
+		if err != nil {
+			last = err
+		}
+		if p.sleep(ctx, 10*time.Second) != nil {
+			return system{}, fmt.Errorf("waiting for %s: no answer within %s – the setup can simply be started again (last answer: %w)", what, timeout, last)
+		}
+	}
+}
+
+func (p *Provisioner) installProxmox(ctx context.Context, now system) error {
+	p.step(5, "installing the Proxmox kernel (about 5 minutes)")
+	if now.PVE {
+		p.logf("  already running")
+	} else {
+		if _, err := p.runJob(ctx, "pve-kernel", script("pve-kernel", nil), time.Hour); err != nil {
+			return err
+		}
+		p.logf("  restarting into the Proxmox kernel")
+		p.reboot(ctx)
+		if _, err := p.waitFor(ctx, 15*time.Minute, "the Proxmox kernel", func(s system) bool { return s.PVE && s.Boot != now.Boot }); err != nil {
+			return err
+		}
+	}
+	p.step(6, "installing Proxmox VE (about 5 minutes)")
+	_, err := p.runJob(ctx, "pve", script("pve", nil), time.Hour)
+	return err
+}
+
+var tokenSecret = regexp.MustCompile(`"value"\s*:\s*"([^"]+)"`)
+
+const finishScript = `set -e
+echo "node=$(hostname -s)"
+awk '/MemTotal/{print "ram=" int($2/1024)}' /proc/meminfo
+echo "cores=$(nproc)"
+echo "pool=$(lvs --noheadings --units g --nosuffix -o lv_size vg0/data | cut -d. -f1 | tr -d ' ')"
+echo "pin=$(openssl x509 -in /etc/pve/local/pve-ssl.pem -pubkey -noout | openssl pkey -pubin -outform der | sha256sum | cut -d' ' -f1)"
+pveum user token remove root@pam %[1]s >/dev/null 2>&1 || true
+pveum user token add root@pam %[1]s --privsep 0 --comment proxkube --output-format json
+`
+
+// finish reads what the cluster config needs. The answer contains the token
+// secret, so it is never logged.
+func (p *Provisioner) finish(ctx context.Context, srv Server, cluster string) (Host, error) {
+	token := "proxkube-" + cluster
+	out, err := p.Remote.Run(ctx, "bash -s", fmt.Sprintf(finishScript, token))
+	if err != nil {
+		return Host{}, fmt.Errorf("create API token: %w", err)
+	}
+	h := Host{IP: srv.IP, TokenID: "root@pam!" + token}
+	for _, l := range strings.Split(out, "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
+		switch k {
+		case "node":
+			h.Node = v
+		case "ram":
+			h.RAMMiB, _ = strconv.Atoi(v)
+		case "cores":
+			h.Cores, _ = strconv.Atoi(v)
+		case "pool":
+			h.PoolGB, _ = strconv.Atoi(v)
+		case "pin":
+			h.TLSPin = v
+		}
+	}
+	if m := tokenSecret.FindStringSubmatch(out); m != nil {
+		h.TokenSecret = m[1]
+	}
+	if h.TokenSecret == "" || h.Node == "" || len(h.TLSPin) != 64 {
+		return Host{}, fmt.Errorf("proxmox did not return a complete API token")
+	}
+	return h, nil
+}

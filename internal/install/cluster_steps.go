@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/cluster"
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/proxmox"
+	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
 // StepInitControlPlane runs kubeadm init on the first control-plane VM.
@@ -565,6 +567,26 @@ func StepApplyNodeMetadata(deps Deps) func(context.Context, core.Config, proxmox
 	}
 }
 
+var kubeconfigServerLine = regexp.MustCompile(`(server:\s*https://)[^:\s]+(:6443)`)
+
+// kubeconfigServer points a kubeconfig at another address of the API server.
+func kubeconfigServer(raw []byte, host string) []byte {
+	return kubeconfigServerLine.ReplaceAll(raw, []byte("${1}"+host+"${2}"))
+}
+
+// kubeconfigForHost is the copy for the Proxmox host itself: the port forward
+// does not apply there, but it reaches the VMs directly.
+func kubeconfigForHost(cfg core.Config, raw []byte) []byte {
+	if !sshpkg.ViaHost(cfg) {
+		return raw
+	}
+	host := core.IncrementIPv4(cfg.CPIPStart, 0)
+	if cfg.LBEnabled && strings.TrimSpace(cfg.LBIP) != "" {
+		host = strings.TrimSpace(cfg.LBIP)
+	}
+	return kubeconfigServer(raw, host)
+}
+
 // StepFetchKubeconfig fetches the kubeconfig from cp1 and writes it locally.
 func StepFetchKubeconfig(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
 	return func(_ context.Context, cfg core.Config, _ proxmox.Client, _ Options, r Reporter) error {
@@ -579,6 +601,10 @@ func StepFetchKubeconfig(deps Deps) func(context.Context, core.Config, proxmox.C
 		if err != nil {
 			r.StepEvent(fmt.Sprintf("  - raw output (first 120 chars): %.120s", out))
 			return fmt.Errorf("decode kubeconfig: %w", err)
+		}
+		if sshpkg.ViaHost(cfg) {
+			// From outside, the API server answers on the host's public address (port forward).
+			raw = kubeconfigServer(raw, strings.TrimSpace(cfg.EnvString("HETZNER_PUBLIC_IP")))
 		}
 		target := core.ExpandHome(strings.TrimSpace(cfg.KubeconfigPath))
 		if target == "" {
@@ -624,6 +650,7 @@ kubectl version --client --short 2>/dev/null || kubectl version --client`
 		if err != nil {
 			return fmt.Errorf("read local kubeconfig %s: %w", kubeconfigPath, err)
 		}
+		raw = kubeconfigForHost(cfg, raw)
 		target := fmt.Sprintf("/root/.kube/config-%s", cfg.ClusterName)
 		b64 := base64.StdEncoding.EncodeToString(raw)
 		cmd := fmt.Sprintf(

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 )
@@ -27,13 +28,54 @@ func Run(cfg core.Config, remoteCommand string) (string, error) {
 	})
 }
 
+// ViaHost reports whether the cluster VMs are only reachable through the
+// Proxmox host: on a Hetzner server they live in a private network behind it.
+func ViaHost(cfg core.Config) bool {
+	return strings.EqualFold(strings.TrimSpace(cfg.EnvString("DEPLOY_TARGET")), "hetzner") &&
+		strings.TrimSpace(cfg.EnvString("HETZNER_PUBLIC_IP")) != ""
+}
+
+// proxyCommand builds the jump through the Proxmox host. ssh's own -J would
+// neither use our key nor find ssh.exe on every Windows version.
+func proxyCommand(cfg core.Config) string {
+	bin, err := exec.LookPath("ssh")
+	if err != nil {
+		bin = "ssh"
+	}
+	return fmt.Sprintf(`"%s" -i "%s" -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR -o BatchMode=yes -o ConnectTimeout=15 -W %%h:%%p %s@%s`,
+		bin, cfg.ProxmoxSSHKey, cfg.ProxmoxUser, cfg.ProxmoxHost)
+}
+
+// WaitVM waits until the SSH port of a VM answers – asked from the Proxmox
+// host when the VM is only reachable from there.
+func WaitVM(ctx context.Context, cfg core.Config, ip string, timeout, interval time.Duration) error {
+	if !ViaHost(cfg) {
+		return core.WaitForTCP(ctx, ip, 22, timeout, interval)
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		out, err := Run(cfg, fmt.Sprintf("timeout 4 bash -c '</dev/tcp/%s/22' 2>/dev/null && echo open || echo closed", ip))
+		if err == nil && strings.Contains(out, "open") {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("timeout after %s: %s does not answer on port 22", timeout, ip)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(interval):
+		}
+	}
+}
+
 // VMOptions returns the SSH flags needed to reach a cluster VM at ip.
 func VMOptions(cfg core.Config, ip string) []string {
 	user := strings.TrimSpace(cfg.TemplateUser)
 	if user == "" {
 		user = "ubuntu"
 	}
-	return []string{
+	opts := []string{
 		"-i", cfg.ProxmoxSSHKey,
 		"-o", "StrictHostKeyChecking=no",
 		"-o", "UserKnownHostsFile=/dev/null",
@@ -42,8 +84,11 @@ func VMOptions(cfg core.Config, ip string) []string {
 		"-o", "ConnectTimeout=30",
 		"-o", "ServerAliveInterval=30",
 		"-o", "ServerAliveCountMax=4",
-		fmt.Sprintf("%s@%s", user, ip),
 	}
+	if ViaHost(cfg) {
+		opts = append(opts, "-o", "ProxyCommand="+proxyCommand(cfg))
+	}
+	return append(opts, fmt.Sprintf("%s@%s", user, ip))
 }
 
 // VM runs remoteCommand on the cluster VM at ip and returns combined output.

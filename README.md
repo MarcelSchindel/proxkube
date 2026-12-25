@@ -26,6 +26,7 @@ One Go binary, plus a Windows desktop app on top.
 - **App catalog** — Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home … or your own `docker-compose.yml`
 - **Your own Helm values** on top of everything proxkube generates
 - **Day-2 operations** — upgrades, certificate rotation, etcd/VM snapshots, backups, scaling, VM resize
+- **Hetzner (preview)** — turns a rented dedicated server from the rescue system into a finished cluster, and can order one
 - **Three ways to drive it** — Windows desktop app, interactive TUI, scriptable CLI
 
 ## Get started
@@ -53,6 +54,20 @@ proxkube help                        # all commands (--config <file> for other c
 ```
 
 All options are documented in [`configs/proxkube.env.example`](configs/proxkube.env.example).
+
+## On a Hetzner server (preview)
+
+```bash
+export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'   # Robot → Settings → Web service
+
+proxkube hetzner servers                                  # what you already rent
+proxkube hetzner setup --server 1234567 --install         # ERASES it: Debian 13, Proxmox VE 9, cluster
+
+proxkube hetzner offers --auction --min-ram 64 --max-price 60
+proxkube hetzner order --auction --product 2781001        # test only; --buy orders for real
+```
+
+An order is sent once, after you have seen the price and typed the server name. The server costs money until you cancel it in Robot; `proxkube destroy` only deletes the cluster. Ports 80, 443 and 6443 of the public address lead to the cluster, SSH accepts keys only. Not yet tested on a wide range of servers.
 
 ## Requirements
 

@@ -61,12 +61,16 @@ var configGroups = []cfgGroup{
 			{Key: "PROXMOX_API_TOKEN_ID", Type: cfgString, Label: "Token ID", Desc: "e.g. root@pam!proxkube"},
 			{Key: "PROXMOX_API_TOKEN_SECRET", Type: cfgPassword, Label: "Token secret", Desc: "API token secret value"},
 			{Key: "PROXMOX_API_INSECURE_TLS", Type: cfgBool, Label: "Insecure TLS", Desc: "Skip TLS verification for self-signed certs"},
+			{Key: "PROXMOX_API_TLS_SHA256", Type: cfgString, Label: "TLS key pin", Desc: "SHA-256 of the host's public key; accepts exactly this self-signed certificate"},
 		},
 	},
 	{
 		Title: "HETZNER (DEPLOY_TARGET=hetzner only)",
 		Fields: []cfgFieldDef{
 			{Key: "HETZNER_PUBLIC_IP", Type: cfgString, Label: "Public IP", Desc: "Public IP of the Hetzner dedicated server"},
+			{Key: "HETZNER_SERVER_NUMBER", Type: cfgString, Label: "Server number", Desc: "Server number in Hetzner Robot (written by 'proxkube hetzner setup')"},
+			{Key: "HETZNER_ROBOT_USER", Type: cfgString, Label: "Robot user", Desc: "Web service user for 'proxkube hetzner' (Robot → Settings → Web service)"},
+			{Key: "HETZNER_ROBOT_PASSWORD", Type: cfgPassword, Label: "Robot password", Desc: "Web service password for 'proxkube hetzner'"},
 			{Key: "HETZNER_PRIVATE_NET", Type: cfgString, Label: "Private net base", Desc: "Private VM subnet base (e.g. 10.10.10)"},
 			{Key: "HETZNER_VM_GW", Type: cfgString, Label: "VM gateway", Desc: "VM gateway IP (Proxmox host on vmbr1)"},
 			{Key: "HETZNER_SSH_PORT_BASE", Type: cfgString, Label: "SSH port base", Desc: "Port-forward base (CP→base+1, Workers→base+10)"},

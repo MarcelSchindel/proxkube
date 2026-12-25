@@ -53,6 +53,21 @@ namespace ProxkubeDesktop.Core
             ConfigChanged?.Invoke();
         }
 
+        /// <summary>
+        /// Cluster aktiv machen – samt seinem Proxmox-Host. Liegt er auf einem anderen Host (z. B. Hetzner), gingen Shell und
+        /// Host-Abfragen sonst weiter an den vorherigen. SaveConfig ruft der Aufrufer auf.
+        /// </summary>
+        public static void UseCluster(string path)
+        {
+            Cfg.ActiveConfig = path;
+            if (!File.Exists(path)) return;
+            var env = Pk.ReadEnv(path);
+            var host = env.GetValueOrDefault("PROXMOX_HOST", "");
+            if (host.Length == 0) return;
+            Cfg.Host = host;
+            if (env.GetValueOrDefault("PROXMOX_USER", "") is { Length: > 0 } user) Cfg.User = user;
+        }
+
         public static void Toast(string text, InfoBarSeverity sev = InfoBarSeverity.Informational) => Window?.ShowToast(text, sev);
 
         public static void SetConn(ConnState s, string text)

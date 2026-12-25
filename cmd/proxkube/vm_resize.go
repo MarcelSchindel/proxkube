@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/proxmox"
+	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
 type vmResizeNodeInfo struct {
@@ -137,7 +138,7 @@ func resizeVMNode(cfg runtimeConfig, node vmResizeNodeInfo, newCores, newMemoryM
 
 	if node.ip != "" {
 		onLine(fmt.Sprintf("  → Waiting for SSH on %s (%s)…", node.name, node.ip))
-		if err := waitForTCP(ctx, node.ip, 22, 5*time.Minute, 5*time.Second); err != nil {
+		if err := sshpkg.WaitVM(ctx, cfg, node.ip, 5*time.Minute, 5*time.Second); err != nil {
 			return fmt.Errorf("SSH timeout: %w", err)
 		}
 		onLine(fmt.Sprintf("  ✓ %s SSH reachable", node.name))

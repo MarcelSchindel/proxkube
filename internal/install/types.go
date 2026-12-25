@@ -81,8 +81,8 @@ type Deps struct {
 	NewPVERunner func(cfg core.Config) PVERunner
 	// WriteRemoteFile writes content to remotePath on ip via SSH.
 	WriteRemoteFile func(cfg core.Config, ip, remotePath, content, mode string) error
-	// WaitForTCP polls addr:port until reachable.
-	WaitForTCP func(ctx context.Context, host string, port int, timeout, interval time.Duration) error
+	// WaitVM waits until the SSH port of a VM answers.
+	WaitVM func(ctx context.Context, cfg core.Config, ip string, timeout, interval time.Duration) error
 	// SetVMSSHKey injects pubKey into the VM's cloud-init authorized-keys.
 	SetVMSSHKey func(pve PVERunner, cfg core.Config, node string, vmid int, pubKey string) error
 	// VerifyVMCloudInitAccess checks SSH login with the template user.

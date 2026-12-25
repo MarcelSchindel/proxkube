@@ -132,6 +132,11 @@
                         <FontIcon Glyph="&#xE82D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="Hetzner" Tag="hetzner" x:Name="NavHetzner">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE753;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Hochverfügbarkeit" Tag="ha" x:Name="NavHa">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8F1;" />

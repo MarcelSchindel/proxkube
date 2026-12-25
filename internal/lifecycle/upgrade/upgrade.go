@@ -343,7 +343,7 @@ func aptUpgradeAndReboot(ctx context.Context, cfg core.Config, node NodeInfo, on
 	time.Sleep(15 * time.Second)
 
 	onLine(fmt.Sprintf("  → Waiting for SSH on %s (%s)…", node.Name, node.IP))
-	if err := core.WaitForTCP(ctx, node.IP, 22, 8*time.Minute, 5*time.Second); err != nil {
+	if err := sshpkg.WaitVM(ctx, cfg, node.IP, 8*time.Minute, 5*time.Second); err != nil {
 		return fmt.Errorf("%s: SSH did not recover after reboot: %w", node.Name, err)
 	}
 	onLine(fmt.Sprintf("  ✓ %s SSH reachable", node.Name))

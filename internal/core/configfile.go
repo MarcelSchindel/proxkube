@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 )
 
@@ -92,4 +93,42 @@ func UpsertEnvValue(path, key, value string) error {
 		lines = append(lines, prefix+value)
 	}
 	return WriteConfigFile(path, []byte(strings.Join(lines, "\n")))
+}
+
+// SetEnvValues sets several KEY="value" lines in a config text. A line that
+// is only commented out in the template is activated where it stands; comments
+// behind a value stay.
+func SetEnvValues(text string, values map[string]string) string {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	keys := make([]string, 0, len(values))
+	for k := range values {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		active, commented := -1, -1
+		for i, l := range lines {
+			t := strings.TrimPrefix(strings.TrimSpace(l), "export ")
+			switch {
+			case strings.HasPrefix(t, key+"="):
+				active = i // the last one wins when the file is read
+			case commented < 0 && strings.HasPrefix(t, "#") && strings.HasPrefix(strings.TrimLeft(t, "# "), key+"="):
+				commented = i
+			}
+		}
+		line := key + `="` + values[key] + `"`
+		at := active
+		if at < 0 {
+			at = commented
+		}
+		if at < 0 {
+			lines = append(lines, line)
+			continue
+		}
+		if i := strings.LastIndex(lines[at], " #"); i > strings.Index(lines[at], "=") {
+			line += "  " + strings.TrimSpace(lines[at][i:])
+		}
+		lines[at] = line
+	}
+	return strings.Join(lines, "\n")
 }

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 
@@ -85,22 +86,38 @@ namespace ProxkubeDesktop.Core
             }, new() { new() { Kind = "kubeadm", Name = "apiserver", Days = 213 }, new() { Kind = "tls", Name = "wildcard-tls", Days = 61 } });
         }
 
+        static T Find<T>(DependencyObject d) where T : DependencyObject
+        {
+            for (var i = 0; d != null && i < VisualTreeHelper.GetChildrenCount(d); i++)
+            {
+                var c = VisualTreeHelper.GetChild(d, i);
+                if (c is T hit || (hit = Find<T>(c)) != null) return hit;
+            }
+            return null;
+        }
+
         /// <summary>Jede Seite als PNG speichern, dann beenden.</summary>
         internal static async void Shoot(MainWindow w)
         {
             var root = w.Root;
             root.Width = Width;
             root.Height = Height;
-            foreach (var tag in MainWindow.Tags.Distinct().Append("run"))
+            foreach (var tag in MainWindow.Tags.Distinct().Append("run").Append("rent").Append("order"))
             {
                 try
                 {
-                    w.Navigate(tag == "run" ? "cluster" : tag);
+                    w.Navigate(tag switch { "run" => "cluster", "rent" or "order" => "hetzner", _ => tag });
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
+                    if (tag == "rent") await Task.Delay(600);   // erst nach dem Layout ist die Höhe bekannt
+                    if (tag == "rent" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, sv.ScrollableHeight, null, true);
+                    if (tag == "order") (w.Page as Pages.HetznerPage)?.ShowOrderDemo();
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
                     var bmp = new RenderTargetBitmap();
-                    await bmp.RenderAsync(root, Width * 2, Height * 2);
+                    // Ein Dialog liegt über dem Fenster und muss für sich gerendert werden
+                    var popup = tag == "order" ? VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).FirstOrDefault()?.Child : null;
+                    if (tag == "order" && popup == null) throw new InvalidOperationException("Bestellfenster nicht offen");
+                    await bmp.RenderAsync(popup ?? root, Width * 2, Height * 2);
                     var px = (await bmp.GetPixelsAsync()).ToArray();
                     using var file = File.Create(Path.Combine(_dir, $"{tag}-{_theme}.png"));
                     var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());

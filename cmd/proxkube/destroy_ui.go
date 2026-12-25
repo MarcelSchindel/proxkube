@@ -542,6 +542,9 @@ func (d destroyUIModel) viewSummary() string {
 	sb.WriteByte('\n')
 	sb.WriteString(dBorderStyle.Render("  "+strings.Repeat("─", inner)) + "\n")
 	sb.WriteString("  " + dStatStyle.Render(fmt.Sprintf("Completed: %d   Warnings: %d", okCount, failCount)) + "\n")
+	if note := hetznerCostNote(d.cfg); note != "" {
+		sb.WriteString("  " + dWarnStyle.Render(note) + "\n")
+	}
 	sb.WriteByte('\n')
 	sb.WriteString("  " + dHintStyle.Render("q / esc  back to menu") + "\n")
 

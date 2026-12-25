@@ -111,8 +111,10 @@ namespace ProxkubeDesktop.Pages
         async void Destroy()
         {
             if (ClusterName.Length == 0) { AppState.Toast("Erst die Übersicht laden (Clustername unbekannt).", InfoBarSeverity.Warning); return; }
+            var server = File.Exists(AppState.Cfg.ActiveConfig) ? Pk.ReadEnv(AppState.Cfg.ActiveConfig).GetValueOrDefault("HETZNER_SERVER_NUMBER", "") : "";
             if (!await Confirm("Cluster löschen",
-                    $"Cluster \"{ClusterName}\" vollständig löschen: alle VMs, DNS-Einträge, Tailscale-Geräte und die kubeconfig.",
+                    $"Cluster \"{ClusterName}\" vollständig löschen: alle VMs, DNS-Einträge, Tailscale-Geräte und die kubeconfig." +
+                    (server.Length > 0 ? $"\n\nDer Hetzner-Server #{server} läuft danach weiter und kostet Geld, bis du ihn in Robot kündigst." : ""),
                     "Endgültig löschen", ClusterName)) return;
             // proxkube destroy fragt den Clusternamen auf stdin ab
             RunSteps("Cluster löschen", new List<Step> { Pk.JobStep("Cluster löschen", "destroy", "destroy", ClusterName) });

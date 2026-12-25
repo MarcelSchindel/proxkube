@@ -53,7 +53,8 @@ namespace ProxkubeDesktop.Pages
                     Act("Schlüssel erzeugen", "", CreateKey),
                     Ui.Btn("Schlüssel hinterlegen (Passwort)", "", (_, _) => CopyKey(), tip: "Öffnet ein Terminal und fragt einmal nach dem root-Passwort"),
                     Act("Verbindung testen", "", TestConnection, accent: true)),
-                _connState));
+                _connState,
+                Ui.Btn("Noch keinen eigenen Server? Einen bei Hetzner nutzen", "\uE753", (_, _) => AppState.Window?.Navigate("hetzner"))));
 
             Add(Ui.Card("2 · Host prüfen", "Liest RAM, Kerne, Speicher, Netz und die vorhandenen VMs/Container – daraus kommt der Größenvorschlag.",
                 Act("Host analysieren", "", Analyze, accent: true), _hostInfo));
@@ -336,6 +337,7 @@ namespace ProxkubeDesktop.Pages
         {
             if (!AppState.Cfg.Ready || !AppState.Cfg.SetupDone) { AppState.Toast("Erst Schritt 1: Verbindung zum Host.", InfoBarSeverity.Warning); return; }
             if (_facts == null) { AppState.Toast("Erst Schritt 2: Host analysieren.", InfoBarSeverity.Warning); return; }
+            if (_facts.BridgeCidr.Length == 0) { AppState.Toast("Auf diesem Host fehlt die Netzwerkbrücke vmbr0. Für einen Hetzner-Server die Seite „Hetzner“ verwenden.", InfoBarSeverity.Warning); return; }
             var name = _name.Text.Trim().ToLowerInvariant();
             if (!Pk.SafeName(name) || name.Contains('.') || name == PlaygroundName) { AppState.Toast("Name nur aus Kleinbuchstaben, Ziffern und - (nicht „spielwiese“).", InfoBarSeverity.Warning); return; }
             var path = Path.Combine(Config.ClustersDir, name + ".env");
@@ -437,7 +439,7 @@ namespace ProxkubeDesktop.Pages
         void Switch(string path)
         {
             if (AppState.Main.Busy) { AppState.Toast("Erst die laufende Aktion abwarten.", InfoBarSeverity.Warning); return; }
-            AppState.Cfg.ActiveConfig = path;
+            AppState.UseCluster(path);
             AppState.SaveConfig();
             AppState.RefreshSnapshot();
             AppState.Toast("Aktiver Cluster: " + Path.GetFileNameWithoutExtension(path), InfoBarSeverity.Success);
@@ -447,6 +449,7 @@ namespace ProxkubeDesktop.Pages
         async void CreatePlayground()
         {
             if (_facts == null || _facts.UsableMiB < PgMemory) { UpdatePlayground(); return; }
+            if (_facts.BridgeCidr.Length == 0) { AppState.Toast("Auf diesem Host fehlt die Netzwerkbrücke vmbr0. Für einen Hetzner-Server die Seite „Hetzner“ verwenden.", InfoBarSeverity.Warning); return; }
             var ip = _facts.FreeIp(220, 239);
             if (!await Confirm("Spielwiese anlegen",
                     $"Ein Test-Cluster mit 1 Node (2 vCPU, {PgMemory / 1024} GB RAM, 30 GB Platte){(ip.Length > 0 ? ", IP " + ip : "")} – ohne Domain, ohne DNS-Einträge.\n\n" +
@@ -472,7 +475,7 @@ namespace ProxkubeDesktop.Pages
             var real = RealCluster;
             if (string.Equals(AppState.Cfg.ActiveConfig, PlaygroundEnv, StringComparison.OrdinalIgnoreCase) && real.Length > 0)
             {
-                AppState.Cfg.ActiveConfig = real;
+                AppState.UseCluster(real);
                 AppState.SaveConfig();
             }
             // proxkube destroy fragt den Clusternamen auf stdin ab

@@ -258,7 +258,7 @@ namespace ProxkubeDesktop.Pages
         {
             if (string.Equals(path, AppState.Cfg.ActiveConfig, StringComparison.OrdinalIgnoreCase)) return;
             if (AppState.Main.Busy) { AppState.Toast("Erst die laufende Aktion abwarten.", InfoBarSeverity.Warning); return; }
-            AppState.Cfg.ActiveConfig = path;
+            AppState.UseCluster(path);
             AppState.SaveConfig();
             AppState.Toast("Aktiver Cluster: " + System.IO.Path.GetFileNameWithoutExtension(path), InfoBarSeverity.Success);
             AppState.RefreshSnapshot();
