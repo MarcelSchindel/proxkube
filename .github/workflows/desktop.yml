@@ -191,13 +191,6 @@ jobs:
             if (-not (Test-Path (Join-Path $dir "vms-*.png"))) { throw "Screenshots unvollständig (Exitcode $($p.ExitCode)): $v" }
           }
 
-      - name: TEMP
-        if: github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          cd out/screenshots && git init -q && git add . && git -c user.name=ci -c user.email=ci@localhost commit -qm s
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-screenshots
-
       - uses: actions/upload-artifact@v7.0.2
         if: github.event_name == 'pull_request'
         with:

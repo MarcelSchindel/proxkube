@@ -411,7 +411,7 @@ namespace ProxkubeDesktop.Pages
                     set = v => pb.Password = v;
                     break;
                 default:
-                    var tb = new TextBox { PlaceholderText = def.Length > 0 ? def : "leer = Vorgabe", VerticalAlignment = VerticalAlignment.Center };
+                    var tb = new TextBox { PlaceholderText = def.Length > 0 ? def : "nicht gesetzt", VerticalAlignment = VerticalAlignment.Center };
                     // bei jeder Eingabe in den Text schreiben – so erfasst auch Strg+S den gerade getippten Wert
                     tb.TextChanged += (_, _) => Write(f.Key, tb.Text.Trim());
                     control = tb;
