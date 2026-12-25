@@ -39,7 +39,7 @@ namespace ProxkubeDesktop.Pages
 
             var ns = _detailNs;
             var pods = groups[ns];
-            var addons = Installed.Where(a => a.Namespace == ns).ToList();
+            var addons = Running().Where(a => a.Namespace == ns).ToList();
             _body.Children.Add(DetailHead(ns, pods, addons));
             _body.Children.Add(BuildCard(ns, pods));
 
@@ -59,7 +59,8 @@ namespace ProxkubeDesktop.Pages
                     try { Tools.OpenUrl(await Task.Run(() => WebUi.Start(web.Name, web.Namespace))); }
                     catch (Exception ex) { AppState.Toast($"{web.Label}: {ex.Message}", InfoBarSeverity.Error); }
                 }, true));
-            if (addons.Count > 0) buttons.Add(Ui.Btn("Zu den Add-ons", "\uE71D", (_, _) => AppState.Window?.Navigate("addons")));
+            if (addons.Count > 0 && AppNames.ContainsKey(ns)) buttons.Add(Ui.Btn("Zu den Apps", "\uE71D", (_, _) => AppState.Window?.Navigate("apps")));
+            else if (addons.Count > 0) buttons.Add(Ui.Btn("Zu den Add-ons", "\uE71D", (_, _) => AppState.Window?.Navigate("addons")));
             var state = PodsState(pods);
             var head = Header(AppIcons.Tile(IconOf(ns), 44), NsTitle(ns), "Namespace " + ns, state, pods.Count == 0 ? "keine Pods" : $"{pods.Count(p => p.State == "ok")}/{pods.Count} Pods bereit");
             return Ui.Card(null, null, buttons.Count > 0 ? new UIElement[] { head, Ui.Row(buttons.ToArray()) } : new UIElement[] { head });
@@ -167,7 +168,11 @@ namespace ProxkubeDesktop.Pages
                 var what = d.Addon.Length > 0 ? other ? NodeLabel(storage) : AddonLabel(d.Addon) : "Einstellung " + d.Env;
                 needs.Children.Add(Rows.Line(ok ? "ok" : d.Hard ? "err" : "warn", what, ok ? "vorhanden" : d.Hard ? "fehlt" : "empfohlen", Lang.FromEngine(d.Reason)));
             }
-            foreach (var d in FindDeps(Installed).Where(d => addons.Any(a => a.Name == d.To) && !addons.Any(a => a.Name == d.From)).OrderBy(d => AddonLabel(d.From)))
+            var all = FindDeps(Running());
+            // im Cluster gesehen, aber nicht vorgesehen: etwa das Volume einer App aus dem Katalog
+            foreach (var d in all.Where(d => d.Live && d.Reasons.Count == 0 && addons.Any(a => a.Name == d.From)))
+                needs.Children.Add(Rows.Line("ok", NodeLabel(d.To), "vorhanden", string.Join(", ", d.Kinds)));
+            foreach (var d in all.Where(d => addons.Any(a => a.Name == d.To) && !addons.Any(a => a.Name == d.From)).OrderBy(d => AddonLabel(d.From)))
                 usedBy.Children.Add(Rows.Line(d.Live ? "ok" : "acc", AddonLabel(d.From), "", string.Join(", ", d.Kinds)));
             if (needs.Children.Count == 0) needs.Children.Add(Ui.Hint("Kein anderes Add-on."));
             if (usedBy.Children.Count == 0) usedBy.Children.Add(Ui.Hint("Von keinem anderen Add-on."));

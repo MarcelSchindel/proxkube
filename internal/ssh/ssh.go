@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -130,6 +131,17 @@ func VMStream(ctx context.Context, cfg core.Config, ip, remoteCommand string, on
 	}
 	r.Close()
 	return <-doneCh
+}
+
+// Upload runs remoteCommand on a VM with content as its standard input. A file
+// does not fit into the command itself: its length is limited.
+func Upload(cfg core.Config, ip, remoteCommand string, content io.Reader) error {
+	cmd := exec.Command("ssh", append(VMOptions(cfg, ip), remoteCommand)...)
+	cmd.Stdin = content
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%s: %w: %s", ip, err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // Pipe streams the output of fromCmd on one VM into toCmd on another one. The

@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
+
+	"github.com/MarcelSchindel/proxkube/internal/core"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -679,7 +682,7 @@ func (h homelabUIModel) viewSummary() string {
 
 	if h.clusterInstallDone && !h.clusterInstallFailed {
 		lines = append(lines, row(""))
-		lines = append(lines, row("  "+st(clrGray, false, "export KUBECONFIG=")+st(clrAccent, true, h.cfg.KubeconfigPath)))
+		lines = append(lines, row("  "+st(clrAccent, true, core.KubeconfigCommand(runtime.GOOS, h.cfg.KubeconfigPath))))
 	}
 
 	lines = renderSummaryServices(lines, h.items, h.cfg, row, st)

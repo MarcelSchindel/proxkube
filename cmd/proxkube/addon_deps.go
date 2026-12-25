@@ -90,7 +90,7 @@ func addonDeps(name string, cfg runtimeConfig) []addonDep {
 	case "velero":
 		return []addonDep{
 			// At least one backend must be configured.
-			{EnvKey: "VELERO_S3_URL", Reason: "S3-compatible backup target (or set VELERO_BACKEND=pbs for Proxmox Backup Server)", Severity: depHard},
+			{EnvKey: "VELERO_S3_ACCESS_KEY", Reason: "S3-compatible backup target (or set VELERO_BACKEND=pbs for Proxmox Backup Server)", Severity: depHard},
 		}
 
 	// ── tailscale ──────────────────────────────────────────────────────────
@@ -250,12 +250,12 @@ func evalCombinedDep(cfg runtimeConfig, d addonDep, installed map[string]bool) (
 // evalEnvDep checks a dep that requires only an env key. Includes the special
 // case for velero where VELERO_BACKEND=pbs is an accepted alternative.
 func evalEnvDep(cfg runtimeConfig, d addonDep) (missing bool, label string) {
-	if d.EnvKey == "VELERO_S3_URL" {
+	if d.EnvKey == "VELERO_S3_ACCESS_KEY" {
+		label = "env: VELERO_S3_ACCESS_KEY + VELERO_S3_SECRET_KEY"
 		if strings.TrimSpace(envString(cfg, "VELERO_BACKEND")) == "pbs" {
-			return false, "env: " + d.EnvKey
+			return false, label
 		}
-		missing = strings.TrimSpace(envString(cfg, "VELERO_S3_URL")) == ""
-		return missing, "env: " + d.EnvKey
+		return strings.TrimSpace(envString(cfg, "VELERO_S3_ACCESS_KEY")) == "" || strings.TrimSpace(envString(cfg, "VELERO_S3_SECRET_KEY")) == "", label
 	}
 	missing = strings.TrimSpace(envString(cfg, d.EnvKey)) == ""
 	return missing, "env: " + d.EnvKey

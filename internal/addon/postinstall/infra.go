@@ -547,60 +547,6 @@ func LonghornPostInstall(deps *Deps, cfg core.Config) error {
 	})
 }
 
-// ── velero ────────────────────────────────────────────────────────────────────
-
-// VeleroPostInstall sets up PBS-backed MinIO when configured.
-func VeleroPostInstall(cfg core.Config) error {
-	backend := strings.ToLower(strings.TrimSpace(envString(cfg, "VELERO_BACKEND")))
-	if backend != "pbs" {
-		return nil
-	}
-
-	nfsServer := strings.TrimSpace(envString(cfg, "VELERO_PBS_NFS_SERVER"))
-	if nfsServer == "" {
-		nfsServer = strings.TrimSpace(envString(cfg, "PROXMOX_HOST"))
-	}
-	nfsPath := strings.TrimSpace(envString(cfg, "VELERO_PBS_NFS_PATH"))
-	size := strings.TrimSpace(envString(cfg, "VELERO_PBS_SIZE"))
-	if size == "" {
-		size = "100Gi"
-	}
-	if nfsServer == "" || nfsPath == "" {
-		fmt.Println("  velero: VELERO_PBS_NFS_SERVER / VELERO_PBS_NFS_PATH not set, skipping PBS PV")
-		return nil
-	}
-
-	fmt.Println("  velero: applying PBS PersistentVolume + PVC")
-	if err := manifestApply(cfg, manifest.VeleroPBSPVC, manifest.VeleroPBSVars{
-		Size:      size,
-		NFSServer: nfsServer,
-		NFSPath:   nfsPath,
-	}); err != nil {
-		return fmt.Errorf("velero: pbs pv/pvc: %w", err)
-	}
-
-	// keep the MinIO credentials across re-installs (stored in velero/minio-credentials)
-	rootUser := existingSecretValue(cfg, "velero", "minio-credentials", "root-user")
-	rootPass := existingSecretValue(cfg, "velero", "minio-credentials", "root-password")
-	if rootUser == "" || rootPass == "" {
-		rootUser, rootPass = randPass(16), randPass(32)
-	}
-	if err := createOrUpdateSecret(cfg, "velero", "minio-credentials",
-		map[string]string{"root-user": rootUser, "root-password": rootPass}); err != nil {
-		fmt.Printf("  velero: warn: store MinIO credentials: %v\n", err)
-	}
-	fmt.Println("  velero: applying in-cluster MinIO backed by PBS NFS mount")
-	if err := manifestApply(cfg, manifest.VeleroMinio, manifest.MinioVars{
-		RootUser:     rootUser,
-		RootPassword: rootPass,
-	}); err != nil {
-		return fmt.Errorf("velero: minio: %w", err)
-	}
-	fmt.Println("  velero: MinIO credentials stored in Secret velero/minio-credentials")
-	fmt.Println("  velero: configure Velero to use S3 endpoint http://minio.velero.svc.cluster.local:9000")
-	return nil
-}
-
 // ── hubble-ui ─────────────────────────────────────────────────────────────────
 
 // RunHubbleUIInstall enables Hubble UI and creates an Ingress.

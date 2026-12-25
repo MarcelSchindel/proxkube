@@ -3,8 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"time"
+
+	"github.com/MarcelSchindel/proxkube/internal/core"
 
 	"github.com/MarcelSchindel/proxkube/internal/install"
 	tea "github.com/charmbracelet/bubbletea"
@@ -134,7 +137,7 @@ func (p *plainInstallReporter) StepFailed(name string, elapsed time.Duration, er
 func (p *plainInstallReporter) Done(statePath, kubeconfigPath string) {
 	fmt.Printf("✓ installer complete. state: %s\n", statePath)
 	if kubeconfigPath != "" {
-		fmt.Printf("\nexport KUBECONFIG=%s\n", kubeconfigPath)
+		fmt.Printf("\n%s\n", core.KubeconfigCommand(runtime.GOOS, kubeconfigPath))
 	}
 }
 func (p *plainInstallReporter) Close() {}

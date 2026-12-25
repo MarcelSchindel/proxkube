@@ -16,6 +16,7 @@ type secretsBuilt = secretspkg.Built
 func secretsDeps() secretspkg.Deps {
 	return secretspkg.Deps{
 		FetchAddonStatus: fetchAddonStatus,
+		Apps:             appLogins,
 	}
 }
 
@@ -36,6 +37,10 @@ type secretJSONRow struct {
 type secretJSONSection struct {
 	Title string          `json:"title"`
 	Rows  []secretJSONRow `json:"rows"`
+	// only for apps that are no addons: what is needed to open them
+	App     string `json:"app,omitempty"`
+	Service string `json:"service,omitempty"`
+	Port    int    `json:"port,omitempty"`
 }
 
 // runSecretsJSON prints all addon credentials in plaintext as JSON (for
@@ -45,6 +50,9 @@ func runSecretsJSON(cfg runtimeConfig) error {
 	out := make([]secretJSONSection, 0, len(sections))
 	for _, s := range sections {
 		js := secretJSONSection{Title: s.Title, Rows: []secretJSONRow{}}
+		if s.App != nil {
+			js.App, js.Service, js.Port = s.App.Name, s.App.Service, s.App.Port
+		}
 		for _, r := range s.Rows {
 			if r.Key == "" && r.Value == "" {
 				continue

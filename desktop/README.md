@@ -43,25 +43,27 @@ Die Ausgaben stehen in `%LOCALAPPDATA%\ProxkubeDesktop\jobs\*.log`.
 
 > **Netzwerk:** Da proxkube auf dem PC läuft, muss der PC Proxmox und die Cluster-VMs erreichen (SSH auf die VM-IPs,
 > Kubernetes-API auf Port 6443). Bei `DEPLOY_TARGET=onprem` (VMs im LAN) ist das automatisch der Fall. Beim Ziel `hetzner`
-> liegen die VMs in einem privaten Netz hinter dem Host – dann braucht der PC ein VPN/Tailscale in dieses Netz.
+> liegen die VMs in einem privaten Netz. Die App erreicht sie dann über den Host, ein VPN ist nicht nötig.
 
 ## Seiten
 
 | Seite | Was sie kann |
 |---|---|
-| **Übersicht** | Clustername, Ziel, CNI, Domain, proxkube-Version; Kacheln für Nodes, VMs, System-Pods, Add-ons; Listen der Nodes (mit CPU/RAM), Proxmox-VMs und kube-system-Pods; letzte Aktionen; Hinweise, wenn der Host nicht erreichbar ist oder die Konfiguration fehlt. Aktualisiert sich alle 60 s. Knöpfe für das **proxkube-TUI** (eigenes Fenster) und eine **Shell** auf dem Proxmox-Host |
-| **Cluster** | Installieren, neu installieren, `doctor`; Worker hinzufügen/entfernen, verwaiste VMs suchen/löschen; Upgrade-Vorabprüfung, Versionsstand, geführtes Upgrade (TUI); Cluster-Info, Diagramm; Cluster löschen (mit Eingabe des Clusternamens) |
-| **Add-ons** | Alle 27 Add-ons nach Kategorie mit Status, Chart und Namespace; installieren, aktualisieren (helm upgrade), entfernen; Freigabe öffentlich/Tailnet; Weboberfläche öffnen (`https://<prefix>.<CLOUDFLARE_DOMAIN>`); Logs |
-| **Apps** | Homelab-Apps mit einem Klick: Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home, Mealie, Vaultwarden – mit Volumes, generiertem Login, Adresse und Uptime-Kuma-Monitor; vorher RAM-Prüfung. Pakete (Homelab-Basis, Medien, Haushalt, Netzwerk, Entwickler). Eigene Container aus einem Image oder einer `docker-compose.yml` |
-| **GitOps** | Status, Einrichten (preserve/force), Nur-prüfen; Sync-Verlauf/Rollback über das TUI |
-| **Wartung** | etcd-Snapshots (erstellen, auflisten, wiederherstellen), VM-Snapshots, automatische Backups (Cron für etcd und VMs mit Aufbewahrung), Zertifikate erneuern, Vault (Status, Entsiegeln, Auto-Unseal) |
-| **Diagnose** | Audit als Liste (PASS/WARN/FAIL nach Bereich), Health, Doctor, Sicherheitsüberblick, URLs prüfen, Ressourcen je VM, Secrets anzeigen |
-| **Logs** | Pod-Logs eines Add-ons live, mit Filter und Kopieren |
-| **Einrichtung** | Assistent vom leeren Proxmox zum Cluster: verbinden, Host analysieren (RAM, Speicher, Netz, vorhandene Gäste), passende Größe vorschlagen, Konfiguration + API-Token anlegen, installieren, Paket dazu. **Spielwiese**: zweiter kleiner Test-Cluster (nur wenn RAM frei ist), mit einem Klick wieder weg |
-| **Hochverfügbarkeit** | Assistent für einen Cluster über mehrere Proxmox-Hosts: Proxmox-Cluster erkennen (Hosts, RAM, Quorum, Speicher), optional ein Raspberry Pi/Mini-PC als dritte Stimme (QDevice + dritte Control-Plane), Verteilung planen (keine Mehrheit auf einem Host, zwei Load-Balancer mit keepalived, Worker gleichmäßig), für jeden Host „Was passiert, wenn er ausfällt?“, einrichten (Token, QDevice, Installation, Longhorn, MetalLB, Traefik ×2). Für den laufenden Cluster: Ausfallanalyse und **Ausfallprobe** (VMs eines Hosts hart abschalten, API prüfen, wieder starten) |
-| **Konfiguration** | Cluster anlegen (kommentierte Vorlage, Clustername, Host und SSH-Schlüssel schon eingetragen), `.env` bearbeiten (Sicherung beim Speichern), zwischen mehreren Clustern wechseln |
-| **Updates** | Neue Versionen der App – proxkube, kubectl und helm kommen mit; Versionen der mitgelieferten Werkzeuge |
-| **Einstellungen** | Proxmox-Host und Benutzer; SSH-Schlüssel erzeugen und per Passwort oder Proxmox-Shell hinterlegen (wird auch in die aktive `.env` übernommen); Design und Sprache |
+| **Übersicht** | Nodes mit Auslastung und den Apps darauf, Zahlen zu VMs, Pods und Add-ons, Hetzner-Kosten, Proxmox-Hosts, letzte Aktionen, Probleme mit Lösungsvorschlag |
+| **Cluster** | Installieren und neu aufbauen, Kubernetes-Upgrade Node für Node, Worker hinzufügen und entfernen, VM-Größe, Cluster löschen (mit Eingabe des Namens) |
+| **Architektur** | Welche App auf welchem Server läuft, was voneinander abhängt, und jede App im Detail: Adresse → Pods → Daten |
+| **Add-ons** | Alle 29 Add-ons mit Status: installieren, aktualisieren, entfernen, eigene Helm-Werte, öffentlich oder nur im Tailnet, Weboberfläche öffnen |
+| **Apps** | Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home, Mealie … mit Volumes, Login, Adresse und Überwachung. Fertige Pakete und eigene Container aus einem Image oder einer `docker-compose.yml` |
+| **GitOps** | Gitea und Argo CD einrichten, Stand jeder App, Rückkehr zu einem früheren Stand |
+| **Zugänge** | Adressen, Benutzer und Passwörter aller Apps und Add-ons |
+| **Zustand** | „Alles prüfen“ mit Lösungsvorschlägen, Zertifikate, Speicherplatz, Ausfallsicherheit mit Ausfalltest, Add-on-Updates, Sicherheits-Scan |
+| **Sicherung** | Zeitpläne, Cluster-Zustand (etcd) sichern, testen und zurücksetzen, VM-Snapshots, Wartungsfenster, Velero-Test, Vault |
+| **Logs** | Logs eines Add-ons live, mit Filter |
+| **Einrichtung** | Vom leeren Proxmox, von mehreren Hosts oder von gemieteten Hetzner-Servern zum Cluster. **Spielwiese**: ein zweiter kleiner Test-Cluster |
+| **Hetzner** | Laufende Kosten, automatische Kündigung, Bestellungen, Zustand der Server |
+| **Konfiguration** | Alle Einstellungen mit Erklärung, mehrere Cluster, ältere Stände |
+| **Updates** | Neue Versionen der App. proxkube, kubectl und helm kommen mit |
+| **Einstellungen** | Verbindung zu Proxmox, SSH-Schlüssel, Benachrichtigungen, Design und Sprache |
 
 **Strg+K** öffnet die Befehlspalette.
 
@@ -108,5 +110,5 @@ Alternativ `ProxkubeDesktop\ProxkubeDesktop.csproj` in Visual Studio öffnen, Pl
 
 `.github/workflows/desktop.yml` baut bei jedem Push, der `desktop/` oder den Go-Code ändert, auf `windows-latest`
 (inklusive Engine). Auf `main` entsteht ein
-Release `desktop-v<version.txt>.<Lauf>` mit `ProxkubeDesktop-Setup.exe` (Inno Setup, in CI still installiert und deinstalliert), `ProxkubeDesktop.zip` und den winget-Manifesten; die App findet es über die GitHub-API und bietet das
+Release `desktop-v<version.txt>.<Commits auf main>` mit `ProxkubeDesktop-Setup.exe` (Inno Setup, in CI still installiert und deinstalliert), `ProxkubeDesktop.zip` und den winget-Manifesten; die App findet es über die GitHub-API und bietet das
 Update an. Das bestehende Release `latest` (proxkube-Binary) bleibt davon unberührt.

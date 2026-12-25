@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
 // exportClusterSnapshot creates a fresh etcd snapshot on the control-plane,
@@ -79,12 +81,6 @@ func importClusterSnapshot(cfg runtimeConfig, localPath string, onLine func(stri
 		return fmt.Errorf("file %s is empty", localPath)
 	}
 
-	onLine(fmt.Sprintf("→ Reading %s (%d bytes)…", localPath, stat.Size()))
-	data, err := os.ReadFile(localPath)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", localPath, err)
-	}
-
 	snapName := filepath.Base(localPath)
 	if !strings.HasSuffix(snapName, ".db") {
 		snapName += ".db"
@@ -92,15 +88,13 @@ func importClusterSnapshot(cfg runtimeConfig, localPath string, onLine func(stri
 	remotePath := path.Join(dir, snapName)
 
 	onLine(fmt.Sprintf("→ Uploading to %s on %s…", remotePath, cp1))
-	b64data := base64.StdEncoding.EncodeToString(data)
-	uploadCmd := fmt.Sprintf(
-		"sudo mkdir -p %s && echo %s | base64 -d | sudo tee %s >/dev/null && sudo chmod 600 %s",
-		shellEscape(dir),
-		shellEscape(b64data),
-		shellEscape(remotePath),
-		shellEscape(remotePath),
-	)
-	if _, err := vmSSH(cfg, cp1, uploadCmd); err != nil {
+	file, err := os.Open(localPath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	uploadCmd := fmt.Sprintf("sudo mkdir -p %[1]s && sudo tee %[2]s >/dev/null && sudo chmod 600 %[2]s", shellEscape(dir), shellEscape(remotePath))
+	if err := sshpkg.Upload(cfg, cp1, uploadCmd, file); err != nil {
 		return fmt.Errorf("upload snapshot: %w", err)
 	}
 	onLine(fmt.Sprintf("  ✓ Uploaded %s", snapName))

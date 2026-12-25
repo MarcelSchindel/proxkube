@@ -19,3 +19,12 @@ func TestBashCommand(t *testing.T) {
 		t.Errorf("out = %q, err = %v", out, err)
 	}
 }
+
+func TestKubeconfigCommand(t *testing.T) {
+	if got := KubeconfigCommand("windows", `C:\Users\me/.kube/config`); got != `$env:KUBECONFIG = "C:\Users\me\.kube\config"` {
+		t.Error(got)
+	}
+	if got := KubeconfigCommand("linux", "/home/me/.kube/config"); got != "export KUBECONFIG=/home/me/.kube/config" {
+		t.Error(got)
+	}
+}

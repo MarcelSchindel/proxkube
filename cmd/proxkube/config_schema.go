@@ -211,7 +211,6 @@ var configGroups = []cfgGroup{
 		Fields: []cfgFieldDef{
 			{Key: "ADDON_LONGHORN", Type: cfgBool, Label: "Enable Longhorn", Desc: "Distributed replicated block storage (recommended for HA)"},
 			{Key: "LONGHORN_REPLICA_COUNT", Type: cfgString, Label: "Replica count", Desc: "Replicas per volume — set to worker count for full HA"},
-			{Key: "LONGHORN_DEFAULT_CLASS", Type: cfgBool, Label: "Default StorageClass", Desc: "Set Longhorn as the cluster default StorageClass"},
 		},
 	},
 	{
@@ -231,7 +230,6 @@ var configGroups = []cfgGroup{
 		Title: "ARGOCD",
 		Fields: []cfgFieldDef{
 			{Key: "ADDON_ARGOCD", Type: cfgBool, Label: "Enable ArgoCD", Desc: "GitOps continuous delivery"},
-			{Key: "ARGOCD_VERSION", Type: cfgString, Label: "ArgoCD version", Desc: "e.g. v3.3.6 — empty = stable default"},
 		},
 	},
 	{
@@ -274,8 +272,6 @@ var configGroups = []cfgGroup{
 		Title: "GITOPS",
 		Fields: []cfgFieldDef{
 			{Key: "GITOPS_ENFORCE", Type: cfgBool, Label: "Enforce GitOps mode", Desc: "Lock all addon mutations to Git (requires Gitea + ArgoCD)"},
-			{Key: "GITOPS_REPO_URL", Type: cfgString, Label: "Repo URL", Desc: "Gitea repo URL for cluster state"},
-			{Key: "GITOPS_BRANCH", Type: cfgString, Label: "Branch", Desc: "Branch to sync from (default: main)"},
 			{Key: "GITOPS_ARGO_GIT_URL_MODE", Type: cfgSelect, Label: "ArgoCD Git URL mode", Desc: "internal = cluster-internal Gitea; public = external Gitea URL", Options: []string{"internal", "public"}},
 			{Key: "GITEA_URL", Type: cfgString, Label: "Gitea URL override", Desc: "Override auto-detected Gitea API base URL"},
 			{Key: "GITEA_ROOT_URL", Type: cfgString, Label: "Gitea root URL override", Desc: "Alternative Gitea endpoint (e.g. external ingress URL)"},
@@ -332,7 +328,6 @@ var configGroups = []cfgGroup{
 			{Key: "VELERO_S3_REGION", Type: cfgString, Label: "S3 Region", Desc: "AWS region or arbitrary string for MinIO"},
 			{Key: "VELERO_S3_ACCESS_KEY", Type: cfgString, Label: "S3 Access Key", Desc: "S3 access key ID"},
 			{Key: "VELERO_S3_SECRET_KEY", Type: cfgPassword, Label: "S3 Secret Key", Desc: "S3 secret access key"},
-			{Key: "VELERO_PBS_DATASTORE", Type: cfgString, Label: "PBS Datastore", Desc: "PBS datastore name (must exist in PBS)"},
 			{Key: "VELERO_PBS_SIZE", Type: cfgString, Label: "PBS PVC size", Desc: "PV/PVC size for PBS mount (e.g. 100Gi)"},
 			{Key: "VELERO_PBS_NFS_SERVER", Type: cfgString, Label: "PBS NFS server", Desc: "Proxmox host IP (auto-set in pbs mode)"},
 			{Key: "VELERO_PBS_NFS_PATH", Type: cfgString, Label: "PBS NFS path", Desc: "NFS export path"},

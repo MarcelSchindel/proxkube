@@ -260,13 +260,6 @@ func RunInit(cfg core.Config, va Args, proxkubeVersion string) error {
 	}
 
 	fmt.Println("\n✓ Vault initialized.")
-	fmt.Println("\n── UNSEAL KEYS (store these SECURELY offline too) ──")
-	for i, k := range res.UnsealKeysB64 {
-		fmt.Printf("  [%d] %s\n", i+1, k)
-	}
-	fmt.Printf("\nRoot Token: %s\n", res.RootToken)
-	fmt.Println(strings.Repeat("─", 60))
-
 	// Persist keys + token in a K8s Secret so auto-unseal and 'vault unseal'
 	// can read them without the operator re-typing anything.  etcd encryption
 	// at rest is the security boundary.
@@ -275,7 +268,9 @@ func RunInit(cfg core.Config, va Args, proxkubeVersion string) error {
 	}
 	fmt.Printf("\n• Stored in K8s Secret vault/%s (protected by etcd encryption-at-rest)\n", UnsealSecretName)
 
-	if va.ExportPath != "" {
+	if va.ExportPath == "" {
+		fmt.Println("• Save the unseal keys and the root token offline too: proxkube vault export --export <file>")
+	} else {
 		if err := ExportKeysJSON(res, va.ExportPath); err != nil {
 			return fmt.Errorf("export: %w", err)
 		}

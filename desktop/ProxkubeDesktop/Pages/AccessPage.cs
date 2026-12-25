@@ -37,7 +37,7 @@ namespace ProxkubeDesktop.Pages
                 Children =
                 {
                     Ui.Title("Zugänge"),
-                    Ui.Subtitle("Alle Oberflächen deiner Add-ons mit Adresse und Login. „Öffnen“ klappt auch ohne Domain (Portweiterleitung)."),
+                    Ui.Subtitle("Alle Oberflächen deiner Apps und Add-ons mit Adresse und Login. „Öffnen“ klappt auch ohne Domain (Portweiterleitung)."),
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 6, 0, 0), Children = { reload, _ring, _state } },
                 },
             };
@@ -48,7 +48,7 @@ namespace ProxkubeDesktop.Pages
 
         public void Shown()
         {
-            if (DateTime.Now - _loaded > TimeSpan.FromMinutes(10)) Load();
+            if (DateTime.Now - _loaded > TimeSpan.FromMinutes(1)) Load();
         }
 
         public void Hidden() { }
@@ -69,7 +69,8 @@ namespace ProxkubeDesktop.Pages
                 foreach (var sec in doc.RootElement.GetProperty("sections").EnumerateArray())
                     _list.Children.Add(Section(sec.GetProperty("title").GetString() ?? "",
                         sec.GetProperty("rows").EnumerateArray().Select(r => (Key: S(r, "key"), Value: S(r, "value"),
-                            Cmd: r.TryGetProperty("cmd", out var c) && c.ValueKind == JsonValueKind.True)).ToList()));
+                            Cmd: r.TryGetProperty("cmd", out var c) && c.ValueKind == JsonValueKind.True)).ToList(),
+                        S(sec, "app"), S(sec, "service"), sec.TryGetProperty("port", out var port) && port.TryGetInt32(out var n) ? n : 0));
                 if (_list.Children.Count == 0) _list.Children.Add(Ui.Hint("Keine Zugänge – noch keine Add-ons mit Oberfläche installiert."));
                 _loaded = DateTime.Now;
                 _state.Text = $"Stand {DateTime.Now:HH:mm} · nur angezeigt, nicht gespeichert.";
@@ -90,16 +91,16 @@ namespace ProxkubeDesktop.Pages
         static bool Secret(string key) =>
             new[] { "pass", "token", "secret", "key", "kennwort" }.Any(k => key.Contains(k, StringComparison.OrdinalIgnoreCase));
 
-        UIElement Section(string title, List<(string Key, string Value, bool Cmd)> rows)
+        UIElement Section(string title, List<(string Key, string Value, bool Cmd)> rows, string app, string service, int port)
         {
             var body = new StackPanel { Spacing = 6 };
             foreach (var (key, value, cmd) in rows)
             {
                 var hidden = Secret(key) && value.Length > 0 && !value.StartsWith("<");
-                body.Children.Add(Rows.Credential(title, key, value, hidden, cmd));
+                body.Children.Add(Rows.Credential(title, Lang.FromEngine(key), value == "<not available>" ? "nicht verfügbar" : Lang.FromEngine(value), hidden, cmd));
             }
 
-            var addon = TitleToAddon.FirstOrDefault(t => title.Contains(t.match, StringComparison.OrdinalIgnoreCase)).addon;
+            var addon = app.Length > 0 ? null : TitleToAddon.FirstOrDefault(t => title.Contains(t.match, StringComparison.OrdinalIgnoreCase)).addon;
             if (addon != null && WebUi.HasUi(addon))
             {
                 var ns = AppState.Snapshot?.Addons.FirstOrDefault(a => a.Name == addon)?.Namespace ?? "";
@@ -110,8 +111,18 @@ namespace ProxkubeDesktop.Pages
                     catch (Exception ex) { AppState.Toast($"{title}: {ex.Message}", InfoBarSeverity.Error); }
                 }, true));
             }
+            if (service.Length > 0)
+                body.Children.Add(Ui.Btn("Öffnen", "\uE8A7", async (_, _) =>
+                {
+                    AppState.Toast($"{title}: Verbindung wird aufgebaut …", InfoBarSeverity.Informational);
+                    try { Tools.OpenUrl(await Task.Run(() => WebUi.StartService(app, service, port))); }
+                    catch (Exception ex) { AppState.Toast($"{title}: {ex.Message}", InfoBarSeverity.Error); }
+                }, true));
             if (addon == "mobile") body.Children.Add(Ui.Btn("QR-Code fürs iPhone", "\uED14", (_, _) => MobileQr.Show(XamlRoot)));
-            return Ui.Card(title, null, body);
+            var icon = app.Length > 0 ? app : addon;
+            if (icon == null || !AppIcons.Has(icon)) return Ui.Card(title, null, body);
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { AppIcons.Tile(icon, 32), new TextBlock { Text = title, Style = Ui.St("CardTitle"), Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center } } };
+            return Ui.Card(null, null, head, body);
         }
     }
 }

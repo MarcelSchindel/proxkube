@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 	"github.com/MarcelSchindel/proxkube/internal/apps"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
+	secretspkg "github.com/MarcelSchindel/proxkube/internal/observability/secrets"
 )
 
 // app_cmd.go — `proxkube app …`: the homelab app catalog (Jellyfin, Immich,
@@ -409,6 +411,35 @@ func readAppSecrets(cfg runtimeConfig, name string) map[string]string {
 		}
 	}
 	return vals
+}
+
+// appLogins returns how to get into each installed app.
+func appLogins(cfg runtimeConfig) []secretspkg.App {
+	client, err := newKubernetesClient(cfg)
+	if err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	installed := installedApps(ctx, client)
+	out := make([]secretspkg.App, 0, len(installed))
+	for name, a := range installed {
+		if a.Addon {
+			continue
+		}
+		l := secretspkg.App{Name: name, Label: a.Label, Service: a.Web, Port: a.WebPort}
+		if strings.Contains(a.Login, "{") {
+			vals := readAppSecrets(cfg, name)
+			if l.User, l.Password = apps.Credentials(a, vals); l.Password == "" {
+				l.Login = apps.LoginText(a, vals)
+			}
+		} else {
+			l.Login = a.Login
+		}
+		out = append(out, l)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Label < out[j].Label })
+	return out
 }
 
 // ── login / remove ────────────────────────────────────────────────────────────

@@ -376,8 +376,8 @@ namespace ProxkubeDesktop
             {
                 new("Übersicht", "Seite", "", () => Navigate("dash")),
                 new("Cluster", "Seite · Kubernetes-Version, Nodes, VM-Größe", "", () => Navigate("cluster")),
-                new("Architektur", "Seite · Live-Diagramm der laufenden Umgebung", "\uE9D2", () => Navigate("arch")),
-                new("Zugänge", "Seite · Adressen, Benutzer und Passwörter aller Add-ons", "\uE8D7", () => Navigate("access")),
+                new("Architektur", "Seite · welche App auf welchem Server läuft und was voneinander abhängt", "\uE9D2", () => Navigate("arch")),
+                new("Zugänge", "Seite · Adressen, Benutzer und Passwörter aller Apps und Add-ons", "\uE8D7", () => Navigate("access")),
                 new("Zustand", "Seite · Prüfung, Zertifikate, Speicherplatz, Ausfallsicherheit, Updates, Sicherheits-Scan", "\uE95E", () => Navigate("health")),
                 new("Add-ons", "Seite · installieren, aktualisieren, entfernen", "", () => Navigate("addons")),
                 new("Apps", "Seite · Jellyfin, Immich, Paperless, Nextcloud … · Pakete · eigene Container", "\uE71E", () => Navigate("apps")),
@@ -394,7 +394,7 @@ namespace ProxkubeDesktop
                 new("Status aktualisieren", "proxkube status + addon list", "", () => AppState.RefreshSnapshot()),
                 new("proxkube im Terminal", "Textoberfläche in eigenem Fenster", "", () => { if (AppState.EnsureReady()) Pk.OpenTui(); }),
                 new("Terminal auf dem Proxmox-Host", "SSH in eigenem Fenster", "", () => { if (AppState.EnsureHost()) Tools.OpenTerminal(AppState.Cfg, null, "Proxmox"); }),
-                new("etcd-Snapshot erstellen", "etcd-snap create", "", () => Quick("etcd-Snapshot erstellen", "etcd-snap create")),
+                new("Cluster-Zustand sichern", "etcd-snap create", "", () => Quick("Cluster-Zustand sichern", "etcd-snap create")),
                 new("Nach Updates suchen", "GitHub", "", () => CheckUpdates(true)),
             };
         }

@@ -222,8 +222,7 @@ type VaultwardenPVCVars struct {
 
 // MinioVars renders velero/minio.yaml.
 type MinioVars struct {
-	RootUser     string `manifest:"required"`
-	RootPassword string `manifest:"required"`
+	Bucket string
 }
 
 // VeleroPBSVars renders velero/pbs-pv-pvc.yaml.

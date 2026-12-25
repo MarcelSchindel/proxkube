@@ -28,7 +28,11 @@ func longhornPostInstall(cfg runtimeConfig) error {
 	return pi.LonghornPostInstall(buildPostInstallDeps(), cfg)
 }
 
+func veleroPreInstall(cfg runtimeConfig) error { return pi.VeleroPreInstall(cfg) }
+
 func veleroPostInstall(cfg runtimeConfig) error { return pi.VeleroPostInstall(cfg) }
+
+func veleroValuesYAML(cfg runtimeConfig) string { return pi.VeleroValuesYAML(cfg) }
 
 func runHubbleUIInstall(cfg runtimeConfig) error {
 	return pi.RunHubbleUIInstall(buildPostInstallDeps(), cfg)
