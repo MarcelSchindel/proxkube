@@ -1774,6 +1774,7 @@
  "„Noch keine Korrektur“ heißt: auch die neueste Paketversion hat die Lücke – ein Update hilft hier (noch) nicht.": "“No fix yet” means: even the newest package version has the vulnerability – an update does not help here (yet).",
  "„Nur noch über Git“ sperrt Installieren und Aktualisieren in der App, damit Cluster und Repository nicht auseinanderlaufen.": "“Only through Git” blocks installing and updating in the app, so that cluster and repository do not drift apart.",
  "„{0}“ als App „{1}“ bereitstellen?": "Deploy “{0}” as app “{1}”?",
+ "„{0}“ ist noch nicht fertig eingerichtet. Unter Einrichtung geht es weiter.": "“{0}” is not set up completely yet. Continue under Setup.",
  "• Longhorn mit gespiegelten Volumes\n": "• Longhorn with mirrored volumes\n",
  "• QDevice auf {0} (dritte Stimme für Proxmox)\n": "• QDevice on {0} (third vote for Proxmox)\n",
  "• {0} Control-Planes{1}, {2} Worker, 2 Load-Balancer mit VIP {3}\n": "• {0} control planes{1}, {2} workers, 2 load balancers with VIP {3}\n",
