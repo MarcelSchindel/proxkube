@@ -150,7 +150,7 @@ namespace ProxkubeDesktop.Core
             return new TextBlock
             {
                 FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = fail > 0 ? Res.Err : warn > 0 ? Res.Warn : Res.Ok,
-                Text = fail + warn == 0 ? $"✓ Alles in Ordnung ({all} Prüfungen)" : $"{fail} Fehler · {warn} Warnungen bei {all} Prüfungen",
+                Text = fail + warn == 0 ? $"✓ Alles in Ordnung ({all} Prüfungen)" : $"Fehler: {fail} · Warnungen: {warn} ({all} Prüfungen)",
             };
         }
     }

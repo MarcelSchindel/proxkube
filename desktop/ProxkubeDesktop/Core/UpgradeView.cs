@@ -120,7 +120,7 @@ namespace ProxkubeDesktop.Core
             if (line.Length == 0 || line.StartsWith("@@EXIT")) return;
             if (line.StartsWith(">>> ")) { _title.Text = line[4..]; return; }
             if (line.StartsWith("proxkube: ")) _error = Lang.FromEngine(line["proxkube: ".Length..]);
-            _ticker.Text = line.TrimStart('-', '→', ' ');
+            _ticker.Text = Lang.FromEngine(line.TrimStart('-', '→', ' '));
         }
 
         void Node(JsonElement e)
@@ -131,12 +131,10 @@ namespace ProxkubeDesktop.Core
             // die ersten 10 % gehören den Sicherungen davor
             var part = state switch { "kubeadm" => 0.05, "drain" => 0.45, "kubelet" => 0.65, "done" or "skipped" => 1, _ => 0 };
             if (state != "failed") Progress(0.1 + 0.9 * (HetznerApi.D(e, "idx") - 1 + part) / Math.Max(1, HetznerApi.D(e, "total")));
+            if (state is "kubeadm" or "drain" or "kubelet") _title.Text = $"{name} wird aktualisiert";
             switch (state)
             {
-                case "kubeadm":
-                    _title.Text = $"{name} wird aktualisiert";
-                    Busy(b, "Kubernetes-Werkzeuge werden aktualisiert");
-                    break;
+                case "kubeadm": Busy(b, "Kubernetes-Werkzeuge werden aktualisiert"); break;
                 case "drain": Busy(b, "Apps ziehen auf andere Nodes um"); break;
                 case "kubelet": Busy(b, "Node startet mit der neuen Version"); break;
                 case "done" or "skipped":

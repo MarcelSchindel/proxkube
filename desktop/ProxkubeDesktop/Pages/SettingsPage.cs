@@ -146,14 +146,14 @@ namespace ProxkubeDesktop.Pages
 
         static ToggleSwitch AutostartToggle()
         {
-            var t = new ToggleSwitch { Header = "Mit Windows starten (nur im Infobereich – für Benachrichtigungen und das Wartungsfenster)", IsOn = Installation.Autostart };
+            var t = new ToggleSwitch { OnContent = "An", OffContent = "Aus", Header = "Mit Windows starten (nur im Infobereich – für Benachrichtigungen und das Wartungsfenster)", IsOn = Installation.Autostart };
             t.Toggled += (_, _) => Installation.Autostart = t.IsOn;
             return t;
         }
 
         static ToggleSwitch Toggle(string text, Func<Config, bool> get, Action<Config, bool> set)
         {
-            var t = new ToggleSwitch { Header = text, IsOn = get(AppState.Cfg) };
+            var t = new ToggleSwitch { OnContent = "An", OffContent = "Aus", Header = text, IsOn = get(AppState.Cfg) };
             t.Toggled += (_, _) =>
             {
                 if (get(AppState.Cfg) == t.IsOn) return;

@@ -144,11 +144,13 @@ namespace ProxkubeDesktop.Pages
             {
                 var name = HetznerApi.S(s, "name");
                 if (!Pk.SafeName(name)) continue;
-                var when = $"{DateTimeOffset.FromUnixTimeSeconds((long)HetznerApi.D(s, "time")).LocalDateTime:dddd, dd.MM.yyyy HH:mm}";
-                _etcd.Children.Add(Item(when, $"{Gb((long)HetznerApi.D(s, "size"))} · {name}",
+                var when = $"{DateTimeOffset.FromUnixTimeSeconds((long)HetznerApi.D(s, "time")).LocalDateTime:dd.MM.yyyy HH:mm}";
+                var row = Item(when, Gb((long)HetznerApi.D(s, "size")),
                     Act("Testen", "\uE9D5", () => Run("Sicherung testen", $"etcd-snap verify {name}", refreshAfter: false)),
                     Act("Wiederherstellen …", "\uE777", () => RestoreEtcd(name, when)),
-                    Act("", "\uE74D", () => DeleteEtcd(name, when), tip: "Diese Sicherung löschen")));
+                    Act("", "\uE74D", () => DeleteEtcd(name, when), tip: "Diese Sicherung löschen"));
+                ToolTipService.SetToolTip(row, name);
+                _etcd.Children.Add(row);
             }
             if (_etcd.Children.Count == 0) _etcd.Children.Add(Ui.Hint("Noch keine Sicherung. „Jetzt sichern“ dauert nur ein paar Sekunden."));
         }
@@ -194,7 +196,7 @@ namespace ProxkubeDesktop.Pages
             foreach (var (name, s) in snaps.OrderByDescending(x => x.Value.time))
             {
                 if (!Pk.SafeName(name)) continue;
-                var when = $"{DateTimeOffset.FromUnixTimeSeconds(s.time).LocalDateTime:dddd, dd.MM.yyyy HH:mm}";
+                var when = $"{DateTimeOffset.FromUnixTimeSeconds(s.time).LocalDateTime:dd.MM.yyyy HH:mm}";
                 var part = s.count < total ? " · " + Lang.T($"nur {s.count} von {total} VMs") : "";
                 _vms.Children.Add(Item(when, name + part,
                     Act("Zurücksetzen …", "\uE777", () => Rollback(name, when)),

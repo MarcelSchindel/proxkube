@@ -10,10 +10,10 @@ namespace ProxkubeDesktop.Core
     public sealed class ScheduleEditor
     {
         public readonly ToggleSwitch On = new() { OnContent = "An", OffContent = "Aus", MinWidth = 0, VerticalAlignment = VerticalAlignment.Bottom };
-        readonly ComboBox _when = Ui.Combo("Wann", new[] { "Täglich" }.Concat(Maintenance.Days.Select(d => "Jeden " + d)).Append("Eigener Zeitplan"), 0, 170);
-        readonly NumberBox _hour = Ui.Number("Uhrzeit (Stunde)", 3, 0, 23, 140);
+        readonly ComboBox _when = Ui.Combo("Wann", new[] { "Täglich" }.Concat(Maintenance.Days.Select(d => "Jeden " + d)).Append("Eigener Zeitplan"), 0, 145);
+        readonly NumberBox _hour = Ui.Number("Stunde", 3, 0, 23, 115);
         readonly TextBox _cron = Ui.Input("Cron-Ausdruck", "", "0 3 * * *", 140);
-        readonly NumberBox _keep = Ui.Number("Behalten", 7, 1, 365, 120);
+        readonly NumberBox _keep = Ui.Number("Behalten", 7, 1, 365, 110);
         public readonly FlowPanel View;
 
         const int Custom = 8;
