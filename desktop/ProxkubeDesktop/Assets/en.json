@@ -933,6 +933,7 @@
  "Verbindung, Schalter, alle Cluster-Konfigurationen samt eigener Add-on-Werte und der SSH-Schlüssel in einer Datei – verschlüsselt mit einem Passwort, das du beim Import wieder brauchst.": "Connection, switches, all cluster configurations including your own add-on values, and the SSH key in one file – encrypted with a password you need again for the import.",
  "Verbunden": "Connected",
  "Verbunden · keine Konfiguration": "Connected · no configuration",
+ "Verbunden · {0} Nodes": "Connected · {0} nodes",
  "Vergleicht die installierten Helm-Charts mit der neuesten Version im Repository. Aktualisieren läuft mit Snapshot-Schutz.": "Compares the installed Helm charts with the newest version in the repository. Updating runs with snapshot protection.",
  "Verlauf der letzten {0} – lila: CPU, grün: RAM": "History of the last {0} – purple: CPU, green: RAM",
  "Version übernommen – mit „Speichern“ festschreiben (der jetzige Stand bleibt als Version erhalten).": "Version applied – commit it with “Save” (the current state is kept as a version).",
