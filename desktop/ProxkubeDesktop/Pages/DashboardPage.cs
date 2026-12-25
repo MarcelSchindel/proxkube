@@ -81,8 +81,8 @@ namespace ProxkubeDesktop.Pages
             _issuesCard.Visibility = Visibility.Collapsed;
             _costsCard = Ui.Card("Hetzner-Kosten", "Geschätzt, läuft live mit. Klick öffnet die Hetzner-Seite.", new HetznerCostView());
             _costsCard.Tapped += (_, _) => AppState.Window?.Navigate("hetzner");
-            _costsCard.Visibility = Visibility.Collapsed;
-            HetznerCosts.Changed += () => _costsCard.Visibility = HetznerCosts.Items.Any(i => !i.Ended) ? Visibility.Visible : Visibility.Collapsed;
+            HetznerCosts.Changed += ShowCosts;
+            ShowCosts();
             var page = new StackPanel { Spacing = 16, Padding = new Thickness(36, 28, 36, 28), Children = { hero, _warn, _issuesCard, _tiles, _costsCard, lists } };
             Content = new ScrollViewer { Content = Ui.Center(page), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -101,6 +101,8 @@ namespace ProxkubeDesktop.Pages
             HetznerCosts.Refresh(TimeSpan.FromMinutes(15));
             _auto.Start();
         }
+
+        void ShowCosts() => _costsCard.Visibility = HetznerCosts.Items.Any(i => !i.Ended) ? Visibility.Visible : Visibility.Collapsed;
 
         public void Hidden()
         {
