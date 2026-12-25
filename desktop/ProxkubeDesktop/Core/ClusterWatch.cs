@@ -88,7 +88,7 @@ namespace ProxkubeDesktop.Core
         static bool _busy, _hadCluster;
         static int _tick;
         static DateTime _lastHost = DateTime.MinValue, _lastDisk = DateTime.MinValue, _lastCerts = DateTime.MinValue;
-        static readonly HashSet<string> _active = new();
+        static readonly HashSet<string> _active = new(), _seen = new();
         static bool _baseline;
         static string _config;
 
@@ -115,6 +115,7 @@ namespace ProxkubeDesktop.Core
                 Host = null;
                 History.Clear();
                 _active.Clear();
+                _seen.Clear();
                 _baseline = false;
                 _hadCluster = false;
                 RefreshNow();
@@ -319,7 +320,9 @@ namespace ProxkubeDesktop.Core
             var now = new Dictionary<string, (string title, string msg, bool error)>();
             if (!t.Ok)
             {
-                if (_hadCluster) now["cluster"] = ("Cluster nicht erreichbar", t.Error, true);
+                // was vorher schon gemeldet war, ist es nach dem Ausfall auch noch
+                foreach (var k in _active.Where(k => k != "cluster")) now[k] = ("", "", false);
+                if (_hadCluster) now["cluster"] = ("Cluster nicht erreichbar", "Kubernetes antwortet mehrmals hintereinander nicht. Die Übersicht zeigt, woran es liegt.", true);
             }
             else
             {
@@ -347,18 +350,25 @@ namespace ProxkubeDesktop.Core
                 now["storage:" + st.Name] = ($"Proxmox-Speicher {st.Name} zu {st.Pct:0} % voll", "Wird er voll, bleiben VMs stehen. Alte Snapshots/Backups löschen oder Speicher erweitern.", false);
             foreach (var c in Certs?.Where(c => c.Days >= 0 && c.Days < 30) ?? Enumerable.Empty<CertInfo>())
                 now["cert:" + c.Name] = ($"Zertifikat läuft in {c.Days} Tagen ab", $"{c.Name}{(c.Detail.Length > 0 ? " (" + c.Detail + ")" : "")} – unter Zustand → Zertifikate erneuern.", c.Days < 7);
-            if (host != null && host.Error.Length == 0 && host.MemPct >= 90)
-                now["host-mem"] = ($"Proxmox-Host: Arbeitsspeicher {host.MemPct:0} %", "Alle VMs (auch Home Assistant) teilen sich diesen Speicher – eine VM verkleinern oder ein Add-on entfernen.", false);
+            // der Host wird seltener abgefragt als der Cluster, dazwischen gilt der letzte Stand
+            var pve = host ?? Host;
+            if (pve != null && pve.Error.Length == 0 && pve.MemPct >= 90)
+                now["host-mem"] = ($"Proxmox-Host: Arbeitsspeicher {pve.MemPct:0} %", "Alle VMs teilen sich diesen Speicher – eine VM verkleinern oder ein Add-on entfernen.", false);
 
-            // Host-Warnung nur neu bewerten, wenn diesmal Host-Daten kamen
-            if (host == null && _active.Contains("host-mem")) now["host-mem"] = ("", "", false);
-
-            if (_baseline && AppState.Cfg.Notify)
-                foreach (var (key, (title, msg, error)) in now)
-                    if (!_active.Contains(key) && title.Length > 0)
-                        Tray.Notify(title, msg, error);
-            _active.Clear();
-            foreach (var k in now.Keys) _active.Add(k);
+            // Während proxkube selbst am Cluster arbeitet (Ausfalltest, Upgrade …), sind Ausfälle erwartet.
+            // Gemeldet wird danach, was dann noch besteht.
+            var working = AppState.Main?.Busy == true;
+            foreach (var (key, (title, msg, error)) in now)
+            {
+                if (!_baseline || title.Length == 0) { _active.Add(key); continue; }
+                // erst beim zweiten Mal melden: ein einzelner Aussetzer ist kein Problem
+                if (_active.Contains(key) || working || !_seen.Contains(key)) continue;
+                _active.Add(key);
+                if (AppState.Cfg.Notify) Tray.Notify(title, msg, error);
+            }
+            _active.RemoveWhere(k => !now.ContainsKey(k));
+            _seen.Clear();
+            if (!working) _seen.UnionWith(now.Keys);
             _baseline = true;
         }
     }

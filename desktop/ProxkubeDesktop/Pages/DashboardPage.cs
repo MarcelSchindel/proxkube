@@ -161,7 +161,7 @@ namespace ProxkubeDesktop.Pages
                 if (bad > 0) Warn(InfoBarSeverity.Error, $"{bad} Node(s) nicht bereit", "Unter Zustand siehst du, woran es liegt.", "Zum Zustand", "health");
                 else if (host != null && host.Error.Length == 0 && host.MemPct >= 90)
                     Warn(InfoBarSeverity.Warning, $"Proxmox-Host: Arbeitsspeicher zu {host.MemPct:0} % belegt",
-                        "Alle VMs und Container (auch Home Assistant) teilen sich diesen Speicher. Eine VM verkleinern oder ein Add-on entfernen.", "Zur Architektur", "arch");
+                        "Alle VMs und Container teilen sich diesen Speicher. Eine VM verkleinern oder ein Add-on entfernen.", "Zur Architektur", "arch");
                 else _warn.IsOpen = false;
             }
 
