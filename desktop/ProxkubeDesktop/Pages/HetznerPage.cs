@@ -306,7 +306,7 @@ namespace ProxkubeDesktop.Pages
             var test = new RadioButton { Content = "Nur testen: Hetzner prüft die Bestellung, es entstehen keine Kosten", IsChecked = true, GroupName = "order" };
             var real = new RadioButton { Content = "Zahlungspflichtig bestellen", GroupName = "order" };
             var auto = new CheckBox { Content = $"Danach automatisch als Cluster „{_name.Text.Trim()}“ einrichten", IsChecked = o.Market, IsEnabled = false };
-            var typed = new TextBox { Header = $"Zur Bestätigung \"{o.Name}\" eingeben", PlaceholderText = o.Name };
+            var typed = new TextBox { Header = $"Zur Bestätigung \"{o.Name}\" eingeben" };
             var dlg = new ContentDialog
             {
                 RequestedTheme = Res.Theme,

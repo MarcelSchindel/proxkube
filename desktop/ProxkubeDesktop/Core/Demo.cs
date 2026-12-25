@@ -109,6 +109,7 @@ namespace ProxkubeDesktop.Core
                     w.Navigate(tag switch { "run" => "cluster", "rent" or "order" => "hetzner", _ => tag });
                     if (tag == "run" && w.Page is Pages.ActionPage page)
                         page.ShowSample("Cluster installieren", "[7/20] cloning VMs ...", "    ✓ homelab-cp-1 created (VMID 200)", "    ✓ homelab-worker-1 created (VMID 210)", "✓ cloning VMs (41s)", "[8/20] starting VMs ...", "WARN: homelab-worker-2 antwortet noch nicht");
+                    if (tag == "rent") await Task.Delay(600);   // erst nach dem Layout ist die Höhe bekannt
                     if (tag == "rent" && Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(w.Page as DependencyObject) is { } sv) sv.ChangeView(null, sv.ScrollableHeight, null, true);
                     if (tag == "order") (w.Page as Pages.HetznerPage)?.ShowOrderDemo();
                     await Task.Delay(tag is "dash" or "apps" ? 2500 : 1200);
