@@ -9,16 +9,6 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Eine Farbe, wie auf proxkube.dev: Violett (#4A3FD0) mit helleren und dunkleren Tönen davon.
-                 Grün, Gelb und Rot stehen nur für Zustände. Core\Res.cs holt die Pinsel passend zum Design. -->
-            <Color x:Key="SystemAccentColor">#4A3FD0</Color>
-            <Color x:Key="SystemAccentColorLight1">#B9B3FF</Color>
-            <Color x:Key="SystemAccentColorLight2">#CFCAFF</Color>
-            <Color x:Key="SystemAccentColorLight3">#E2DFFF</Color>
-            <Color x:Key="SystemAccentColorDark1">#4A3FD0</Color>
-            <Color x:Key="SystemAccentColorDark2">#3D33B4</Color>
-            <Color x:Key="SystemAccentColorDark3">#2A218F</Color>
-
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="PageBackgroundBrush" Color="#120D2E" />
@@ -69,6 +59,16 @@
                     <SolidColorBrush x:Key="ToolTipBackgroundBrush" Color="#FFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Eine Farbe, wie auf proxkube.dev: Violett (#4A3FD0) mit helleren und dunkleren Tönen davon.
+                 Grün, Gelb und Rot stehen nur für Zustände. Core\Res.cs holt die Pinsel passend zum Design. -->
+            <Color x:Key="SystemAccentColor">#4A3FD0</Color>
+            <Color x:Key="SystemAccentColorLight1">#B9B3FF</Color>
+            <Color x:Key="SystemAccentColorLight2">#CFCAFF</Color>
+            <Color x:Key="SystemAccentColorLight3">#E2DFFF</Color>
+            <Color x:Key="SystemAccentColorDark1">#4A3FD0</Color>
+            <Color x:Key="SystemAccentColorDark2">#3D33B4</Color>
+            <Color x:Key="SystemAccentColorDark3">#2A218F</Color>
 
             <!-- in beiden Designs gleich: Rahmen, Regal, Konsole -->
             <SolidColorBrush x:Key="FrameBrush" Color="#4A3FD0" />
