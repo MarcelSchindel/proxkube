@@ -18,7 +18,7 @@ namespace ProxkubeDesktop.Pages
             _appUpdate.IsEnabled = false;
             Add(Ui.Card("proxkube Desktop", null,
                 _appState,
-                Ui.Row(3, Ui.Btn("Nach Updates suchen", "", (_, _) => CheckApp(true)), _appUpdate),
+                Ui.Row(Ui.Btn("Nach Updates suchen", "", (_, _) => CheckApp(true)), _appUpdate),
                 _notes));
 
             Add(Ui.Card("Mitgelieferte Werkzeuge",

@@ -26,11 +26,11 @@ namespace ProxkubeDesktop.Pages
                 _audit));
 
             Add(Ui.Card("Prüfungen", null,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Health", "", () => Run("Health-Checks", "health", refreshAfter: false), tip: "Nodes, Pods und Add-ons"),
                     Act("Doctor", "", () => Run("Doctor", "doctor", refreshAfter: false), tip: "Proxmox-API, Vorlage, Speicher, VMID/IP, DNS"),
                     Act("Sicherheit", "", () => Run("Sicherheitsüberblick", "security", refreshAfter: false), tip: "PSA, TLS, Kyverno, Backups")),
-                Ui.Row(3,
+                Ui.Row(
                     Act("URLs prüfen", "", () => Run("URLs prüfen", "check-urls", refreshAfter: false), tip: "Ingress-URLs aller Add-ons"),
                     Act("Ressourcen/Kosten", "", () => Run("Ressourcen je VM", "cost", refreshAfter: false), tip: "CPU, RAM und Platte je VM auf Proxmox"),
                     Act("Status (Text)", "", () => Run("Status", "status", refreshAfter: false)))));

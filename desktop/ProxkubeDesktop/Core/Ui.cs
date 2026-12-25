@@ -51,23 +51,14 @@ namespace ProxkubeDesktop.Core
             return b;
         }
 
-        /// <summary>Knopfleiste: höchstens perLine Knöpfe je Zeile (WinUI hat kein WrapPanel).</summary>
-        public static StackPanel Row(params UIElement[] items) => Row(4, items);
+        /// <summary>Knopfleiste, bricht um, wenn der Platz nicht reicht.</summary>
+        public static FlowPanel Row(params UIElement[] items) => Flow(8, items);
 
-        public static StackPanel Row(int perLine, params UIElement[] items)
+        static FlowPanel Flow(double spacing, UIElement[] items)
         {
-            var flow = new StackPanel { Spacing = 8 };
-            StackPanel line = null;
-            foreach (var i in items)
-            {
-                if (line == null || line.Children.Count == perLine)
-                {
-                    line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                    flow.Children.Add(line);
-                }
-                line.Children.Add(i);
-            }
-            return flow;
+            var p = new FlowPanel { Spacing = spacing };
+            foreach (var i in items) p.Children.Add(i);
+            return p;
         }
 
         public static TextBox Input(string header, string text = "", string placeholder = "", double width = 220) =>
@@ -84,15 +75,11 @@ namespace ProxkubeDesktop.Core
             return c;
         }
 
-        public static StackPanel Inline(params UIElement[] items)
+        /// <summary>Eingaben und Knöpfe in einer Zeile, Knöpfe unten auf Höhe der Felder.</summary>
+        public static FlowPanel Inline(params UIElement[] items)
         {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            foreach (var i in items)
-            {
-                if (i is FrameworkElement fe && fe is Button) fe.VerticalAlignment = VerticalAlignment.Bottom;
-                sp.Children.Add(i);
-            }
-            return sp;
+            foreach (var b in items.OfType<Button>()) b.VerticalAlignment = VerticalAlignment.Bottom;
+            return Flow(10, items);
         }
 
         public static TextBlock Strong(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };

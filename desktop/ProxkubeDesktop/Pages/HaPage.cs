@@ -73,7 +73,7 @@ namespace ProxkubeDesktop.Pages
                 "die dritte – als QDevice für Proxmox und als dritte Control-Plane für Kubernetes. Bei drei oder mehr Hosts leer lassen.",
                 Ui.Inline(_devIp, _devUser), _devQ, _devCp,
                 Ui.Hint("Einmal auf dem Gerät ausführen (Schlüssel von proxkube erlauben, sudo ohne Passwort):"), _devCmd,
-                Ui.Row(3, Ui.Btn("Befehle kopieren", "", (_, _) => Copy(_devCmd.Text)))));
+                Ui.Row(Ui.Btn("Befehle kopieren", "", (_, _) => Copy(_devCmd.Text)))));
 
             foreach (var nb in new[] { _workers, _cpMem, _wMem }) nb.ValueChanged += (_, _) => _planReport = null;
             Add(Ui.Card("3 · Planen",

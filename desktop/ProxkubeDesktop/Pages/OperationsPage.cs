@@ -51,7 +51,7 @@ namespace ProxkubeDesktop.Pages
 
             Add(Ui.Card("Zertifikate", "Kubernetes-Zertifikate laufen nach einem Jahr ab, TLS-Zertifikate der Add-ons meist nach 90 Tagen (cert-manager erneuert sie selbst). 30 Tage vorher kommt eine Benachrichtigung.",
                 _certs,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Jetzt prüfen", "", async () => { _certs.Children.Clear(); _certs.Children.Add(Ui.Hint("Prüfe … (per SSH auf der Control Plane)")); await ClusterWatch.RefreshCerts(); RenderCerts(); }),
                     Act("Kubernetes-Zertifikate erneuern …", "", RotateCerts))));
 
@@ -67,7 +67,7 @@ namespace ProxkubeDesktop.Pages
                 Ui.Btn("Scan starten", "", (_, _) => Scan(), true)));
 
             Add(Ui.Card("Backup testen", "Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung. Beide Tests lassen den laufenden Cluster unangetastet.",
-                Ui.Row(3,
+                Ui.Row(
                     Act("etcd-Snapshot testen", "", () => Run("etcd-Snapshot testen", "etcd-snap verify", refreshAfter: false),
                         tip: "Neuesten etcd-Snapshot in ein Wegwerf-Verzeichnis wiederherstellen"),
                     Act("etcd-Snapshot erstellen", "", () => Run("etcd-Snapshot erstellen", "etcd-snap create", refreshAfter: false))),
@@ -77,7 +77,7 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("VM-Größe ändern", "RAM und vCPUs einer Cluster-VM anpassen: Node leeren (wenn andere Nodes da sind), VM aus, neue Größe, VM an, Node wieder freigeben.",
                 Ui.Inline(_resizeNode, _resizeMem, _resizeCores),
                 _resizeHint,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Nodes laden", "", LoadResizeNodes),
                     Act("Größe ändern …", "", ResizeVm, true))));
 

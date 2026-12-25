@@ -17,14 +17,14 @@ namespace ProxkubeDesktop.Pages
         {
             Add(Ui.Card("etcd-Snapshots",
                 "Sicherung des Cluster-Zustands. Eine Wiederherstellung setzt den Cluster auf den Stand des Snapshots zurück.",
-                Ui.Row(3,
+                Ui.Row(
                     Act("Snapshot erstellen", "", () => Run("etcd-Snapshot erstellen", "etcd-snap create", refreshAfter: false), true),
                     Act("Snapshots auflisten", "", () => Run("etcd-Snapshots", "etcd-snap list", refreshAfter: false))),
                 Ui.Inline(_etcdName, Act("Wiederherstellen …", "", RestoreEtcd))));
 
             Add(Ui.Card("VM-Snapshots", "Proxmox-Snapshots aller Cluster-VMs (z.B. vor einem Upgrade). Vor Add-on-Installationen legt die App auf Wunsch automatisch einen an (pre-…).",
                 Ui.Inline(_vmSnapName, Act("Snapshot aller VMs", "\uE722", CreateVmSnap)),
-                Ui.Row(3,
+                Ui.Row(
                     Act("Snapshots auflisten", "\uE8FD", () => Run("VM-Snapshots", "vm-snap list", refreshAfter: false)),
                     Act("Zurück zu einem Snapshot …", "\uE7A7", RollbackVmSnap))));
 
@@ -43,10 +43,10 @@ namespace ProxkubeDesktop.Pages
                 Act("Zertifikate erneuern …", "", RotateCerts)));
 
             Add(Ui.Card("Vault", "Status, Entsiegeln und automatisches Entsiegeln per Cron.",
-                Ui.Row(3,
+                Ui.Row(
                     Act("Status", "", () => Run("Vault-Status", "vault status", refreshAfter: false)),
                     Act("Entsiegeln", "", () => Run("Vault entsiegeln", "vault unseal", refreshAfter: false))),
-                Ui.Row(3,
+                Ui.Row(
                     Act("Schlüssel sichern …", "\uE8C8", ExportVaultKeys, tip: "Unseal-Schlüssel und Root-Token als Datei speichern – danach in den Passwort-Manager übernehmen"),
                     Act("Auto-Unseal ein", "", () => Run("Vault Auto-Unseal einschalten", "vault auto-unseal enable", refreshAfter: false)),
                     Act("Auto-Unseal aus", "", () => Run("Vault Auto-Unseal ausschalten", "vault auto-unseal disable", refreshAfter: false)))));

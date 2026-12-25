@@ -49,7 +49,7 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("1 · Proxmox verbinden",
                 "Die App meldet sich per SSH-Schlüssel am Host an. Der Schlüssel wird einmal mit dem root-Passwort hinterlegt.",
                 Ui.Inline(_host, _user),
-                Ui.Row(3,
+                Ui.Row(
                     Act("Schlüssel erzeugen", "", CreateKey),
                     Ui.Btn("Schlüssel hinterlegen (Passwort)", "", (_, _) => CopyKey(), tip: "Öffnet ein Terminal und fragt einmal nach dem root-Passwort"),
                     Act("Verbindung testen", "", TestConnection, accent: true)),

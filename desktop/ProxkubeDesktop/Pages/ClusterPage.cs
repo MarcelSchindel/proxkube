@@ -17,11 +17,11 @@ namespace ProxkubeDesktop.Pages
                 "Legt die VMs aus der Vorlage an, richtet HAProxy/keepalived (HA), kubeadm, CNI und die eingeschalteten Add-ons ein. " +
                 "Dauert 15–30 Minuten und läuft im Hintergrund weiter, auch wenn die App geschlossen wird (der PC muss an bleiben).",
                 _debug,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Cluster installieren", "", Install, true),
                     Act("Neu installieren", "", Reinstall, tip: "Bestehenden Cluster abbauen und neu aufsetzen"),
                     Act("Letzte Ausgabe", "", () => { UseInstallView(); RunSteps("Installation (Ausgabe)", new List<Step> { Pk.JobAttachStep("Installation (Ausgabe)", "install") }, refreshAfter: false); })),
-                Ui.Row(3,
+                Ui.Row(
                     Act("Vorab-Prüfung (doctor)", "", () => Run("Vorab-Prüfung", "doctor", refreshAfter: false),
                         tip: "Proxmox-API, Vorlage, Speicher, VMIDs/IPs, DNS prüfen"),
                     Act("Konfiguration bearbeiten", "", () => AppState.Window?.Navigate("config")))));
@@ -29,19 +29,19 @@ namespace ProxkubeDesktop.Pages
             Add(Ui.Card("Skalieren", "Worker-VMs hinzufügen oder entfernen. Entfernte Worker werden vorher geleert (drain).",
                 Ui.Inline(_addCount, Act("Worker hinzufügen", "", AddWorkers)),
                 Ui.Inline(_worker, Act("Worker entfernen", "", RemoveWorker)),
-                Ui.Row(3,
+                Ui.Row(
                     Act("Verwaiste VMs suchen", "", () => Run("Verwaiste VMs suchen", "scale prune --dry-run", refreshAfter: false)),
                     Act("Verwaiste VMs löschen", "", PruneOrphans))));
 
             Add(Ui.Card("Kubernetes-Upgrade",
                 "Vor einem Upgrade veraltete APIs, Node-Bereitschaft und Versionsabstände prüfen. Das geführte Upgrade selbst läuft im proxkube-Menü.",
-                Ui.Row(3,
+                Ui.Row(
                     Act("Upgrade-Vorabprüfung", "", () => Run("Upgrade-Vorabprüfung", "upgrade-preflight", refreshAfter: false)),
                     Act("Versionsstand prüfen", "", () => Run("Versionsstand", "check-updates", refreshAfter: false)),
                     Act("Geführtes Upgrade (Terminal)", "", GuidedUpgrade))));
 
             Add(Ui.Card("Informationen", null,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Cluster-Info", "", () => Run("Cluster-Info", "cluster-info", refreshAfter: false)),
                     Act("Diagramm", "", () => Run("Cluster-Diagramm", "diagram", refreshAfter: false)),
                     Act("Bekannte Cluster", "", () => Run("Bekannte Cluster", "list", refreshAfter: false)))));

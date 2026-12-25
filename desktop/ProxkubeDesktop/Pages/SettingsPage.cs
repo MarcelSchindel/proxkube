@@ -21,7 +21,7 @@ namespace ProxkubeDesktop.Pages
                 Ui.Hint("Beim Speichern werden Host, Benutzer und Schlüssel auch in die aktive Cluster-Konfiguration geschrieben " +
                         "(PROXMOX_HOST, PROXMOX_USER, PROXMOX_SSH_KEY, TEMPLATE_SSH_KEY_FILE)."),
                 Ui.Inline(_host, _user),
-                Ui.Row(3,
+                Ui.Row(
                     Ui.Btn("Speichern", "", (_, _) => Save(), true),
                     Act("Verbindung testen", "", Test))));
 
@@ -29,7 +29,7 @@ namespace ProxkubeDesktop.Pages
                 "Die App meldet sich mit einem eigenen ed25519-Schlüssel an. Den öffentlichen Teil einmal auf dem Host hinterlegen – " +
                 "entweder per Passwort-Anmeldung im Terminal oder den Befehl in der Proxmox-Weboberfläche (Node → Shell) einfügen.",
                 _keyState,
-                Ui.Row(3,
+                Ui.Row(
                     Act("Schlüssel erzeugen", "", CreateKey),
                     Ui.Btn("Mit Passwort übertragen", "", (_, _) => CopyKeyWithPassword(), tip: "Öffnet ein Terminal, fragt einmal nach dem root-Passwort"),
                     Ui.Btn("Befehl kopieren", "", (_, _) => CopySetupCmd())),
@@ -52,7 +52,7 @@ namespace ProxkubeDesktop.Pages
 
             Add(Ui.Card("Dateien", null,
                 Ui.Hint("Einstellungen und Schlüssel: " + Config.Dir),
-                Ui.Row(3,
+                Ui.Row(
                     Ui.Btn("Ordner öffnen", "\uE838", (_, _) =>
                     {
                         Directory.CreateDirectory(Config.Dir);
@@ -63,7 +63,7 @@ namespace ProxkubeDesktop.Pages
 
             Add(Ui.Card("Auf einen anderen PC übertragen",
                 "Verbindung, Schalter, alle Cluster-Konfigurationen samt eigener Add-on-Werte und der SSH-Schlüssel in einer Datei – verschlüsselt mit einem Passwort, das du beim Import wieder brauchst.",
-                Ui.Row(3,
+                Ui.Row(
                     Ui.Btn("Exportieren …", "\uEDE1", (_, _) => ExportSettings()),
                     Ui.Btn("Importieren …", "\uE8B5", (_, _) => ImportSettings()))));
         }
