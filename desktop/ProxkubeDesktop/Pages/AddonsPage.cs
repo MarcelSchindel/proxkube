@@ -262,7 +262,7 @@ namespace ProxkubeDesktop.Pages
                         var key = m.Groups[2].Value;
                         lines.Add("• " + (m.Groups[1].Value == "addon"
                             ? Lang.T($"Add-on „{Pk.Catalog().FirstOrDefault(a => a.Name == key)?.Label ?? key}“")
-                            : Lang.T($"Einstellung „{(!Lang.En && ConfigLabelsDe.Map.TryGetValue(key, out var l) ? l.Label : key)}“ (Stift neben dem Add-on oder Seite Konfiguration)")));
+                            : Lang.T($"Einstellung „{(!Lang.En && ConfigLabelsDe.Map.TryGetValue(key, out var l) ? l.Label : key)}“ (Seite Konfiguration)")));
                     }
                     lines.Add("   " + Lang.FromEngine(HetznerApi.S(n, "reason")));
                 }
@@ -275,7 +275,7 @@ namespace ProxkubeDesktop.Pages
         {
             if (await Missing(r) is { Length: > 0 } missing)
             {
-                await Ui.Info(XamlRoot, $"{r.Label} braucht noch etwas", Lang.T("Das fehlt noch:") + "\n\n" + missing);
+                if (await Ui.Info(XamlRoot, $"{r.Label} braucht noch etwas", Lang.T("Das fehlt noch:") + "\n\n" + missing, "Zur Konfiguration")) AppState.Window?.Navigate("config");
                 return;
             }
             var snap = await ConfirmWithSnapshot($"{r.Label} installieren", $"{r.Label} ({r.Description}) im Cluster installieren?", "Installieren", r.Name);

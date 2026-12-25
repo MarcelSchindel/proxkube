@@ -255,7 +255,8 @@ namespace ProxkubeDesktop.Pages
                                       "2. „Token prüfen“ lädt deine Zonen zur Auswahl.",
                 Ui.Btn("Token bei Cloudflare erstellen", "", (_, _) => Tools.OpenUrl(CloudflareTokenUrl)),
                 Ui.Btn("Token prüfen & Zone wählen", "", (_, _) => CheckCloudflare(), true)),
-            "TAILSCALE" => HelperBar("OAuth-Client in der Tailscale-Verwaltung anlegen (Scopes: Devices Core, Auth Keys; Tag tag:k8s-operator) und Client-ID/Secret hier eintragen.",
+            "TAILSCALE" => HelperBar("1. Unter „Access controls“ die Tags anlegen: \"tag:k8s-operator\": [], \"tag:k8s\": [\"tag:k8s-operator\"]. 2. OAuth-Client mit Schreibrechten für Devices Core und Auth Keys und dem Tag tag:k8s-operator anlegen, Client-ID und Secret hier eintragen.",
+                Ui.Btn("Tags anlegen", "\uE8A7", (_, _) => Tools.OpenUrl("https://login.tailscale.com/admin/acls")),
                 Ui.Btn("Tailscale-Verwaltung öffnen", "", (_, _) => Tools.OpenUrl("https://login.tailscale.com/admin/settings/oauth"))),
             _ => null,
         };
