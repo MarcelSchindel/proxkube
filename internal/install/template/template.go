@@ -288,10 +288,7 @@ func installLibguestfsTools(deps Deps, cfg core.Config) error {
 			shownLines+1, lgLogFile, lgLogFile, lgLogFile,
 		))
 		logLines, status := ParseSSHPollOutput(combined)
-		for _, line := range logLines {
-			deps.Eventf("  [libguestfs] %s", line)
-		}
-		shownLines += len(logLines)
+		shownLines += len(logLines) // hundreds of apt lines, only of interest after a failure
 		if status == "done" {
 			deps.Eventf("  - ✓ libguestfs-tools installed")
 			_, _ = deps.PveSSH(cfg, fmt.Sprintf("rm -f %s %s.done %s.fail", lgLogFile, lgLogFile, lgLogFile))
