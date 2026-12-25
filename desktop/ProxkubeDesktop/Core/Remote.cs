@@ -58,8 +58,15 @@ namespace ProxkubeDesktop.Core
             return Decode(output);
         }
 
-        public static string FirstLine(string s) =>
-            (s ?? "").Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
+        /// <summary>Die Zeile einer Ausgabe, die den Fehler nennt. Davor stehen oft Fortschritt oder angefangenes JSON.</summary>
+        public static string FirstLine(string s)
+        {
+            var lines = (s ?? "").Split('\n').Select(x => x.TrimEnd()).Where(x => x.Trim().Length > 0).ToList();
+            string[] starts = { "proxkube: ", "Unable to connect", "The connection to the server", "error:", "Error from server", "Error: " };
+            var hit = lines.FirstOrDefault(l => starts.Any(l.StartsWith))
+                      ?? lines.FirstOrDefault(l => !"{}[] \t\"".Contains(l[0])) ?? lines.FirstOrDefault(l => l.Trim().Length > 2);
+            return hit?.Trim();
+        }
 
         public static string Decode(byte[] b) => new UTF8Encoding(false).GetString(b).Replace("\r\n", "\n");
     }

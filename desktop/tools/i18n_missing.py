@@ -67,6 +67,9 @@ for f in sorted(glob.glob(root+'/**/*.cs',recursive=True)):
         if len(t.strip())<2 or SKIP.match(t) or not GER.search(t): continue
         keys.setdefault(t,f.split('/')[-1])
 en=json.load(open(os.path.join(root,'Assets','en.json'),encoding='utf-8'))
-missing=[(k,f) for k,f in keys.items() if k not in en]
+# zusammengesetzte Texte („…“ + „…“) stehen als Ganzes in en.json
+norm=lambda t: re.sub(r'\{\d+\}','{}',t).strip()
+whole='\n'.join(norm(k) for k in en)
+missing=[(k,f) for k,f in keys.items() if k not in en and norm(k) not in whole]
 for k,f in missing: print(f'{f}: {json.dumps(k, ensure_ascii=False)}')
 print(f'{len(missing)} von {len(keys)} Texten ohne Übersetzung')

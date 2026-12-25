@@ -79,7 +79,7 @@ namespace ProxkubeDesktop.Core
                 var start = json.IndexOf('{');
                 if (code != 0 || start < 0)
                 {
-                    t.Error = ErrorLine(json) ?? "kubectl get fehlgeschlagen";
+                    t.Error = Remote.FirstLine(json) ?? "kubectl get fehlgeschlagen";
                     return t;
                 }
                 using (var doc = JsonDocument.Parse(json.Substring(start)))
@@ -104,14 +104,6 @@ namespace ProxkubeDesktop.Core
                 t.Error = ex.Message;
             }
             return t;
-        }
-
-        /// <summary>Die Fehlermeldung von kubectl; davor steht oft noch angefangenes JSON.</summary>
-        static string ErrorLine(string output)
-        {
-            var lines = (output ?? "").Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0 && !" {}[]\t".Contains(l[0])).ToList();
-            string[] starts = { "Unable to connect", "The connection to the server", "error:", "Error from server" };
-            return lines.FirstOrDefault(l => starts.Any(l.StartsWith)) ?? lines.LastOrDefault();
         }
 
         public class KEvent
