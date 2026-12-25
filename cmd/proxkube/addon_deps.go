@@ -290,3 +290,34 @@ func checkInstallDeps(cfg runtimeConfig, addon string) error {
 	}
 	return depsError(addon, hard)
 }
+
+// addonNeed is one missing requirement in the output of 'addon check'.
+type addonNeed struct {
+	Label    string `json:"label"` // "addon: x", "env: Y" or both
+	Reason   string `json:"reason"`
+	Required bool   `json:"required"`
+}
+
+// runAddonCheck tells what an addon is missing without changing anything, so
+// that the Desktop can say so before it takes a snapshot.
+func runAddonCheck(cfg runtimeConfig, addon string, asJSON bool) error {
+	hard, warn := checkAddonDeps(cfg, addon)
+	needs := make([]addonNeed, 0, len(hard)+len(warn))
+	for _, v := range append(hard, warn...) {
+		needs = append(needs, addonNeed{Label: v.Label, Reason: v.Reason, Required: v.Severity == depHard})
+	}
+	if asJSON {
+		return printJSON(needs)
+	}
+	if len(needs) == 0 {
+		fmt.Printf("%s: nothing missing\n", addon)
+	}
+	for _, n := range needs {
+		kind := "recommended"
+		if n.Required {
+			kind = "required"
+		}
+		fmt.Printf("  %-11s %s — %s\n", kind, n.Label, n.Reason)
+	}
+	return nil
+}

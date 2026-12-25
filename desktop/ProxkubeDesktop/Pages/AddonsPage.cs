@@ -136,6 +136,7 @@ namespace ProxkubeDesktop.Pages
                 if (r.Name == "uptime-kuma")
                     actions.Children.Add(Icon("\uE9D9", "Monitore abgleichen: für jedes installierte Add-on einen Monitor anlegen (vorhandene bleiben)",
                         () => Run("Uptime Kuma: Monitore abgleichen", "uptime-kuma-sync", refreshAfter: false), !busy));
+                if (r.Name == "mobile") actions.Children.Add(Icon("\uED14", "QR-Code fürs iPhone", () => MobileQr.Show(XamlRoot)));
                 if (WithLogs.Contains(r.Name)) actions.Children.Add(Icon("", "Logs", () => AppState.Window?.Navigate("logs", r.Name)));
                 if (r.Exposable)
                 {
@@ -241,12 +242,51 @@ namespace ProxkubeDesktop.Pages
             }
         }
 
+        /// <summary>
+        /// Was dem Add-on zwingend fehlt, als Text; leer, wenn nichts fehlt. Wird vor dem Snapshot gefragt: Sonst liefe der
+        /// erst durch und die Installation bräche danach sofort ab.
+        /// </summary>
+        static async Task<string> Missing(AddonRow r)
+        {
+            try
+            {
+                var (code, text) = await Task.Run(() => Pk.RunQuick($"addon check {r.Name} --json", 60000));
+                var start = text.IndexOf('[');
+                if (code != 0 || start < 0) return "";   // die Installation meldet es dann selbst
+                using var doc = System.Text.Json.JsonDocument.Parse(text[start..]);
+                var lines = new List<string>();
+                foreach (var n in doc.RootElement.EnumerateArray().Where(n => HetznerApi.B(n, "required")))
+                {
+                    var label = HetznerApi.S(n, "label");
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(label, @"(addon|env): (\S+)"))
+                    {
+                        var key = m.Groups[2].Value;
+                        lines.Add("• " + (m.Groups[1].Value == "addon"
+                            ? Lang.T($"Add-on „{Pk.Catalog().FirstOrDefault(a => a.Name == key)?.Label ?? key}“")
+                            : Lang.T($"Einstellung „{(!Lang.En && ConfigLabelsDe.Map.TryGetValue(key, out var l) ? l.Label : key)}“ (Seite Konfiguration)")));
+                    }
+                    lines.Add("   " + Lang.FromEngine(HetznerApi.S(n, "reason")));
+                }
+                return string.Join("\n", lines);
+            }
+            catch (Exception ex) { App.Log("Add-on prüfen", ex); return ""; }
+        }
+
         async void Install(AddonRow r)
         {
+            if (await Missing(r) is { Length: > 0 } missing)
+            {
+                if (await Ui.Info(XamlRoot, $"{r.Label} braucht noch etwas", Lang.T("Das fehlt noch:") + "\n\n" + missing, "Zur Konfiguration")) AppState.Window?.Navigate("config");
+                return;
+            }
             var snap = await ConfirmWithSnapshot($"{r.Label} installieren", $"{r.Label} ({r.Description}) im Cluster installieren?", "Installieren", r.Name);
             if (snap == null) return;
             RunSteps($"{r.Label} installieren", WithSnapshot(snap, Pk.JobStep($"{r.Label} installieren", "addon", $"addon install {r.Name}")),
-                ok => { if (!ok) OfferRollback(snap, $"Die Installation von {r.Label}"); });
+                ok =>
+                {
+                    if (!ok) OfferRollback(snap, $"Die Installation von {r.Label}");
+                    else if (r.Name == "mobile") MobileQr.Show(XamlRoot);
+                });
         }
 
         /// <summary>Neu installieren (helm upgrade --install) mit allen erzeugten und den eigenen Werten.</summary>

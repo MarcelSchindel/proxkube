@@ -9,14 +9,45 @@ import (
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 )
 
+// qrRows draws the text as a QR code: one string per row, '1' is a dark module.
+func qrRows(text string) ([]string, error) {
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]string, code.Size)
+	for y := range rows {
+		row := make([]byte, code.Size)
+		for x := range row {
+			row[x] = '0'
+			if code.Black(x, y) {
+				row[x] = '1'
+			}
+		}
+		rows[y] = string(row)
+	}
+	return rows, nil
+}
+
+// printMobileJSON is the output for the Desktop. The QR code contains only the
+// address, never the access code.
+func printMobileJSON(url, accessCode string, tailnet bool) error {
+	rows, err := qrRows(url)
+	if err != nil {
+		return err
+	}
+	return printJSON(map[string]any{"url": url, "code": accessCode, "tailnet": tailnet, "qr": rows})
+}
+
 // runMobile is `proxkube mobile [new-code]`: how to open the iPhone app.
 func runMobile(cfg runtimeConfig, args []string) error {
 	if pi.MobileAccessCode(cfg) == "" {
 		return errors.New("the app is not installed – run: proxkube addon install mobile")
 	}
-	if rest := collectCommandArgs(args, "mobile"); len(rest) > 0 {
+	asJSON := hasFlag(args, "--json")
+	if rest := collectCommandArgs(args, "mobile"); len(rest) > 0 && rest[0] != "--json" {
 		if rest[0] != "new-code" {
-			return errors.New("usage: proxkube mobile [new-code]")
+			return errors.New("usage: proxkube mobile [new-code | --json]")
 		}
 		fmt.Println("Creating a new access code – all devices are logged out …")
 		if err := pi.MobileNewCode(cfg); err != nil {
@@ -26,6 +57,9 @@ func runMobile(cfg runtimeConfig, args []string) error {
 	url := pi.MobileURL(cfg)
 	if url == "" {
 		return errors.New("the app has no address yet – enable MagicDNS and HTTPS certificates at https://login.tailscale.com/admin/dns and try again in a minute")
+	}
+	if asJSON {
+		return printMobileJSON(url, pi.MobileAccessCode(cfg), !pi.MobileUsesDomain(cfg))
 	}
 	if code, err := qr.Encode(url, qr.M); err == nil {
 		for _, line := range renderQRHalfBlocks(code) {

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -151,7 +152,7 @@ func tlsConfig(cfg core.Config) *tls.Config {
 		VerifyConnection: func(s tls.ConnectionState) error {
 			if len(s.PeerCertificates) > 0 {
 				sum := sha256.Sum256(s.PeerCertificates[0].RawSubjectPublicKeyInfo)
-				if hex.EncodeToString(sum[:]) == pin {
+				if slices.Contains(strings.Split(strings.ReplaceAll(pin, " ", ""), ","), hex.EncodeToString(sum[:])) {
 					return nil
 				}
 			}

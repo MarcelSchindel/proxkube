@@ -37,6 +37,8 @@ func newPVE(apiURL, token, caPEM string) (*pveClient, error) {
 	if _, err := url.Parse(apiURL); err != nil {
 		return nil, fmt.Errorf("proxmox url: %w", err)
 	}
+	// PROXMOX_API_URL is the address of the host, without the path of the API.
+	base := strings.TrimSuffix(strings.TrimRight(apiURL, "/"), "/api2/json") + "/api2/json"
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM([]byte(caPEM))
 	tr := &http.Transport{
@@ -49,7 +51,7 @@ func newPVE(apiURL, token, caPEM string) (*pveClient, error) {
 		TLSHandshakeTimeout: 5 * time.Second,
 		IdleConnTimeout:     90 * time.Second,
 	}
-	return &pveClient{token: token, urls: []string{strings.TrimRight(apiURL, "/")}, http: &http.Client{Timeout: 15 * time.Second, Transport: tr}}, nil
+	return &pveClient{token: token, urls: []string{base}, http: &http.Client{Timeout: 15 * time.Second, Transport: tr}}, nil
 }
 
 // verifyPVECert accepts any certificate issued by the Proxmox cluster CA (hosts

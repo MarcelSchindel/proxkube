@@ -184,7 +184,7 @@ func rootGB(total int64) int {
 }
 
 // installConfig renders the installimage config.
-func installConfig(f Facts, disks []Disk) string {
+func installConfig(f Facts, disks []Disk, node string) string {
 	var b strings.Builder
 	for i, d := range disks {
 		fmt.Fprintf(&b, "DRIVE%d /dev/%s\n", i+1, d.Name)
@@ -194,7 +194,7 @@ func installConfig(f Facts, disks []Disk) string {
 	} else {
 		b.WriteString("SWRAID 0\n")
 	}
-	b.WriteString("BOOTLOADER grub\nHOSTNAME " + nodeName + ".proxkube.internal\n")
+	b.WriteString("BOOTLOADER grub\nHOSTNAME " + node + ".proxkube.internal\n")
 	if f.UEFI {
 		b.WriteString("PART /boot/efi esp 256M\n")
 	}
@@ -204,7 +204,7 @@ func installConfig(f Facts, disks []Disk) string {
 	return b.String()
 }
 
-// nodeName is the Proxmox node name (and hostname) of a provisioned server.
+// nodeName is the Proxmox node name (and hostname) of a single server.
 const nodeName = "pve"
 
 // Sizes is the VM plan for the cluster on one server.

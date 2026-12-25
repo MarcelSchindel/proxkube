@@ -70,6 +70,13 @@ proxkube hetzner order --auction --product 2781001        # test only; --buy ord
 proxkube hetzner costs                                    # estimated costs so far
 ```
 
+**Several servers, highly available.** Three to eight servers at one location become one Proxmox cluster with one Kubernetes cluster on top; any one server may fail. They are joined through a private Hetzner vSwitch (free), and every public address leads to the whole cluster. New and not yet tested on real servers.
+
+```bash
+proxkube hetzner order --auction --product 2781001,2781002,2781003   # test; --buy orders all three after one confirmation
+proxkube hetzner setup --servers 1234567,1234568,1234569 --confirm <ip1>,<ip2>,<ip3> --replicated-storage --install   # ERASES them
+```
+
 An order is sent once, after you have seen the price and typed the server name (the offer number in the auction). The server costs money until you cancel it in Robot; `proxkube destroy` only deletes the cluster. With `--cancel-after 4` it is cancelled automatically four hours after the delivery, which needs this computer to be running (see `proxkube hetzner cancel-due`). Ports 80, 443 and 6443 of the public address lead to the cluster, SSH accepts keys only. Not yet tested on a wide range of servers.
 
 ## Requirements

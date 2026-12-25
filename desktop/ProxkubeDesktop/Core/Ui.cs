@@ -84,6 +84,18 @@ namespace ProxkubeDesktop.Core
 
         public static TextBlock Strong(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
 
+        /// <summary>Hinweis mit einem Vorschlag, wie es weitergeht; true, wenn er angenommen wurde.</summary>
+        public static async Task<bool> Info(XamlRoot root, string title, string message, string next)
+        {
+            var dlg = new ContentDialog
+            {
+                RequestedTheme = Res.Theme, Title = title, PrimaryButtonText = next, CloseButtonText = "Schließen", DefaultButton = ContentDialogButton.Close, XamlRoot = root,
+                Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
+            };
+            try { return await dlg.ShowAsync() == ContentDialogResult.Primary; }
+            catch (Exception ex) { App.Log("Hinweis", ex); return false; }   // es ist schon ein Dialog offen
+        }
+
         /// <summary>Sicherheitsabfrage. Mit confirmText muss der Benutzer diesen Text eintippen (z.B. Clustername).</summary>
         public static async Task<bool> Confirm(XamlRoot root, string title, string message, string primary, string confirmText = null)
         {

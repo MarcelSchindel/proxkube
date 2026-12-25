@@ -26,6 +26,7 @@ namespace ProxkubeDesktop.Pages
             ["PROXMOX_API_INSECURE_TLS"] = ("Unsicheres TLS erlauben", "Zertifikat nicht prüfen (für selbstsignierte Proxmox-Zertifikate)"),
             ["PROXMOX_API_TLS_SHA256"] = ("Zertifikat-Prüfsumme", "Nur genau dieses selbstsignierte Proxmox-Zertifikat annehmen (SHA-256 des öffentlichen Schlüssels)"),
             ["HETZNER_PUBLIC_IP"] = ("Öffentliche IP", "Öffentliche IP des Hetzner-Servers"),
+            ["HETZNER_HOSTS"] = ("Server", "Alle Server eines Clusters über mehrere Server: Name=Adresse, … (trägt „hetzner setup“ ein)"),
             ["HETZNER_SERVER_NUMBER"] = ("Servernummer", "Nummer des Servers in Hetzner Robot (trägt „hetzner setup“ ein)"),
             ["HETZNER_ROBOT_USER"] = ("Robot-Benutzer", "Webservice-Zugang für die Befehlszeile; die App speichert ihren eigenen unter Hetzner"),
             ["HETZNER_ROBOT_PASSWORD"] = ("Robot-Passwort", "Passwort des Webservice-Zugangs"),

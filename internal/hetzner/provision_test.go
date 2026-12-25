@@ -1,6 +1,7 @@
 package hetzner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,6 +25,8 @@ type fakeServer struct {
 	installed bool
 	dropPolls int
 	configs   string
+	scripts   []string
+	node      string
 }
 
 func (s *fakeServer) Forget() error      { s.pinned = ""; return nil }
@@ -42,6 +45,7 @@ func (s *fakeServer) Run(_ context.Context, command, stdin string) (string, erro
 	case strings.Contains(command, `cat > "$n.new"`):
 		name := command[strings.Index(command, "n=")+2 : strings.Index(command, "\ncat")]
 		s.jobs = append(s.jobs, name)
+		s.scripts = append(s.scripts, stdin)
 		if strings.HasPrefix(name, "installimage") {
 			s.configs = stdin
 		}
@@ -62,6 +66,8 @@ func (s *fakeServer) Run(_ context.Context, command, stdin string) (string, erro
 			log += "PK_HOSTKEY ssh-ed25519 AAAAnewkey\nPK_POST_OK\n"
 		case strings.HasPrefix(job, "pve-kernel"):
 			s.installed = true
+		case strings.HasPrefix(job, "private-net"):
+			log += "PK_HOSTKEY ssh-ed25519 AAAAnewkey\nPK_PUBKEY ssh-rsa AAAAroot\n"
 		default:
 			s.system = "pve"
 		}
@@ -73,8 +79,10 @@ func (s *fakeServer) Run(_ context.Context, command, stdin string) (string, erro
 		}
 		s.installed = false
 		return "", errors.New("connection closed")
+	case stdin == hostScript:
+		return "node=" + s.node + "\nram=64200\ncores=8\npool=380\npin=" + strings.Repeat("cd", 32) + "\n", nil
 	case strings.Contains(stdin, "pveum user token add"):
-		return "node=pve\nram=64200\ncores=12\npool=380\npin=" + strings.Repeat("ab", 32) + "\n" + `{"full-tokenid":"x","value":"super-secret"}`, nil
+		return "node=" + cmp.Or(s.node, "pve") + "\nram=64200\ncores=12\npool=380\npin=" + strings.Repeat("ab", 32) + "\n" + `{"full-tokenid":"x","value":"super-secret"}`, nil
 	}
 	return "", fmt.Errorf("unexpected command %q", command)
 }

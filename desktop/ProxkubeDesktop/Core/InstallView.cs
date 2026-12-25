@@ -83,13 +83,21 @@ namespace ProxkubeDesktop.Core
             ["hardware"] = ("Hardware wird geprüft", 1, 0.12, 0.13, 5),
             ["debian"] = ("Debian 13 wird installiert", 2, 0.13, 0.24, 200),
             ["kernel"] = ("Proxmox-Kernel wird installiert", 3, 0.24, 0.34, 300),
-            ["proxmox"] = ("Proxmox VE wird installiert", 3, 0.34, 0.44, 300),
+            ["proxmox"] = ("Proxmox VE wird installiert", 3, 0.34, 0.42, 300),
+            ["network"] = ("Server werden über ein privates Netz verbunden", 3, 0.42, 0.43, 120),
+            ["cluster"] = ("Server werden zu einem Proxmox-Cluster", 3, 0.43, 0.44, 90),
             ["token"] = ("Zugang für proxkube wird angelegt", 3, 0.44, 0.45, 5),
             ["ready"] = ("Proxmox läuft", 3, 0.45, 0.45, 1),
         };
 
         (string label, string glyph)[] _phases = ClusterPhases;
-        readonly ServerBuildView _build = new() { Visibility = Visibility.Collapsed };
+        /// <summary>Ein Bild je Server; bei mehreren stehen sie nebeneinander.</summary>
+        readonly List<ServerBuildView> _builds = new();
+        readonly Grid _buildRow = new() { ColumnSpacing = 12, Visibility = Visibility.Collapsed };
+        /// <summary>Wie weit jeder Server ist (Anteil aus ServerSteps). Titel und Balken folgen dem langsamsten.</summary>
+        readonly Dictionary<string, double> _serverAt = new();
+        double _serverShown;
+        int _appCount;
         bool _server;
         string _error = "";
         (double from, double to, int secs, DateTime since) _creep;
@@ -137,8 +145,8 @@ namespace ProxkubeDesktop.Core
         {
             var root = new StackPanel { Spacing = 18, Padding = new Thickness(4, 4, 8, 12) };
 
-            _build.Margin = new Thickness(0, 0, 0, 2);
-            root.Children.Add(_build);
+            _buildRow.Margin = new Thickness(0, 0, 0, 2);
+            root.Children.Add(_buildRow);
 
             // Kopf: aktueller Schritt, Prozent, Laufzeit
             var head = new Grid { ColumnSpacing = 12 };
@@ -303,14 +311,28 @@ namespace ProxkubeDesktop.Core
 
         // ── Zustand ──────────────────────────────────────────────────────────
 
-        /// <param name="server">Es beginnt bei einem gemieteten Server, nicht bei einem fertigen Proxmox.</param>
-        public void Reset(string title = "Cluster wird eingerichtet", bool server = false)
+        /// <param name="servers">Anzahl gemieteter Server, bei denen es beginnt; 0 = bei einem fertigen Proxmox.</param>
+        public void Reset(string title = "Cluster wird eingerichtet", int servers = 0)
         {
+            var server = servers > 0;
             _server = server;
             _phases = server ? ServerPhases : ClusterPhases;
             for (var i = 0; i < _phaseUi.Count; i++) _phaseUi[i].label.Text = _phases[i].label;
-            _build.Visibility = server ? Visibility.Visible : Visibility.Collapsed;
-            _build.Reset();
+            _buildRow.Visibility = server ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var b in _builds) b.Reset();   // hält die laufenden Animationen an
+            _builds.Clear();
+            _buildRow.Children.Clear();
+            _buildRow.ColumnDefinitions.Clear();
+            for (var i = 0; i < servers; i++)
+            {
+                var b = new ServerBuildView(servers > 1 ? "pve" + (i + 1) : null);
+                _buildRow.ColumnDefinitions.Add(new ColumnDefinition());
+                Grid.SetColumn(b, i);
+                _buildRow.Children.Add(b);
+                _builds.Add(b);
+            }
+            _serverAt.Clear();
+            (_serverShown, _appCount) = (-1, 0);
             _events = false;
             _error = "";
             _creep = default;
@@ -342,7 +364,7 @@ namespace ProxkubeDesktop.Core
             _clock.Stop();
             UpdateElapsed();
             if (_done) return;
-            _build.Finish(ok);
+            foreach (var b in _builds) b.Finish(ok);
             if (ok && _step > 0) ShowSuccess();
             else if (!ok) ShowFailure(_result.Visibility == Visibility.Visible ? null : _error.Length > 0 ? _error : "Abgebrochen – Details in der Log-Ansicht.");
         }
@@ -488,7 +510,7 @@ namespace ProxkubeDesktop.Core
                     EnterPhase(6);
                     var app = t[..^" installieren".Length];
                     _title.Text = app + " wird installiert";
-                    _build.App(IconOf(app));
+                    if (_builds.Count > 0) _builds[_appCount++ % _builds.Count].App(IconOf(app));
                     if (_server) _creep = (0.9, 0.99, 240, _creep.from >= 0.9 ? _creep.since : DateTime.Now);
                 }
                 else if (_step > 0) _title.Text = t;
@@ -560,7 +582,7 @@ namespace ProxkubeDesktop.Core
             _total = Math.Max(1, total);
             _stepTitle = title;
             _creep = default;
-            if (_server) _build.Build("kubernetes", "Kubernetes", "");
+            foreach (var b in _builds) b.Build("kubernetes", "Kubernetes", "");
             var known = Steps.FirstOrDefault(s => s.title == _stepTitle);
             _title.Text = known.de ?? _stepTitle;
             EnterPhase(known.de != null ? known.phase : Math.Min(ClusterPhases.Length - 1, (_step - 1) * ClusterPhases.Length / _total));
@@ -639,31 +661,49 @@ namespace ProxkubeDesktop.Core
         {
             string S(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
             int I(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
+            var node = S("node");
+            // pve2 → zweites Bild; ohne Namen betrifft es alle
+            var which = _builds.Count > 1 && node.StartsWith("pve") && int.TryParse(node[3..], out var n) && n >= 1 && n <= _builds.Count ? _builds.GetRange(n - 1, 1) : _builds;
+            void Each(Action<ServerBuildView> f) => which.ForEach(f);
             switch (id)
             {
-                case "reboot": _build.Restarting(); _ticker.Text = "Der Server startet neu, das dauert ein paar Minuten."; return;
+                case "reboot":
+                    Each(b => b.Restarting());
+                    _ticker.Text = which.Count < _builds.Count ? $"{node} startet neu, das dauert ein paar Minuten." : "Der Server startet neu, das dauert ein paar Minuten.";
+                    return;
                 case "up":
-                    _build.Up();
-                    _build.Fact("ip", S("ip"));
-                    _build.Fact("place", HetznerCosts.Place(S("location")));
+                    Each(b => b.Up());
+                    Each(b => b.Fact("ip", S("ip")));
+                    Each(b => b.Fact("place", HetznerCosts.Place(S("location"))));
                     return;
                 case "facts":
-                    _build.Fact("cpu", $"{I("threads")} Threads · {I("ramGB")} GB RAM");
+                    Each(b => b.Fact("cpu", $"{I("threads")} Threads · {I("ramGB")} GB RAM"));
                     if (e.TryGetProperty("disks", out var d) && d.ValueKind == JsonValueKind.Array)
-                        _build.Fact("disk", string.Join(" + ", d.EnumerateArray().Select(x => x.GetString())));
+                    {
+                        var disks = string.Join(" + ", d.EnumerateArray().Select(x => x.GetString()));
+                        Each(b => b.Fact("disk", disks));
+                    }
                     return;
             }
             if (!ServerSteps.TryGetValue(id, out var step)) return;
+            switch (id)
+            {
+                case "delivery": Each(b => b.Waiting()); _ticker.Text = "Bestellt. proxkube fragt jede Minute nach."; break;
+                case "debian": Each(b => b.Build("debian", "Debian 13", "\uEDA2")); break;
+                case "kernel" or "proxmox": Each(b => b.Build("proxmox", "Proxmox VE 9", "\uE968")); break;
+            }
+            if (which.Count < _builds.Count)
+            {
+                _serverAt[node] = step.from;
+                var slowest = _serverAt.Values.Min();
+                if (slowest == _serverShown) return;
+                step = ServerSteps.Values.First(s => s.from == slowest);
+            }
+            _serverShown = step.from;
             _title.Text = step.de;
             GoTo(step.phase);
             Show(step.from);
             _creep = (step.from, step.to, step.secs, DateTime.Now);
-            switch (id)
-            {
-                case "delivery": _build.Waiting(); _ticker.Text = "Bestellt. proxkube fragt jede Minute nach."; break;
-                case "debian": _build.Build("debian", "Debian 13", "\uEDA2"); break;
-                case "kernel" or "proxmox": _build.Build("proxmox", "Proxmox VE 9", "\uE968"); break;
-            }
         }
 
         /// <summary>Symbol zu einer Beschriftung wie „Traefik“ oder „Local-Path-Speicher“.</summary>

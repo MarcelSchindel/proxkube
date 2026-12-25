@@ -359,6 +359,9 @@ func runAddonCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 	case "install":
 		_, addon, hasAddon := parseAddonActionArgs(args)
 		return runAddonInstall(cfg, addon, hasAddon)
+	case "check":
+		_, addon, _ := parseAddonActionArgs(args)
+		return runAddonCheck(cfg, addon, hasFlag(args, "--json"))
 	case "remove":
 		_, addon, hasAddon := parseAddonActionArgs(args)
 		return runAddonRemove(cfg, addon, hasAddon)
@@ -371,7 +374,7 @@ func runAddonCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 		addon, mode, hasArgs := parseAddonExposeArgs(args)
 		return runAddonExpose(cfg, cfgPath, addon, mode, hasArgs)
 	default:
-		return fmt.Errorf("usage: proxkube addon install|remove|upgrade|values|list <addon> | expose <addon> <public|tailnet>")
+		return fmt.Errorf("usage: proxkube addon install|check|remove|upgrade|values|list <addon> | expose <addon> <public|tailnet>")
 	}
 }
 

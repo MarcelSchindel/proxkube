@@ -555,9 +555,9 @@ func externalDNSSetArgs(cfg core.Config) []string {
 	}
 	clusterName := cfg.ClusterName
 
-	target := strings.TrimSpace(envString(cfg, "HETZNER_PUBLIC_IP"))
-	if target == "" {
-		target = core.IncrementIPv4(cfg.WorkerIPStart, 0)
+	targets := cfg.PublicIPs()
+	if len(targets) == 0 {
+		targets = []string{core.IncrementIPv4(cfg.WorkerIPStart, 0)}
 	}
 
 	args := []string{
@@ -572,7 +572,9 @@ func externalDNSSetArgs(cfg core.Config) []string {
 		"--set", "sources[0]=ingress",
 		"--set", "sources[1]=service",
 		"--set", "sources[2]=traefik-proxy",
-		"--set", "extraArgs[0]=--default-targets=" + target,
+	}
+	for i, t := range targets {
+		args = append(args, "--set", fmt.Sprintf("extraArgs[%d]=--default-targets=%s", i, t))
 	}
 	if envBool(cfg, "CLOUDFLARE_PROXIED", false) {
 		args = append(args, "--set", "cloudflare.proxied=true")
