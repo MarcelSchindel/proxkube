@@ -532,6 +532,11 @@ func certManagerSetArgs() []string {
 	return []string{"--set", "crds.enabled=true"}
 }
 
+// longhornNodeDownPolicy releases the volumes of a node that is gone. With the
+// default of Longhorn, "do-nothing", an app with data stays stuck until that
+// node comes back.
+const longhornNodeDownPolicy = "delete-both-statefulset-and-deployment-pod"
+
 func longhornSetArgs(cfg core.Config) []string {
 	replicas := strings.TrimSpace(envString(cfg, "LONGHORN_REPLICA_COUNT"))
 	if replicas == "" {
@@ -544,6 +549,7 @@ func longhornSetArgs(cfg core.Config) []string {
 		"--set", "defaultSettings.storageMinimalAvailablePercentage=10",
 		"--set", "defaultSettings.storageReservedPercentageForDefaultDisk=0",
 		"--set", "csi.kubeletRootDir=/var/lib/kubelet",
+		"--set", "defaultSettings.nodeDownPodDeletionPolicy=" + longhornNodeDownPolicy,
 	}
 }
 

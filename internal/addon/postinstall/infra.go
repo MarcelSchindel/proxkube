@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"github.com/MarcelSchindel/proxkube/internal/kubectl"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -519,9 +520,25 @@ func nestedSliceFromUnstructured(obj map[string]any, path ...string) ([]any, boo
 	return s, ok, nil
 }
 
+// longhornReleaseOnNodeDown sets the policy in a Longhorn that is already
+// installed: the values of the chart only count for new settings.
+func longhornReleaseOnNodeDown(cfg core.Config) {
+	const setting = "node-down-pod-deletion-policy"
+	now, err := kubectl.Run(cfg, "-n", "longhorn-system", "get", "settings.longhorn.io", setting, "-o", "jsonpath={.value}")
+	if err != nil || strings.TrimSpace(now) != "do-nothing" {
+		return
+	}
+	if out, err := kubectl.Run(cfg, "-n", "longhorn-system", "patch", "settings.longhorn.io", setting, "--type", "merge", "-p", `{"value":"`+longhornNodeDownPolicy+`"}`); err != nil {
+		fmt.Printf("  longhorn: warn: %s: %s\n", setting, strings.TrimSpace(out))
+		return
+	}
+	fmt.Println("  longhorn: ✓ apps with data move to another node when theirs fails")
+}
+
 // LonghornPostInstall waits for schedulable nodes and creates an Ingress.
 func LonghornPostInstall(deps *Deps, cfg core.Config) error {
 	longhornWaitSchedulable(cfg)
+	longhornReleaseOnNodeDown(cfg)
 
 	domain := clusterDomain(cfg)
 	if domain == "" {
