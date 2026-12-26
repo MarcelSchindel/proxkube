@@ -18,6 +18,8 @@ type Lab interface {
 	// Nodes counts the nodes that have reported within the last seconds. The Ready
 	// condition alone is not enough, it outlives a dead node by almost a minute.
 	Nodes(ctx context.Context) (ready, total int, err error)
+	// Unready lists the apps without all their pods and the volumes without all their copies.
+	Unready(ctx context.Context) (apps, volumes []string, err error)
 	PlaceApp(ctx context.Context, worker string) error      // runs the test app on that worker
 	AppNode(ctx context.Context) (worker string, err error) // where the test app is ready, "" if nowhere
 	AddressHolder(ctx context.Context) string               // load balancer that has the cluster address, "" if unknown
@@ -39,7 +41,7 @@ type Result struct {
 	Scenario
 	Outage   time.Duration // longest time in a row without an answer from the API
 	Moved    time.Duration // until the test app ran on another worker
-	Recovery time.Duration // until all nodes were ready again
+	Recovery time.Duration // until all nodes, apps and volumes were ready again
 	Err      error
 }
 
@@ -91,19 +93,22 @@ func Scenarios(rep Report, holder string) []Scenario {
 type Drill struct {
 	Lab  Lab
 	Log  func(string)
-	Step func(i int, s Scenario, state string, r *Result) // start | app | recover | ok | failed | skipped
+	Step func(i int, s Scenario, state string, r *Result) // start | app | recover | apps | ok | failed | skipped
 
 	Tick                    time.Duration // between two looks at the cluster
 	Hold                    time.Duration // the failure lasts at least this long
 	Settle                  time.Duration // the cluster must be healthy for this long before the next failure
 	MoveLimit, RecoverLimit time.Duration
+	AppLimit                time.Duration // for apps and volumes, after the nodes are back
 	MaxOutage               time.Duration
+
+	broken map[string]bool // apps that did not run before the test either
 }
 
 // NewDrill returns a drill with the usual times.
 func NewDrill(lab Lab) *Drill {
 	return &Drill{Lab: lab, Log: func(string) {}, Step: func(int, Scenario, string, *Result) {},
-		Tick: 2 * time.Second, Hold: 30 * time.Second, Settle: 20 * time.Second, MoveLimit: 5 * time.Minute, RecoverLimit: 10 * time.Minute, MaxOutage: time.Minute}
+		Tick: 2 * time.Second, Hold: 30 * time.Second, Settle: 20 * time.Second, MoveLimit: 5 * time.Minute, RecoverLimit: 10 * time.Minute, AppLimit: 20 * time.Minute, MaxOutage: time.Minute}
 }
 
 // ErrUnhealthy means that the cluster was not fully healthy, so nothing (more) was switched off.
@@ -120,6 +125,9 @@ func (d *Drill) Run(ctx context.Context, all []Scenario) ([]Result, error) {
 	}()
 	d.Log("→ Checking that everything is healthy before the first failure…")
 	if _, err := d.healthy(ctx, min(d.RecoverLimit, 2*time.Minute)); err != nil {
+		return nil, fmt.Errorf("%w, nothing was switched off: %w", ErrUnhealthy, err)
+	}
+	if err := d.baseline(ctx); err != nil {
 		return nil, fmt.Errorf("%w, nothing was switched off: %w", ErrUnhealthy, err)
 	}
 	out := make([]Result, 0, len(all))
@@ -188,6 +196,15 @@ func (d *Drill) one(ctx context.Context, i int, s Scenario) (r Result, recovered
 		r.Err = errors.Join(r.Err, fmt.Errorf("not all nodes came back: %w", err))
 		return r, false
 	}
+	d.Step(i, s, "apps", nil)
+	d.Log("→ All nodes are back. Waiting for the apps and the copies of their data…")
+	waited, err := d.steady(back, d.AppLimit, d.appsRun)
+	r.Recovery += waited
+	if err != nil {
+		r.Err = errors.Join(r.Err, fmt.Errorf("the nodes are back, but not everything on them: %w", err))
+		return r, false
+	}
+	d.Log("  ✓ apps and volumes are complete")
 	return r, true
 }
 
@@ -295,16 +312,75 @@ func (d *Drill) watchAPI(ctx context.Context) func() (time.Duration, error) {
 // healthy waits until the API answers and all nodes are ready, without a break
 // for Settle: two failures at once are more than most clusters can take.
 func (d *Drill) healthy(ctx context.Context, limit time.Duration) (time.Duration, error) {
+	return d.steady(ctx, limit, d.nodesReady)
+}
+
+func (d *Drill) nodesReady(ctx context.Context) error {
+	ready, total, err := d.Lab.Nodes(ctx)
+	if err == nil {
+		err = d.Lab.API(ctx)
+	}
+	if err == nil && ready < total {
+		err = fmt.Errorf("%d of %d nodes are ready", ready, total)
+	}
+	return err
+}
+
+// baseline remembers the apps that do not run before the first failure, they
+// must not count against it. A volume without all its copies stops the test:
+// the failure could hit the last one.
+func (d *Drill) baseline(ctx context.Context) error {
+	d.broken = nil
+	if _, err := d.steady(ctx, min(d.AppLimit, 5*time.Minute), d.volumesComplete); err != nil {
+		return err
+	}
+	apps, _, err := d.Lab.Unready(ctx)
+	if err != nil {
+		return err
+	}
+	d.broken = map[string]bool{}
+	for _, a := range apps {
+		d.broken[a] = true
+	}
+	if len(apps) > 0 {
+		d.Log("  ⚠ these do not run completely, the test ignores them: " + strings.Join(apps, ", "))
+	}
+	return nil
+}
+
+func (d *Drill) volumesComplete(ctx context.Context) error {
+	_, volumes, err := d.Lab.Unready(ctx)
+	if err == nil && len(volumes) > 0 {
+		err = fmt.Errorf("volumes without all their copies: %s", strings.Join(volumes, ", "))
+	}
+	return err
+}
+
+func (d *Drill) appsRun(ctx context.Context) error {
+	if err := d.nodesReady(ctx); err != nil {
+		return err
+	}
+	apps, volumes, err := d.Lab.Unready(ctx)
+	if err != nil {
+		return err
+	}
+	apps = slices.DeleteFunc(apps, func(a string) bool { return d.broken[a] })
+	switch {
+	case len(apps) > 0:
+		return fmt.Errorf("not running yet: %s", strings.Join(apps, ", "))
+	case len(volumes) > 0:
+		return fmt.Errorf("volumes without all their copies: %s", strings.Join(volumes, ", "))
+	}
+	return nil
+}
+
+// steady waits until check finds nothing for Settle without a break. It returns
+// how long that took, without the Settle at the end.
+func (d *Drill) steady(ctx context.Context, limit time.Duration, check func(context.Context) error) (time.Duration, error) {
 	start := time.Now()
-	var good time.Time // healthy since
+	var good time.Time // fine since
 	for {
-		ready, total, err := d.Lab.Nodes(ctx)
-		if err == nil {
-			err = d.Lab.API(ctx)
-		}
-		if err == nil && ready < total {
-			err = fmt.Errorf("%d of %d nodes are ready", ready, total)
-		}
+		err := check(ctx)
 		switch {
 		case err != nil:
 			good = time.Time{}

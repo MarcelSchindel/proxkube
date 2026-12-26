@@ -48,6 +48,12 @@ func buildPostInstallDeps() *pi.Deps {
 				internal[i] = uptimekuma.Monitor{Name: m.Name, Addon: m.Addon, Extern: m.Extern, Intern: m.Intern}
 			}
 			return uptimekuma.Sync(buildUptimeKumaDeps(), cfg, username, password, internal)
+		}, RemoveUptimeKuma: func(cfg runtimeConfig, username, password string, monitors []pi.UKMonitor) error {
+			internal := make([]uptimekuma.Monitor, len(monitors))
+			for i, m := range monitors {
+				internal[i] = uptimekuma.Monitor{Name: m.Name, Addon: m.Addon, Extern: m.Extern, Intern: m.Intern}
+			}
+			return uptimekuma.Remove(buildUptimeKumaDeps(), cfg, username, password, internal)
 		},
 		ConfigureArgocdOIDC: func(cfg runtimeConfig) {
 			gitopspkg.ArgocdConfigureOIDC(buildGitopsPostInstallDeps(), cfg)

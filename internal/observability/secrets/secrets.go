@@ -21,6 +21,12 @@ import (
 
 // ── injectable dependencies ───────────────────────────────────────────────────
 
+// Secrets that only keep a login for display, no pod uses them.
+const (
+	TraefikLogin     = "traefik-admin-login"
+	VaultwardenLogin = "vaultwarden-admin-login"
+)
+
 // Deps holds cmd-level helpers that cannot be imported directly into this
 // package without creating an import cycle.
 type Deps struct {
@@ -236,6 +242,9 @@ func (b *builder) addTraefik() {
 	}
 	pw := strings.TrimSpace(b.cfg.EnvString("_ADMIN_UI_PASSWORD_OUT"))
 	if pw == "" {
+		pw = b.kb64("get", "secret", TraefikLogin, "-n", "traefik", "-o", "jsonpath={.data.password}")
+	}
+	if pw == "" { // installed before 1.6.46
 		pw = b.kb64("get", "secret", "traefik-basic-auth", "-n", "traefik", "-o", "jsonpath={.data.password}")
 	}
 	if pw != "" {
@@ -288,7 +297,10 @@ func (b *builder) addVaultwarden() {
 	if !b.installed["vaultwarden"] {
 		return
 	}
-	token := b.kb64("get", "secret", "vaultwarden-secret", "-n", "vaultwarden", "-o", "jsonpath={.data.ADMIN_TOKEN}")
+	token := b.kb64("get", "secret", VaultwardenLogin, "-n", "vaultwarden", "-o", "jsonpath={.data.admin_token}")
+	if token == "" { // installed before 1.6.46, or the user set a hash
+		token = b.kb64("get", "secret", "vaultwarden-secret", "-n", "vaultwarden", "-o", "jsonpath={.data.ADMIN_TOKEN}")
+	}
 	if token != "" {
 		b.storeVault("vaultwarden", map[string]string{"admin_token": token})
 	}

@@ -14,6 +14,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/MarcelSchindel/proxkube/internal/cluster/ready"
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
@@ -290,6 +291,7 @@ func bouncePostRotation(cfg core.Config, onLine func(string)) {
 		onLine("  ✗ k8s client: " + err.Error())
 		return
 	}
+	var restarted []BounceTarget
 	for _, t := range BounceTargets {
 		ref := t.Kind + "/" + t.Name
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -310,58 +312,68 @@ func bouncePostRotation(cfg core.Config, onLine func(string)) {
 			onLine("  ✗ " + t.NS + "/" + ref + ": " + strings.TrimSpace(out))
 			continue
 		}
-		onLine("  ✓ " + t.NS + "/" + ref)
+		restarted = append(restarted, t)
 	}
+	waitRestarted(cfg, restarted, onLine)
 	checkVolumes(cfg, onLine)
+}
+
+// waitRestarted waits until the restarted controllers run again.
+func waitRestarted(cfg core.Config, restarted []BounceTarget, onLine func(string)) {
+	if len(restarted) == 0 {
+		return
+	}
+	onLine("→ Waiting until they run again…")
+	for _, t := range restarted {
+		if out, err := kctl.RunTimeout(cfg, 5*time.Minute, "-n", t.NS, "rollout", "status", t.Kind+"/"+t.Name, "--timeout=4m"); err != nil {
+			onLine("  ⚠ " + t.NS + "/" + t.Kind + "/" + t.Name + " is not ready yet: " + strings.TrimSpace(out))
+			continue
+		}
+		onLine("  ✓ " + t.NS + "/" + t.Kind + "/" + t.Name)
+	}
 }
 
 // checkVolumes waits until Longhorn has all copies again after its managers
 // were restarted. Its instance managers are left alone: they do not talk to the
 // API server, and restarting them would detach the volumes of running apps.
 func checkVolumes(cfg core.Config, onLine func(string)) {
-	if out, err := kctl.Run(cfg, "get", "crd", "volumes.longhorn.io", "--ignore-not-found", "-o", "name"); err != nil || strings.TrimSpace(out) == "" {
-		return // no Longhorn
+	run := func(args ...string) (string, error) { return kctl.Run(cfg, args...) }
+	if vols, err := ready.Volumes(run); err == nil && len(vols) == 0 {
+		return // no Longhorn, or nothing on it
 	}
 	onLine("")
 	onLine("→ Checking the Longhorn volumes…")
-	if bad := waitVolumesHealthy(cfg, 5*time.Minute, onLine); bad != "" {
+	if bad := waitVolumesHealthy(run, 5*time.Minute, 20*time.Second, 5*time.Second, onLine); bad != "" {
 		onLine("  ⚠ these volumes do not have all their copies yet: " + bad)
 		return
 	}
 	onLine("  ✓ all volumes have all their copies")
 }
 
-// waitVolumesHealthy waits until all volumes in use have all their copies. It
-// returns the volumes that are still incomplete.
-func waitVolumesHealthy(cfg core.Config, timeout time.Duration, onLine func(string)) string {
+// waitVolumesHealthy waits until all volumes in use have had all their copies
+// for settle without a break: the state is old for a moment after the managers
+// start. It returns the volumes that are still incomplete.
+func waitVolumesHealthy(run ready.Kubectl, timeout, settle, tick time.Duration, onLine func(string)) string {
 	said := ""
-	for deadline := time.Now().Add(timeout); ; time.Sleep(5 * time.Second) {
-		out, err := kctl.Run(cfg, "-n", "longhorn-system", "get", "volumes.longhorn.io", "--no-headers", "-o",
-			"custom-columns=N:.metadata.name,S:.status.state,R:.status.robustness,NS:.status.kubernetesStatus.namespace,PVC:.status.kubernetesStatus.pvcName")
-		bad := incompleteVolumes(out)
+	var good time.Time
+	for deadline := time.Now().Add(timeout); ; time.Sleep(tick) {
+		vols, err := ready.Volumes(run)
+		bad := strings.Join(ready.Incomplete(vols), ", ")
 		if err != nil {
-			bad = "unknown (" + strings.TrimSpace(out) + ")"
+			bad = "unknown (" + err.Error() + ")"
 		}
-		if bad == "" || time.Now().After(deadline) {
+		switch {
+		case bad != "":
+			good = time.Time{}
+		case good.IsZero():
+			good = time.Now()
+		}
+		if bad == "" && time.Since(good) >= settle || time.Now().After(deadline) {
 			return bad
 		}
-		if bad != said {
+		if bad != "" && bad != said {
 			onLine("  … waiting for all copies of: " + bad)
 			said = bad
 		}
 	}
-}
-
-func incompleteVolumes(out string) string {
-	var bad []string
-	for _, l := range strings.Split(out, "\n") {
-		if f := strings.Fields(l); len(f) >= 2 && f[1] != "detached" && (len(f) < 3 || f[2] != "healthy") {
-			name := f[0]
-			if len(f) >= 5 && f[4] != "<none>" {
-				name = f[3] + "/" + f[4]
-			}
-			bad = append(bad, name)
-		}
-	}
-	return strings.Join(bad, ", ")
 }

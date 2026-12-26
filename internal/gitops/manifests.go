@@ -189,7 +189,7 @@ func addVaultwardenManifests(cfg core.Config, add func(string, string, any) erro
 	}
 	version := strings.TrimSpace(cfg.EnvString("VAULTWARDEN_VERSION"))
 	if version == "" {
-		version = "latest"
+		version = manifest.VaultwardenVersion
 	}
 	vwDomain := strings.TrimSpace(cfg.EnvString("VAULTWARDEN_DOMAIN"))
 	if vwDomain == "" {
@@ -292,7 +292,7 @@ func prepareUptimeKumaEnv(env map[string]string) {
 
 func prepareVaultwardenEnv(env map[string]string) {
 	if strings.TrimSpace(env["VAULTWARDEN_VERSION"]) == "" {
-		env["VAULTWARDEN_VERSION"] = "1.35.4"
+		env["VAULTWARDEN_VERSION"] = manifest.VaultwardenVersion
 	}
 	if strings.TrimSpace(env["VAULTWARDEN_STORAGE"]) == "" {
 		env["VAULTWARDEN_STORAGE"] = "5G"

@@ -161,7 +161,7 @@ namespace ProxkubeDesktop.Pages
             ["VELERO_PBS_NFS_PATH"] = ("PBS-NFS-Pfad", "NFS-Exportpfad"),
             ["ADDON_VAULTWARDEN"] = ("Vaultwarden", "Bitwarden-kompatibler Passwort-Manager"),
             ["VAULTWARDEN_DOMAIN"] = ("Domain", "Standard: vaultwarden.<Cluster-Domain>"),
-            ["VAULTWARDEN_VERSION"] = ("Version", "Feste Version für den Dauerbetrieb (z. B. 1.35.0)"),
+            ["VAULTWARDEN_VERSION"] = ("Version", "Leer = die mit proxkube getestete Version"),
             ["VAULTWARDEN_ADMIN_TOKEN"] = ("Admin-Token", "Wird erzeugt, wenn leer"),
             ["VAULTWARDEN_STORAGE"] = ("Speichergröße", "Volume-Größe für die Daten"),
             ["VAULTWARDEN_STORAGE_CLASS"] = ("StorageClass", "StorageClass für das Vaultwarden-Volume"),

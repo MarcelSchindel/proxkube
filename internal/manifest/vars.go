@@ -108,6 +108,9 @@ type WildcardCertVars struct {
 	DomainDashed     string `manifest:"required"`
 }
 
+// VaultwardenVersion is installed unless VAULTWARDEN_VERSION says otherwise.
+const VaultwardenVersion = "1.38.0"
+
 // TLSRestoreVars renders cert-manager/wildcard-tls-restore-secret.yaml.
 // The ownership annotations (cert-manager.io/*) and fao label are required:
 // without them, cert-manager treats the restored Secret as foreign and issues

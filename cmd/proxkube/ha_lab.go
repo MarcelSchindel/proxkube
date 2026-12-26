@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
+	readypkg "github.com/MarcelSchindel/proxkube/internal/cluster/ready"
 	"github.com/MarcelSchindel/proxkube/internal/ha"
 	installpkg "github.com/MarcelSchindel/proxkube/internal/install"
 	"github.com/MarcelSchindel/proxkube/internal/proxmox"
@@ -34,7 +35,7 @@ const (
 )
 
 // haEvent is one line for the Desktop app. State: planned | start | app |
-// recover | ok | failed | skipped; the seconds belong to the result.
+// recover | apps | ok | failed | skipped; the seconds belong to the result.
 type haEvent struct {
 	T        string   `json:"t"` // "hatest"
 	Idx      int      `json:"idx"`
@@ -103,7 +104,7 @@ func runHATestAll(cfg runtimeConfig, yes bool) error {
 	if len(all) == 0 {
 		return errors.New("nothing in this cluster exists more than once, so any failure stops it – there is nothing to test")
 	}
-	fmt.Printf("Failure test: %d scenarios, about %d minutes\n", len(all), 4*len(all))
+	fmt.Printf("Failure test: %d scenarios, about %d minutes\n", len(all), 6*len(all))
 	for i, s := range all {
 		fmt.Printf("  %d. %s\n", i+1, scenarioTitle(s))
 		emitHA(newHAEvent(i, len(all), s, "planned", nil))
@@ -149,17 +150,25 @@ func resultLine(r ha.Result) string {
 	return s
 }
 
-// haSpreadDNS repairs what the failures leave behind: CoreDNS pods that all
-// moved to the same node stay there when the others come back.
-func haSpreadDNS(cfg runtimeConfig) {
+// dnsNode asks the cluster whether DNS depends on a single node, and on which.
+func dnsNode(cfg runtimeConfig) string {
 	client, err := newKubernetesClient(cfg)
 	if err != nil {
-		return
+		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	pods, err := client.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
-	if err != nil || dnsOnOneNode(pods.Items) == "" {
+	if err != nil {
+		return ""
+	}
+	return dnsOnOneNode(pods.Items)
+}
+
+// haSpreadDNS repairs what the failures leave behind: CoreDNS pods that all
+// moved to the same node stay there when the others come back.
+func haSpreadDNS(cfg runtimeConfig) {
+	if dnsNode(cfg) == "" {
 		return
 	}
 	if _, err := kubectlRun(cfg, "-n", "kube-system", "rollout", "restart", "deployment/coredns"); err == nil {
@@ -181,6 +190,7 @@ func haSummary(results []ha.Result) error {
 		return fmt.Errorf("the cluster survived %d of %d failures, not survived or not tested: %s", ok, len(results), strings.Join(bad, ", "))
 	}
 	fmt.Printf("\n✓ The cluster survived all %d failures\n", ok)
+	fmt.Println("If a server stays off, Kubernetes moves the apps after about five minutes. With data on Longhorn it can take ten.")
 	return nil
 }
 
@@ -336,33 +346,37 @@ func (l *haLab) Nodes(ctx context.Context) (ready, total int, err error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	leases, err := l.kube.CoordinationV1().Leases(corev1.NamespaceNodeLease).List(ctx, metav1.ListOptions{})
+	seen, err := readypkg.Leases(ctx, l.kube)
 	if err != nil {
 		return 0, 0, err
-	}
-	seen := map[string]time.Time{}
-	for _, x := range leases.Items {
-		if x.Spec.RenewTime != nil {
-			seen[x.Name] = x.Spec.RenewTime.Time
-		}
 	}
 	ready, total = freshNodes(nodes.Items, seen)
 	return ready, total, nil
 }
 
-// freshNodes counts the nodes that are ready and have renewed their lease (every
-// ten seconds) lately. The newest lease serves as the clock, this computer's may be wrong.
-func freshNodes(nodes []corev1.Node, seen map[string]time.Time) (ready, total int) {
-	var now time.Time
-	for _, t := range seen {
-		if t.After(now) {
-			now = t
+func (l *haLab) Unready(ctx context.Context) (apps, volumes []string, err error) {
+	all, err := readypkg.Workloads(ctx, l.kube)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, a := range all {
+		if !strings.HasPrefix(a, haTestNS+"/") {
+			apps = append(apps, a)
 		}
 	}
+	vols, err := readypkg.Volumes(func(args ...string) (string, error) {
+		return kubectlRunTimeout(l.cfg, 20*time.Second, args...)
+	})
+	return apps, readypkg.Incomplete(vols), err
+}
+
+// freshNodes counts the nodes that are ready and have renewed their lease (every
+// ten seconds) lately.
+func freshNodes(nodes []corev1.Node, seen map[string]time.Time) (ready, total int) {
 	for _, n := range nodes {
 		total++
 		for _, c := range n.Status.Conditions {
-			if c.Type == corev1.NodeReady && c.Status == corev1.ConditionTrue && now.Sub(seen[n.Name]) < 25*time.Second {
+			if c.Type == corev1.NodeReady && c.Status == corev1.ConditionTrue && !readypkg.Silent(n.Name, seen) {
 				ready++
 			}
 		}

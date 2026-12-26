@@ -112,6 +112,7 @@ namespace ProxkubeDesktop.Core
                 case "start": Busy(r, title, "Die VMs werden hart abgeschaltet, wie bei einem Stromausfall.", "ausgefallen", Res.Err); break;
                 case "app": Busy(r, title, "Kubernetes startet die Test-App auf einem anderen Worker. Das dauert ein bis zwei Minuten.", "App zieht um", Res.Warn); break;
                 case "recover": Busy(r, title, "Die VMs starten wieder, danach müssen alle Nodes gesund sein.", "erholt sich", Res.Accent); break;
+                case "apps": Busy(r, title, "Die Nodes sind zurück. Jetzt müssen alle Apps wieder laufen und alle Kopien der Daten da sein. Das kann einige Minuten dauern.", "Apps starten", Res.Accent); break;
                 case "ok":
                     _survived++;
                     Done(r, Res.Ok, "✓ überstanden", (outage > 0 ? $"Steuerung {outage} Sekunden weg" : "Steuerung durchgehend erreichbar") + (moved > 0 ? $" · App nach {moved} Sekunden umgezogen" : ""));

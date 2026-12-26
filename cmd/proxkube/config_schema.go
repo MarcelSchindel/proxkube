@@ -338,7 +338,7 @@ var configGroups = []cfgGroup{
 		Fields: []cfgFieldDef{
 			{Key: "ADDON_VAULTWARDEN", Type: cfgBool, Label: "Enable Vaultwarden", Desc: "Bitwarden-compatible self-hosted password manager"},
 			{Key: "VAULTWARDEN_DOMAIN", Type: cfgString, Label: "Domain", Desc: "default: vaultwarden.<CLOUDFLARE_DOMAIN>"},
-			{Key: "VAULTWARDEN_VERSION", Type: cfgString, Label: "Version", Desc: "Pin a specific version in production (e.g. 1.35.0)"},
+			{Key: "VAULTWARDEN_VERSION", Type: cfgString, Label: "Version", Desc: "Empty = the version proxkube was tested with"},
 			{Key: "VAULTWARDEN_ADMIN_TOKEN", Type: cfgPassword, Label: "Admin token", Desc: "auto-generated if empty"},
 			{Key: "VAULTWARDEN_STORAGE", Type: cfgString, Label: "Storage size", Desc: "PVC size for data"},
 			{Key: "VAULTWARDEN_STORAGE_CLASS", Type: cfgString, Label: "Storage class", Desc: "StorageClass for Vaultwarden PVC"},

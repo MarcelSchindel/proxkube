@@ -23,6 +23,9 @@ type fakeLab struct {
 	stops    []string
 	cleaned  bool
 	onStop   func()
+
+	badApps, badVolumes []string
+	slow                int // so many looks until apps and volumes are back
 }
 
 func threeHosts() []Member {
@@ -88,6 +91,17 @@ func (f *fakeLab) Nodes(context.Context) (ready, total int, err error) {
 	return ready, total, nil
 }
 
+func (f *fakeLab) Unready(context.Context) (apps, volumes []string, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	apps = append(apps, f.badApps...)
+	if len(f.stops) > 0 && f.slow > 0 { // back a while after the nodes
+		f.slow--
+		return append(apps, "x/shop"), []string{"x/data"}, nil
+	}
+	return apps, f.badVolumes, nil
+}
+
 func (f *fakeLab) PlaceApp(_ context.Context, w string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -118,7 +132,7 @@ func newDrill(f *fakeLab) (*Drill, *[]string) {
 	}
 	var steps []string
 	d := NewDrill(f)
-	d.Tick, d.Hold, d.Settle, d.MoveLimit, d.RecoverLimit, d.MaxOutage = time.Millisecond, 10*time.Millisecond, 3*time.Millisecond, 60*time.Millisecond, 200*time.Millisecond, 100*time.Millisecond
+	d.Tick, d.Hold, d.Settle, d.MoveLimit, d.RecoverLimit, d.AppLimit, d.MaxOutage = time.Millisecond, 10*time.Millisecond, 3*time.Millisecond, 60*time.Millisecond, 200*time.Millisecond, 100*time.Millisecond, 100*time.Millisecond
 	d.Step = func(_ int, s Scenario, state string, _ *Result) {
 		steps = append(steps, s.ID+":"+s.Name+":"+state)
 	}
@@ -169,7 +183,7 @@ func TestDrillSurvives(t *testing.T) {
 	if len(f.off) != 0 || f.maxOff != 3 || !f.cleaned {
 		t.Errorf("still off: %v, at most %d off at once, cleaned %v", f.off, f.maxOff, f.cleaned)
 	}
-	if got := strings.Join((*steps)[:3], " "); got != "lb:lb:start lb:lb:recover lb:lb:ok" {
+	if got := strings.Join((*steps)[:4], " "); got != "lb:lb:start lb:lb:recover lb:lb:apps lb:lb:ok" {
 		t.Errorf("steps: %s", got)
 	}
 }
@@ -221,5 +235,25 @@ func TestDrillRestoresWhenCancelled(t *testing.T) {
 	res, err := d.Run(ctx, Scenarios(report(f.members), "lb"))
 	if err == nil || len(f.off) != 0 || !f.cleaned {
 		t.Errorf("err = %v, off = %v, results = %+v", err, f.off, res)
+	}
+}
+
+// The nodes are ready long before the apps: the next failure has to wait.
+func TestDrillWaitsForApps(t *testing.T) {
+	f := &fakeLab{slow: 5, badApps: []string{"x/broken-before"}}
+	d, _ := newDrill(f)
+	all := Scenarios(report(f.members), "lb")
+	if res, err := d.Run(context.Background(), all[:1]); err != nil || res[0].Err != nil || f.slow != 0 {
+		t.Errorf("%v %+v, slow = %d", err, res, f.slow)
+	}
+	f = &fakeLab{slow: 1 << 30}
+	d, _ = newDrill(f)
+	if res, err := d.Run(context.Background(), all[:2]); !errors.Is(err, ErrUnhealthy) || len(res) != 1 || len(f.stops) != 1 || !strings.Contains(err.Error(), "x/shop") {
+		t.Errorf("went on without the apps: %v %+v", err, res)
+	}
+	f = &fakeLab{badVolumes: []string{"x/data"}}
+	d, _ = newDrill(f)
+	if _, err := d.Run(context.Background(), all); !errors.Is(err, ErrUnhealthy) || len(f.stops) != 0 {
+		t.Errorf("switched off %v with an incomplete volume: %v", f.stops, err)
 	}
 }
