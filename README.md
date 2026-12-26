@@ -122,6 +122,20 @@ proxkube sets up rented dedicated servers from the rescue system: Debian 13, Pro
 > [!IMPORTANT]
 > **Not affiliated with Hetzner.** proxkube is an independent project, neither made, endorsed nor supported by Hetzner Online GmbH. It only uses their public interfaces, with your own account. Orders and their costs are a matter between you and Hetzner.
 
+## With Claude
+
+Claude on your computer can look after the cluster over the Model Context Protocol: state, logs, backups, apps.
+In the Windows app you choose under "Settings" → "Claude" what it may do.
+
+| Level | What Claude can do |
+|---|---|
+| Look only | state, checks, logs, backups |
+| Install and back up too | apps, add-ons, backups, more workers |
+| Dangerous actions too | resets, upgrades, failure tests, deletions. You confirm each one in the app |
+
+It gets no passwords, and it cannot order or cancel anything at Hetzner. What Claude reads goes to Anthropic. proxkube hides passwords in it as far as it recognizes them.
+Without the Windows app, `claude mcp add proxkube -- proxkube mcp --config k8s.env` gives Claude read access.
+
 ## If something does not work
 
 - **"Health" → "Check everything"** in the Windows app, or `proxkube health`, names the cause and the solution.

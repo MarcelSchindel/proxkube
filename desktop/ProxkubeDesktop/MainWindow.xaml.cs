@@ -66,6 +66,7 @@ namespace ProxkubeDesktop
                     }
                 };
                 ClusterWatch.Start(DispatcherQueue);
+                McpBridge.Start(DispatcherQueue);
             }
 
             _toastTimer = DispatcherQueue.CreateTimer();

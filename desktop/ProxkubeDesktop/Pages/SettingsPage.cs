@@ -45,6 +45,22 @@ namespace ProxkubeDesktop.Pages
                 AutostartToggle(),
                 Toggle("Vor Add-on-Installation, -Upgrade und Kubernetes-Upgrade einen VM-Snapshot vorschlagen", c => c.SnapshotBeforeRisky, (c, v) => c.SnapshotBeforeRisky = v)));
 
+            var level = Ui.Combo("Was Claude darf", new[] { "Nichts", "Nur ansehen", "Auch installieren und sichern", "Auch Gefährliches, mit Bestätigung" }, AppState.Cfg.McpLevel, 320);
+            level.SelectionChanged += (_, _) =>
+            {
+                if (level.SelectedIndex < 0 || level.SelectedIndex == AppState.Cfg.McpLevel) return;
+                AppState.Cfg.McpLevel = level.SelectedIndex;
+                AppState.Cfg.Save();
+                McpBridge.Apply();
+            };
+            Add(Ui.Card("Claude",
+                "Claude auf diesem PC kann deinen Cluster ansehen und auf Wunsch bedienen. Was es liest, etwa Namen, Zustand und Logs, geht dabei an Anthropic. " +
+                "Passwörter und Tokens entfernt proxkube vorher, soweit es sie erkennt. Zurücksetzen, Upgrades, Ausfalltests und Löschen bestätigst du jedes Mal hier in der App. Bestellen oder kündigen bei Hetzner kann Claude nicht.",
+                level,
+                Ui.Row(
+                    Ui.Btn("In Claude Desktop eintragen", "\uE710", (_, _) => AddToClaude()),
+                    Ui.Btn("Befehl für Claude Code kopieren", "\uE8C8", (_, _) => { Copy(McpBridge.ClaudeCodeCommand); AppState.Toast("Befehl kopiert. Füge ihn in ein Terminal ein.", InfoBarSeverity.Success); }))));
+
             Add(Ui.Card("Dateien", null,
                 Ui.Hint("Einstellungen und Schlüssel: " + Config.Dir),
                 Ui.Row(
@@ -61,6 +77,24 @@ namespace ProxkubeDesktop.Pages
                 Ui.Row(
                     Ui.Btn("Exportieren …", "\uEDE1", (_, _) => ExportSettings()),
                     Ui.Btn("Importieren …", "\uE8B5", (_, _) => ImportSettings()))));
+        }
+
+        static void AddToClaude()
+        {
+            if (AppState.Cfg.McpLevel == McpBridge.Off) { AppState.Toast("Wähle zuerst aus, was Claude darf.", InfoBarSeverity.Warning); return; }
+            try
+            {
+                if (McpBridge.AddToClaudeDesktop()) AppState.Toast("Eingetragen. Beende Claude Desktop ganz und starte es neu, dann kennt es proxkube.", InfoBarSeverity.Success);
+                else AppState.Toast("Claude Desktop wurde auf diesem PC nicht gefunden.", InfoBarSeverity.Warning);
+            }
+            catch (Exception ex) { AppState.Toast("Eintragen hat nicht geklappt: " + ex.Message, InfoBarSeverity.Error); }
+        }
+
+        static void Copy(string text)
+        {
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(text);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
         }
 
         static IntPtr Hwnd => WinRT.Interop.WindowNative.GetWindowHandle(AppState.Window);

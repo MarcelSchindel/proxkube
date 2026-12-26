@@ -36,6 +36,8 @@ namespace ProxkubeDesktop.Core
         public bool SetupDone { get; set; }
         /// <summary>Windows-Benachrichtigungen bei Problemen (Pod abgestürzt, Vault versiegelt, Speicher knapp).</summary>
         public bool Notify { get; set; } = true;
+        /// <summary>Was Claude darf: 0 = nichts, 1 = ansehen, 2 = auch ändern, 3 = auch Gefährliches mit Bestätigung (siehe McpBridge).</summary>
+        public int McpLevel { get; set; }
         /// <summary>Schließen-Knopf versteckt das Fenster in den Infobereich, die Überwachung läuft weiter.</summary>
         public bool CloseToTray { get; set; } = true;
         /// <summary>Vor Add-on-Installation/-Upgrade und Kubernetes-Upgrade einen VM-Snapshot anlegen.</summary>
@@ -73,6 +75,7 @@ namespace ProxkubeDesktop.Core
                 c.Language = Str(o, "Language", "");
                 c.SetupDone = Str(o, "SetupDone", "0") != "0";
                 c.Notify = Str(o, "Notify", "1") != "0";
+                c.McpLevel = int.TryParse(Str(o, "McpLevel", "0"), out var ml) ? Math.Clamp(ml, 0, 3) : 0;
                 c.CloseToTray = Str(o, "CloseToTray", "1") != "0";
                 c.SnapshotBeforeRisky = Str(o, "SnapshotBeforeRisky", "1") != "0";
                 c.MaintEnabled = Str(o, "MaintEnabled", "0") != "0";
@@ -110,6 +113,7 @@ namespace ProxkubeDesktop.Core
                 ["Language"] = Language,
                 ["SetupDone"] = SetupDone ? "1" : "0",
                 ["Notify"] = Notify ? "1" : "0",
+                ["McpLevel"] = McpLevel.ToString(),
                 ["CloseToTray"] = CloseToTray ? "1" : "0",
                 ["SnapshotBeforeRisky"] = SnapshotBeforeRisky ? "1" : "0",
                 ["MaintEnabled"] = MaintEnabled ? "1" : "0",
