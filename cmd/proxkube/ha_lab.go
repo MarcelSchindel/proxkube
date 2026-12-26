@@ -128,6 +128,7 @@ func runHATestAll(cfg runtimeConfig, yes bool) error {
 	if err != nil {
 		return err
 	}
+	haSpreadDNS(cfg)
 	return haSummary(results)
 }
 
@@ -146,6 +147,24 @@ func resultLine(r ha.Result) string {
 		s += fmt.Sprintf(", the test app moved within %s", r.Moved.Round(time.Second))
 	}
 	return s
+}
+
+// haSpreadDNS repairs what the failures leave behind: CoreDNS pods that all
+// moved to the same node stay there when the others come back.
+func haSpreadDNS(cfg runtimeConfig) {
+	client, err := newKubernetesClient(cfg)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pods, err := client.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
+	if err != nil || dnsOnOneNode(pods.Items) == "" {
+		return
+	}
+	if _, err := kubectlRun(cfg, "-n", "kube-system", "rollout", "restart", "deployment/coredns"); err == nil {
+		fmt.Println("→ Spreading CoreDNS over the nodes again")
+	}
 }
 
 // haSummary is an error unless every scenario was survived.

@@ -485,6 +485,7 @@ func StepWaitForAllNodesReady(deps Deps) func(context.Context, core.Config, prox
 		deadline := time.Now().Add(20 * time.Minute)
 		for {
 			if checkAllNodesReady(deps, cfg, r, cp1, expected) {
+				spreadDNS(deps, cfg, r, cp1, expected)
 				return nil
 			}
 			if time.Now().After(deadline) {
@@ -497,6 +498,20 @@ func StepWaitForAllNodesReady(deps Deps) func(context.Context, core.Config, prox
 			}
 		}
 	}
+}
+
+// spreadDNS restarts CoreDNS once all nodes are there. Its pods were scheduled
+// when the first control plane was alone, so without this they all stay there
+// and the cluster has no DNS while that one node is down.
+func spreadDNS(deps Deps, cfg core.Config, r Reporter, cp1 string, nodes int) {
+	if nodes < 2 {
+		return
+	}
+	if _, err := deps.VMSSSH(cfg, cp1, "kubectl -n kube-system rollout restart deployment/coredns"); err != nil {
+		r.StepEvent(fmt.Sprintf("  warn: CoreDNS was not spread over the nodes: %v", err))
+		return
+	}
+	r.StepEvent("  - spreading CoreDNS over the nodes")
 }
 
 func checkAllNodesReady(deps Deps, cfg core.Config, r Reporter, cp1 string, expected int) bool {

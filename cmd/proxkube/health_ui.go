@@ -231,7 +231,35 @@ func healthPodsSection(ctx context.Context, client *kubernetes.Clientset, d *hea
 			sec.items = append(sec.items, hItem{label: b, status: hFail, sub: true, bar: -1})
 		}
 	}
+	if node := dnsOnOneNode(pods.Items); node != "" {
+		sec.items = append(sec.items, hItem{
+			label: "DNS runs on one node only", value: node + ", spread it with: kubectl -n kube-system rollout restart deployment/coredns", status: hWarn, bar: -1,
+		})
+	}
 	return sec
+}
+
+// dnsOnOneNode returns the node when all running CoreDNS pods share it although
+// there are others: while it is down, no app finds another one.
+func dnsOnOneNode(pods []corev1.Pod) string {
+	node, count, others := "", 0, false
+	for _, p := range pods {
+		if p.Namespace != "kube-system" || p.Labels["k8s-app"] != "kube-dns" || p.Spec.NodeName == "" || p.Status.Phase != corev1.PodRunning {
+			continue
+		}
+		if node != "" && p.Spec.NodeName != node {
+			return ""
+		}
+		node = p.Spec.NodeName
+		count++
+	}
+	for _, p := range pods {
+		others = others || p.Spec.NodeName != "" && p.Spec.NodeName != node
+	}
+	if count < 2 || !others {
+		return ""
+	}
+	return node
 }
 
 func healthEtcdSection(ctx context.Context, cfg runtimeConfig, client *kubernetes.Clientset, d *healthData) hSection {

@@ -61,7 +61,7 @@ func (c control) state() (State, error) {
 	var s State
 	b, err := os.ReadFile(filepath.Join(c.dir, "state.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return s, fmt.Errorf("proxkube Desktop has not enabled access. The user can do so under Settings → Claude")
+		return s, fmt.Errorf("proxkube Desktop has not enabled access. The user can do so under Einstellungen → Claude (Settings → Claude in the English app)")
 	}
 	if err != nil {
 		return s, err
