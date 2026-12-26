@@ -140,22 +140,27 @@ func installAddonViaHelmStream(deps *Deps, ctx context.Context, cfg core.Config,
 	if err := RunHelmStream(ctx, args); err != nil {
 		return err
 	}
-	deps.ApplyPodSecurityLabels(cfg, ns, addonName)
-	deps.ApplyNetworkPolicies(cfg, ns, addonName)
-	if err := deps.AddonPostInstall(cfg, addonName); err != nil {
+	if err := AfterHelm(deps, cfg, addonName, ns); err != nil {
 		return err
 	}
 	deps.MaybeGitopsOnboard(cfg, addonName)
 	return nil
 }
 
+// AfterHelm sets up what belongs to an add-on besides its chart: logins,
+// certificates, addresses, rules. An upgrade needs it as well, else fixes there
+// would never reach a cluster that already has the add-on.
+func AfterHelm(deps *Deps, cfg core.Config, addonName, ns string) error {
+	deps.ApplyPodSecurityLabels(cfg, ns, addonName)
+	deps.ApplyNetworkPolicies(cfg, ns, addonName)
+	return deps.AddonPostInstall(cfg, addonName)
+}
+
 func installTailscaleWithRetry(deps *Deps, ctx context.Context, cfg core.Config, addonName, ns string, args []string) error {
 	helmOut, err := RunHelmCapture(ctx, args, false)
 	if err == nil {
 		printIfNonEmpty(helmOut)
-		deps.ApplyPodSecurityLabels(cfg, ns, addonName)
-		deps.ApplyNetworkPolicies(cfg, ns, addonName)
-		if err := deps.AddonPostInstall(cfg, addonName); err != nil {
+		if err := AfterHelm(deps, cfg, addonName, ns); err != nil {
 			return err
 		}
 		deps.MaybeGitopsOnboard(cfg, addonName)
@@ -184,9 +189,7 @@ func installTailscaleWithRetry(deps *Deps, ctx context.Context, cfg core.Config,
 		helmOut, err = RunHelmCapture(ctx, args, false)
 		if err == nil {
 			printIfNonEmpty(helmOut)
-			deps.ApplyPodSecurityLabels(cfg, ns, addonName)
-			deps.ApplyNetworkPolicies(cfg, ns, addonName)
-			return nil
+			return AfterHelm(deps, cfg, addonName, ns)
 		}
 	}
 	return err
