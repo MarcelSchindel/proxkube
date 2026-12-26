@@ -90,7 +90,7 @@ var configGroups = []cfgGroup{
 	{
 		Title: "KUBERNETES NETWORK",
 		Fields: []cfgFieldDef{
-			{Key: "CNI_PLUGIN", Type: cfgSelect, Label: "CNI plugin", Desc: "Container network interface", Options: []string{"flannel", "calico", "cilium"}},
+			{Key: "CNI_PLUGIN", Type: cfgSelect, Label: "CNI plugin", Desc: "Pod network. Flannel does not enforce network policies, Cilium and Calico do", Options: []string{"flannel", "calico", "cilium"}},
 			{Key: "POD_CIDR", Type: cfgString, Label: "Pod CIDR", Desc: "Pod network (flannel default: 10.244.0.0/16)"},
 			{Key: "SERVICE_CIDR", Type: cfgString, Label: "Service CIDR", Desc: "Service network (default: 10.96.0.0/12)"},
 			{Key: "DNS_DOMAIN", Type: cfgString, Label: "DNS domain", Desc: "Cluster DNS domain (default: cluster.local)"},

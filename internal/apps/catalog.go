@@ -129,7 +129,7 @@ func jellyfin() App {
 		Description: "Media server for movies, shows and music – in the browser, on the TV and on the phone.",
 		Web:         "jellyfin", WebPort: 8096,
 		Components: []Component{{
-			Name: "jellyfin", Image: "jellyfin/jellyfin:latest", MemMiB: 2048,
+			Name: "jellyfin", Image: "jellyfin/jellyfin:10.11.11", MemMiB: 2048,
 			Ports: []Port{{Port: 8096}},
 			Volumes: []Volume{
 				{Name: "config", Path: "/config", Size: "5Gi"},
@@ -189,7 +189,7 @@ func paperless() App {
 		Secrets: []string{"ADMIN_PASSWORD", "SECRET_KEY"},
 		Components: []Component{
 			{
-				Name: "paperless-ngx", Image: "ghcr.io/paperless-ngx/paperless-ngx:latest", MemMiB: 1536,
+				Name: "paperless-ngx", Image: "ghcr.io/paperless-ngx/paperless-ngx:3.6", MemMiB: 1536,
 				Ports: []Port{{Port: 8000}},
 				Env: []Env{
 					{Name: "PAPERLESS_REDIS", Value: "redis://paperless-redis:6379"},
@@ -242,7 +242,7 @@ func adguard() App {
 		Description: "Blocks ads and trackers for all devices in the home network (DNS server).",
 		Web:         "adguard-home", WebPort: 3000,
 		Components: []Component{{
-			Name: "adguard-home", Image: "docker.io/adguard/adguardhome:latest", MemMiB: 512,
+			Name: "adguard-home", Image: "docker.io/adguard/adguardhome:v1.0.3", MemMiB: 512,
 			Ports: []Port{
 				{Port: 3000, Name: "http"},
 				{Port: 80, Name: "web"}, // if the admin port was left at 80 in the setup
@@ -264,7 +264,7 @@ func mealie() App {
 		Description: "Collect recipes (import via link), weekly plan and shopping list.",
 		Web:         "mealie", WebPort: 9000, DomainEnv: "BASE_URL",
 		Components: []Component{{
-			Name: "mealie", Image: "ghcr.io/mealie-recipes/mealie:latest", MemMiB: 1024,
+			Name: "mealie", Image: "ghcr.io/mealie-recipes/mealie:v3.33.0", MemMiB: 1024,
 			Ports: []Port{{Port: 9000}},
 			Env: []Env{
 				{Name: "ALLOW_SIGNUP", Value: "false"},

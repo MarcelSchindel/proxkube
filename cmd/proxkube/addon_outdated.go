@@ -25,6 +25,8 @@ type outdatedEntry struct {
 	AppLatest    string `json:"appLatest,omitempty"`
 	Outdated     bool   `json:"outdated"`
 	Error        string `json:"error,omitempty"`
+	// Note says why there is no version: the entry is not left out silently.
+	Note string `json:"note,omitempty"`
 }
 
 type helmListEntry struct {
@@ -69,12 +71,30 @@ func runAddonOutdated(cfg runtimeConfig) error {
 		}
 		out = append(out, checkChartVersion(ctx, d.Name, d.HelmChart, rel, reposAdded))
 	}
+	if rows, err := fetchAddonStatus(cfg); err == nil {
+		out = append(out, withoutChart(rows, out)...)
+	}
 	b, err := json.MarshalIndent(map[string]any{"addons": out}, "", "  ")
 	if err != nil {
 		return err
 	}
 	fmt.Println(string(b))
 	return nil
+}
+
+// withoutChart lists the installed add-ons that no chart version is known for.
+func withoutChart(rows []addon.Row, known []outdatedEntry) []outdatedEntry {
+	have := map[string]bool{}
+	for _, e := range known {
+		have[e.Addon] = true
+	}
+	var out []outdatedEntry
+	for _, r := range rows {
+		if r.Status == "installed" && !have[r.Name] {
+			out = append(out, outdatedEntry{Addon: r.Name, Note: "not installed with a Helm chart, updates are not checked. Installing it again pulls the current image"})
+		}
+	}
+	return out
 }
 
 // checkChartVersion looks up the newest version of chart in its repo (adding

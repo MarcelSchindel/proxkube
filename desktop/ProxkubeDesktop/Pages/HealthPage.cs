@@ -225,7 +225,7 @@ namespace ProxkubeDesktop.Pages
                 var start = json.IndexOf('{');
                 if (code != 0 || start < 0) throw new InvalidOperationException(Remote.FirstLine(json) ?? "addon-outdated fehlgeschlagen");
                 using var doc = JsonDocument.Parse(json.Substring(start));
-                foreach (var a in doc.RootElement.GetProperty("addons").EnumerateArray())
+                foreach (var a in doc.RootElement.GetProperty("addons").EnumerateArray().Where(a => Str(a, "note").Length == 0))   // ohne Helm-Chart gibt es keine Version zum Vergleichen
                     list.Add((a.GetProperty("addon").GetString(), Str(a, "installed"), Str(a, "latest"),
                         Str(a, "appLatest"), a.TryGetProperty("outdated", out var o) && o.ValueKind == JsonValueKind.True));
             }
