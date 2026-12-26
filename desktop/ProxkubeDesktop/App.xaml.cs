@@ -22,6 +22,17 @@ namespace ProxkubeDesktop
             };
         }
 
+        /// <summary>
+        /// App beenden. Application.Exit baut die Oberfläche ab, während im Hintergrund noch Abfragen laufen. Kommt deren
+        /// Ergebnis genau dann an, stürzt WinUI ab (0xC000027B). Deshalb selbst aufräumen und den Prozess direkt beenden.
+        /// </summary>
+        public static void Quit()
+        {
+            try { Core.WebUi.StopAll(); Core.Tray.Remove(); }
+            catch (Exception ex) { Log("Beenden", ex); }
+            Environment.Exit(0);
+        }
+
         /// <summary>Fehler nach %APPDATA%\ProxkubeDesktop\fehler.log schreiben (auch beim Start, bevor ein Fenster da ist).</summary>
         public static void Log(string where, Exception ex)
         {

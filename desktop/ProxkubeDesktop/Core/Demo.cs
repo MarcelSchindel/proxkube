@@ -184,7 +184,7 @@ namespace ProxkubeDesktop.Core
                 }
                 catch (Exception ex) { App.Log("Screenshot " + tag, ex); }
             }
-            Application.Current.Exit();
+            App.Quit();
         }
     }
 }

@@ -130,8 +130,7 @@ namespace ProxkubeDesktop
                 File.WriteAllLines(Path.Combine(Config.Dir, "selftest.txt"), log);
             }
             catch { }
-            Tray.Remove();
-            Application.Current.Exit();
+            App.Quit();
         }
 
         /// <summary>Echtes Vollbild (z. B. für das Architekturdiagramm): Titelleiste und Navigation ausblenden.</summary>
@@ -310,8 +309,7 @@ namespace ProxkubeDesktop
                 await GitHubUpdate.PrepareSelfUpdate(new Progress<double>(v => UpdateProgress.Value = v));
                 UpdateBar.Message = "Starte neu …";
                 await Task.Delay(400);
-                Tray.Remove();
-            Application.Current.Exit();
+                App.Quit();
             }
             catch (Exception ex)
             {
