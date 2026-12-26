@@ -266,7 +266,7 @@ func RunInit(cfg core.Config, va Args, proxkubeVersion string) error {
 	if err := WriteKeysSecret(cfg, res, proxkubeVersion); err != nil {
 		return fmt.Errorf("write keys secret: %w", err)
 	}
-	fmt.Printf("\n• Stored in K8s Secret vault/%s (protected by etcd encryption-at-rest)\n", UnsealSecretName)
+	fmt.Printf("\n• Stored in K8s Secret vault/%s (whoever can read Secrets there can unseal Vault)\n", UnsealSecretName)
 
 	if va.ExportPath == "" {
 		fmt.Println("• Save the unseal keys and the root token offline too: proxkube vault export --export <file>")

@@ -125,7 +125,7 @@ func gatherSecurityData(cfg runtimeConfig) (securityData, error) {
 
 	d.sections = append(d.sections, secGitOpsSection(ctx, client))
 
-	sec, g = secBackupSection(cfg)
+	sec, g = secBackupSection(ctx, cfg, client)
 	d.sections = append(d.sections, sec)
 	gaps += g
 
@@ -165,7 +165,7 @@ func secControlPlaneSection(ctx context.Context, cfg runtimeConfig, apiHost stri
 	} else {
 		sec.items = append(sec.items, hItem{label: "apiserver cert expiry unknown", status: hWarn, bar: -1})
 	}
-	sec.items = append(sec.items, hItem{label: "RBAC, NodeRestriction, anonymous-auth=false (kubeadm defaults)", status: hInfo, bar: -1})
+	sec.items = append(sec.items, hItem{label: "RBAC and NodeRestriction (kubeadm defaults)", status: hInfo, bar: -1})
 	return sec, gaps
 }
 
@@ -248,30 +248,43 @@ func secNetworkSection(ctx context.Context, cfg runtimeConfig, client *kubernete
 	sec := hSection{title: "Network"}
 	gaps := 0
 	cni := detectCNI(ctx, client)
-	if cni != "" {
+	enforced := cni != "" && enforcesNetworkPolicies(ctx, client, cni)
+	switch {
+	case enforced:
 		sec.items = append(sec.items, hItem{
 			label: "CNI with NetworkPolicy support", value: cni, status: hOK, bar: -1,
 		})
-	} else {
+	case cni != "":
+		gaps++
+		sec.items = append(sec.items, hItem{
+			label: "Network policies have no effect", value: cni + " does not enforce them. Every pod reaches every other one. For new clusters choose Cilium or Calico (CNI_PLUGIN)", status: hWarn, bar: -1,
+		})
+	default:
 		sec.items = append(sec.items, hItem{
 			label: "CNI not detected (cilium/calico/flannel)", status: hWarn, bar: -1,
 		})
 		gaps++
 	}
 	npCount := countNetworkPolicies(ctx, client)
-	if npCount > 0 {
+	switch {
+	case npCount > 0 && !enforced:
+		sec.items = append(sec.items, hItem{label: "NetworkPolicies defined, but not enforced", value: fmt.Sprintf("%d policy(ies)", npCount), status: hInfo, bar: -1})
+	case npCount > 0:
 		sec.items = append(sec.items, hItem{
 			label:  "NetworkPolicies in use",
 			value:  fmt.Sprintf("%d policy(ies)", npCount),
 			status: hOK, bar: -1,
 		})
-	} else {
+	default:
 		sec.items = append(sec.items, hItem{
 			label:  "No NetworkPolicies defined (cluster is default-allow)",
 			status: hWarn, bar: -1,
 		})
 	}
-	if envBool(cfg, "NETWORK_POLICIES_ENABLED", true) {
+	switch {
+	case !enforced:
+		// said above, a second line about the setting would look like protection
+	case envBool(cfg, "NETWORK_POLICIES_ENABLED", true):
 		sec.items = append(sec.items, hItem{
 			label:  "Default-deny-ingress baseline enabled",
 			value:  "NETWORK_POLICIES_ENABLED=true",
@@ -283,7 +296,7 @@ func secNetworkSection(ctx context.Context, cfg runtimeConfig, client *kubernete
 				status: hInfo, bar: -1,
 			})
 		}
-	} else {
+	default:
 		sec.items = append(sec.items, hItem{
 			label:  "Default-deny baseline disabled (NETWORK_POLICIES_ENABLED=false)",
 			status: hWarn, bar: -1,
@@ -422,9 +435,12 @@ func secGitOpsSection(ctx context.Context, client *kubernetes.Clientset) hSectio
 	return sec
 }
 
-func secBackupSection(cfg runtimeConfig) (hSection, int) {
+func secBackupSection(ctx context.Context, cfg runtimeConfig, client *kubernetes.Clientset) (hSection, int) {
 	sec := hSection{title: "Backup Posture"}
 	gaps := 0
+	if item, ok := volumeBackupItem(ctx, cfg, client); ok {
+		sec.items = append(sec.items, item)
+	}
 	snaps, err := gatherEtcdSnapshots(cfg)
 	if err != nil || len(snaps.Snapshots) == 0 {
 		sec.items = append(sec.items, hItem{
@@ -458,6 +474,25 @@ func secBackupSection(cfg runtimeConfig) (hSection, int) {
 		})
 	}
 	return sec, gaps
+}
+
+// volumeBackupItem says whether the data of the apps is backed up. An etcd
+// snapshot does not contain it, so a green line for etcd alone would mislead.
+func volumeBackupItem(ctx context.Context, cfg runtimeConfig, client kubernetes.Interface) (hItem, bool) {
+	pvcs, err := client.CoreV1().PersistentVolumeClaims("").List(ctx, metav1.ListOptions{})
+	if err != nil || len(pvcs.Items) == 0 {
+		return hItem{}, false
+	}
+	if out, err := kubectlRunTimeout(cfg, 10*time.Second, "get", "backups.velero.io", "-n", "velero", "-o", "json"); err == nil {
+		if name, err := latestCompletedBackup(out); err == nil {
+			return hItem{label: "Data of the apps is backed up", value: "Velero, " + name, status: hOK, bar: -1}, true
+		}
+		return hItem{label: "Data of the apps is not backed up", value: "Velero is installed, but has no completed backup", status: hWarn, bar: -1}, true
+	}
+	if out, err := kubectlRunTimeout(cfg, 10*time.Second, "get", "backuptargets.longhorn.io", "-n", "longhorn-system", "-o", "jsonpath={.items[*].spec.backupTargetURL}"); err == nil && strings.TrimSpace(out) != "" {
+		return hItem{label: "Longhorn has a backup target", value: "whether each volume has a recurring backup is not checked", status: hInfo, bar: -1}, true
+	}
+	return hItem{label: "Data of the apps is not backed up", value: fmt.Sprintf("%d volumes. The cluster backups contain only Kubernetes itself. Velero saves the data too", len(pvcs.Items)), status: hWarn, bar: -1}, true
 }
 
 // ── OIDC status ───────────────────────────────────────────────────────────────
@@ -617,6 +652,26 @@ func detectCNI(ctx context.Context, client *kubernetes.Clientset) string {
 		}
 	}
 	return ""
+}
+
+// enforcesNetworkPolicies: Cilium and Calico do. Flannel only moves packets and
+// ignores policies, unless the kube-network-policies controller runs with it.
+func enforcesNetworkPolicies(ctx context.Context, client kubernetes.Interface, cni string) bool {
+	if cni != "Flannel" {
+		return true
+	}
+	sets, err := client.AppsV1().DaemonSets("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return false
+	}
+	for _, ds := range sets.Items {
+		for _, c := range ds.Spec.Template.Spec.Containers {
+			if strings.Contains(c.Image, "network-policies") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func countNetworkPolicies(ctx context.Context, client *kubernetes.Clientset) int {

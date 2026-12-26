@@ -266,3 +266,15 @@ func TestLoginIsNotInTheLog(t *testing.T) {
 		}
 	}
 }
+
+// The Kyverno add-on rejects pods with :latest, and nobody could tell which
+// version runs.
+func TestNoLatestImages(t *testing.T) {
+	for _, a := range Catalog() {
+		for _, c := range a.Components {
+			if strings.HasSuffix(c.Image, ":latest") || !strings.Contains(c.Image, ":") {
+				t.Errorf("%s: %s has no version", a.Name, c.Image)
+			}
+		}
+	}
+}

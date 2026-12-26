@@ -38,7 +38,7 @@ namespace ProxkubeDesktop.Pages
             ["TEMPLATE_SSH_KEY_FILE"] = ("Öffentlicher SSH-Schlüssel", "Wird per Cloud-Init in die VMs eingetragen"),
             ["TEMPLATE_AUTO_CREATE"] = ("Vorlage automatisch erstellen", "Vorlage bauen, wenn TEMPLATE_VMID noch nicht existiert"),
             ["UBUNTU_CODENAME"] = ("Betriebssystem", "Cloud-Image der VMs"),
-            ["CNI_PLUGIN"] = ("Netzwerk-Plugin (CNI)", "flannel = einfach und sparsam; cilium/calico = Netzwerk-Richtlinien und mehr"),
+            ["CNI_PLUGIN"] = ("Netzwerk-Plugin (CNI)", "flannel = einfach und sparsam, setzt Netzwerkregeln aber nicht durch; cilium/calico = setzen sie durch"),
             ["POD_CIDR"] = ("Pod-Netz", "Adressbereich der Pods (flannel-Standard: 10.244.0.0/16)"),
             ["SERVICE_CIDR"] = ("Service-Netz", "Adressbereich der Services (Standard: 10.96.0.0/12)"),
             ["DNS_DOMAIN"] = ("Cluster-DNS-Domain", "Standard: cluster.local"),
