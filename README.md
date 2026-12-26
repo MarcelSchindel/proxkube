@@ -26,7 +26,8 @@ You use it as a Windows app, in the terminal or from your iPhone.
 
 > [!NOTE]
 > **As of December 2026:** proxkube has set up a highly available cluster on three rented Hetzner servers, and it survived all six simulated failures: a load balancer, a control plane, a worker, and all cluster VMs of each server in turn. The Kubernetes API was gone for 12 seconds at most, a test app had moved after 53 to 80 seconds.
-> Resetting it to a backup and renewing the certificates one control plane after the other worked there too.
+> An app with data on Longhorn (Paperless-ngx) moved to another server after its worker was switched off, and was back with its document after about 8 minutes.
+> Resetting the cluster to a backup and renewing the certificates one control plane after the other worked there too.
 > The Kubernetes upgrade, the return to an earlier state in GitOps and backups with Velero have so far only been tested in simulation.
 
 ## What it does
