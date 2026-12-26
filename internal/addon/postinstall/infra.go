@@ -15,6 +15,7 @@ import (
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/kubectl"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
+	secretspkg "github.com/MarcelSchindel/proxkube/internal/observability/secrets"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -39,10 +40,7 @@ func TraefikPostInstall(deps *Deps, cfg core.Config) error {
 		return err
 	}
 
-	fmt.Println("  traefik: applying TLSStore (default wildcard)")
-	if err := manifestApply(cfg, manifest.CertManagerTLSStore, nil); err != nil {
-		fmt.Printf("  traefik: warn: TLSStore: %v\n", err)
-	}
+	applyTLSStore(cfg)
 
 	if err := manifestApply(cfg, manifest.AllowTraefikBackendEgress, nil); err != nil {
 		fmt.Printf("  traefik: warn: backend-egress NetworkPolicy: %v\n", err)
@@ -62,8 +60,33 @@ func TraefikPostInstall(deps *Deps, cfg core.Config) error {
 	return traefikApplyGatewayAPI(cfg)
 }
 
+// applyTLSStore makes the wildcard certificate Traefik's default. Without one
+// the store would point at a secret that never exists, and Traefik would
+// complain about it forever, so then there is none.
+func applyTLSStore(cfg core.Config) {
+	if out, err := kubectlRun(cfg, "get", "crd", "tlsstores.traefik.io", "--ignore-not-found", "-o", "name"); err != nil || strings.TrimSpace(out) == "" {
+		return // Traefik comes later
+	}
+	if !wildcardTLSInUse(cfg) {
+		if out, err := kubectlRun(cfg, "delete", "tlsstores.traefik.io", "default", "-n", "traefik", "--ignore-not-found"); err != nil {
+			fmt.Printf("  traefik: warn: TLSStore: %s\n", strings.TrimSpace(out))
+		}
+		return
+	}
+	fmt.Println("  traefik: applying TLSStore (default wildcard)")
+	if err := manifestApply(cfg, manifest.CertManagerTLSStore, nil); err != nil {
+		fmt.Printf("  traefik: warn: TLSStore: %v\n", err)
+	}
+}
+
 func traefikApplyBasicAuth(deps *Deps, cfg core.Config) error {
 	adminPass := strings.TrimSpace(envString(cfg, "ADMIN_UI_PASSWORD"))
+	if adminPass == "" { // keep it across re-installs
+		adminPass = existingSecretValue(cfg, "traefik", secretspkg.TraefikLogin, "password")
+	}
+	if adminPass == "" {
+		adminPass = existingSecretValue(cfg, "traefik", "traefik-basic-auth", "password")
+	}
 	if adminPass == "" {
 		adminPass = randPass(16)
 	}
@@ -71,10 +94,12 @@ func traefikApplyBasicAuth(deps *Deps, cfg core.Config) error {
 	if err != nil {
 		return fmt.Errorf("traefik: generate htpasswd: %w", err)
 	}
-	// "password" is not used by the middleware; it lets `proxkube secrets` (Zugänge) show the
-	// password later instead of printing it into install logs.
-	if err := createOrUpdateSecret(cfg, "traefik", "traefik-basic-auth",
-		map[string]string{"users": entry, "password": adminPass}); err != nil {
+	// Its own secret lets `proxkube secrets` (Zugänge) show the password later. It must not
+	// be next to "users": Traefik rejects a basic-auth secret with more than one entry.
+	if err := createOrUpdateSecret(cfg, "traefik", secretspkg.TraefikLogin, map[string]string{"username": "admin", "password": adminPass}); err != nil {
+		return fmt.Errorf("traefik: store admin password: %w", err)
+	}
+	if err := createOrUpdateSecret(cfg, "traefik", "traefik-basic-auth", map[string]string{"users": entry}); err != nil {
 		return fmt.Errorf("traefik: create basic-auth secret: %w", err)
 	}
 	fmt.Println("  traefik: admin UI user 'admin' – password: proxkube secrets (Desktop: Zugänge)")
@@ -215,6 +240,7 @@ func CertManagerPostInstall(cfg core.Config) error {
 		}); err != nil {
 			return fmt.Errorf("cert-manager: wildcard certificate: %w", err)
 		}
+		applyTLSStore(cfg)
 	} else {
 		acmeEmail := strings.TrimSpace(envString(cfg, "ADDON_TRAEFIK_ACME_EMAIL"))
 		if acmeEmail != "" {

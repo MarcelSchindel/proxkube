@@ -290,12 +290,7 @@ func UptimeKumaSyncMonitors(deps *Deps, cfg core.Config) error {
 	if deps.SyncUptimeKuma == nil {
 		return nil
 	}
-	// an account created by hand in the web UI wins: UPTIME_KUMA_ADMIN_USER/PASS
-	username := strings.TrimSpace(envString(cfg, "UPTIME_KUMA_ADMIN_USER"))
-	password := strings.TrimSpace(envString(cfg, "UPTIME_KUMA_ADMIN_PASS"))
-	if username == "" || password == "" {
-		username, password = UKStoredCredentials(cfg)
-	}
+	username, password := ukLogin(cfg)
 	if username == "" {
 		return fmt.Errorf("no Uptime Kuma login known — set UPTIME_KUMA_ADMIN_USER and UPTIME_KUMA_ADMIN_PASS in the .env")
 	}
@@ -305,6 +300,40 @@ func UptimeKumaSyncMonitors(deps *Deps, cfg core.Config) error {
 		return nil
 	}
 	return deps.SyncUptimeKuma(cfg, username, password, monitors)
+}
+
+// ukLogin: an account created by hand in the web UI wins, UPTIME_KUMA_ADMIN_USER/PASS.
+func ukLogin(cfg core.Config) (username, password string) {
+	username = strings.TrimSpace(envString(cfg, "UPTIME_KUMA_ADMIN_USER"))
+	password = strings.TrimSpace(envString(cfg, "UPTIME_KUMA_ADMIN_PASS"))
+	if username == "" || password == "" {
+		return UKStoredCredentials(cfg)
+	}
+	return username, password
+}
+
+// UptimeKumaMonitorsOf returns the monitors of one add-on or app. Ask before it
+// is removed, afterwards nobody knows its addresses.
+func UptimeKumaMonitorsOf(deps *Deps, cfg core.Config, name string) []UKMonitor {
+	var out []UKMonitor
+	for _, m := range UKBuildMonitors(deps, cfg, clusterDomain(cfg)) {
+		if m.Addon == name {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// UptimeKumaRemoveMonitors deletes monitors of something that is gone.
+func UptimeKumaRemoveMonitors(deps *Deps, cfg core.Config, monitors []UKMonitor) error {
+	if deps.RemoveUptimeKuma == nil || len(monitors) == 0 {
+		return nil
+	}
+	username, password := ukLogin(cfg)
+	if username == "" {
+		return fmt.Errorf("no Uptime Kuma login known")
+	}
+	return deps.RemoveUptimeKuma(cfg, username, password, monitors)
 }
 
 func UKResolveCredentials(cfg core.Config) (username, password string) {

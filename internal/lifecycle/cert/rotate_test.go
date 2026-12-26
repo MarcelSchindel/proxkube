@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 )
@@ -126,8 +127,23 @@ func TestScripts(t *testing.T) {
 	}
 }
 
-func TestIncompleteVolumes(t *testing.T) {
-	if got := incompleteVolumes("a attached healthy apps x\nb attached degraded apps data\nc detached unknown\nd attaching <none> <none> <none>\n"); got != "apps/data, d" {
-		t.Errorf("incomplete = %q", got)
+// Right after the restart Longhorn still shows the old state: one good look is not enough.
+func TestWaitVolumesHealthy(t *testing.T) {
+	states := []string{"healthy", "degraded", "degraded", "healthy"}
+	n := 0
+	run := func(args ...string) (string, error) {
+		if args[0] == "get" {
+			return "crd", nil
+		}
+		s := states[min(n, len(states)-1)]
+		n++
+		return "pvc-1 attached " + s + " apps data\n", nil
+	}
+	if bad := waitVolumesHealthy(run, 5*time.Second, 20*time.Millisecond, 5*time.Millisecond, func(string) {}); bad != "" || n < 6 {
+		t.Errorf("bad = %q after %d looks", bad, n)
+	}
+	states, n = []string{"degraded"}, 0
+	if bad := waitVolumesHealthy(run, 20*time.Millisecond, time.Millisecond, 5*time.Millisecond, func(string) {}); bad != "apps/data" {
+		t.Errorf("bad = %q", bad)
 	}
 }

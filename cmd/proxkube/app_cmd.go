@@ -477,6 +477,10 @@ func runAppRemove(cfg runtimeConfig, name string, keepData bool) error {
 	if err != nil || strings.TrimSpace(label) != name {
 		return fmt.Errorf("app %q is not installed", name)
 	}
+	return withoutMonitors(cfg, name, func() error { return deleteApp(cfg, name, keepData) })
+}
+
+func deleteApp(cfg runtimeConfig, name string, keepData bool) error {
 	if keepData {
 		// volumes and the secret stay: a later install picks them up again
 		fmt.Printf("  %s: removing deployments, services and ingress (volumes are kept)\n", name)

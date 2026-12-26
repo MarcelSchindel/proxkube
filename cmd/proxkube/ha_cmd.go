@@ -249,7 +249,11 @@ func haStatusLive(cfg runtimeConfig) (ha.Report, error) {
 			}
 		}
 	}
-	return ha.Analyze(haInput(cfg, members, d)), nil
+	rep := ha.Analyze(haInput(cfg, members, d))
+	if node := dnsNode(cfg); node != "" {
+		rep.Advice = append(rep.Advice, "DNS runs only on "+node+". While it is down, the apps do not find each other. Spread it: kubectl -n kube-system rollout restart deployment/coredns")
+	}
+	return rep, nil
 }
 
 // ── QDevice ──────────────────────────────────────────────────────────────────

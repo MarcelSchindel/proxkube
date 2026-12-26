@@ -111,6 +111,67 @@ func Sync(deps Deps, cfg core.Config, username, password string, monitors []Moni
 	return assignTags(deps, cfg, tagIDs[0], tagIDs[1])
 }
 
+// Remove deletes the monitors of something that was uninstalled, else they would
+// report it as down forever. Only monitors with the same name and address go,
+// not ones the user made or changed.
+func Remove(deps Deps, cfg core.Config, username, password string, monitors []Monitor) error {
+	type target struct {
+		Name string `json:"name"`
+		URL  string `json:"url"`
+	}
+	var list []target
+	for _, m := range monitors {
+		if m.Extern != "" {
+			list = append(list, target{m.Name + " [ext]", m.Extern})
+		}
+		if m.Intern != "" {
+			list = append(list, target{m.Name + " [int]", m.Intern})
+		}
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	raw, _ := json.Marshal(map[string]any{"username": username, "password": password, "monitors": list})
+	script := strings.Replace(removeScript, "@DATA@", base64.StdEncoding.EncodeToString(raw), 1)
+	out, stderr, err := deps.ExecInFirstPod(cfg, "uptime-kuma", "app=uptime-kuma", []string{"node", "-e", script}, nil)
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			fmt.Printf("  uptime-kuma:   %s\n", line)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr))
+	}
+	return nil
+}
+
+const removeScript = `
+const io = require('/app/node_modules/socket.io-client').io;
+const d = JSON.parse(Buffer.from('@DATA@', 'base64').toString('utf8'));
+const s = io('http://localhost:3001', {transports: ['polling', 'websocket'], timeout: 10000, reconnection: false});
+const fail = m => { process.stderr.write(m + '\n'); s.disconnect(); process.exit(1); };
+setTimeout(() => fail('deadline_exceeded'), 60000);
+s.on('connect_error', e => fail('connect_error:' + e.message));
+let list = null;
+s.on('monitorList', l => { list = list || Object.values(l || {}); });
+s.on('connect', () => s.emit('login', {username: d.username, password: d.password}, r => {
+  if (!r || !r.ok) fail('login_failed:' + (r ? r.msg : 'no_response'));
+  let waited = 0;
+  const start = () => {
+    if (!list) { if (waited >= 15000) fail('no_monitor_list'); waited += 250; setTimeout(start, 250); return; }
+    const same = (a, b) => String(a || '').replace(/\/+$/, '') === String(b || '').replace(/\/+$/, '');
+    const gone = list.filter(m => d.monitors.some(x => x.name === m.name && same(x.url, m.url)));
+    const next = () => {
+      const m = gone.shift();
+      if (!m) { s.disconnect(); process.exit(0); }
+      s.emit('deleteMonitor', m.id, resp => { console.log((resp && resp.ok ? 'REMOVED:' : 'ERR:') + m.name); next(); });
+    };
+    next();
+  };
+  start();
+}));
+`
+
 // ensureTags creates the ext/int tags if needed and returns their IDs.
 func ensureTags(deps Deps, cfg core.Config) ([2]int, error) {
 	script := `

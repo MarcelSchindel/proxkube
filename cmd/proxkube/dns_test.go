@@ -5,6 +5,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	readypkg "github.com/MarcelSchindel/proxkube/internal/cluster/ready"
 )
 
 func TestDNSOnOneNode(t *testing.T) {
@@ -23,5 +25,20 @@ func TestDNSOnOneNode(t *testing.T) {
 		if got := dnsOnOneNode(c.pods); got != c.want {
 			t.Errorf("got %q, want %q", got, c.want)
 		}
+	}
+}
+
+func TestVolumesSection(t *testing.T) {
+	d := healthData{allOK: true}
+	if _, ok := volumesSection(nil, nil, &d); ok || !d.allOK {
+		t.Error("a cluster without Longhorn has a volume section")
+	}
+	sec, _ := volumesSection([]readypkg.Volume{{Name: "a/b", Robustness: "healthy"}}, nil, &d)
+	if !d.allOK || sec.items[0].status != hOK {
+		t.Errorf("healthy volume: %+v", sec)
+	}
+	sec, _ = volumesSection([]readypkg.Volume{{Name: "a/b", Robustness: "healthy"}, {Name: "c/d", Robustness: "degraded"}}, nil, &d)
+	if d.allOK || len(sec.items) != 1 || sec.items[0].label != "c/d" || sec.summary != "1/2 complete" {
+		t.Errorf("degraded volume is not shown: %+v", sec)
 	}
 }

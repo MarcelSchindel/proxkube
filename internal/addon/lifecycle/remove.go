@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,6 +33,9 @@ func RunAddonRemoveNoConfirm(deps *Deps, cfg core.Config, addonName string) erro
 	return execAddonRemove(deps, cfg, addonName)
 }
 
+// ErrAborted means that the user did not confirm and nothing was removed.
+var ErrAborted = errors.New("aborted")
+
 // RunAddonRemove removes an addon, prompting for confirmation when dangerous.
 func RunAddonRemove(deps *Deps, cfg core.Config, addonName string, hasAddon bool) error {
 	if !hasAddon {
@@ -45,8 +49,7 @@ func RunAddonRemove(deps *Deps, cfg core.Config, addonName string, hasAddon bool
 	}
 	if NeedsDangerConfirm(addonName) {
 		if !ConfirmYes(fmt.Sprintf("Remove addon '%s' and related data? Type 'yes' to continue: ", addonName)) {
-			fmt.Println("Aborted.")
-			return nil
+			return ErrAborted
 		}
 	}
 	return execAddonRemove(deps, cfg, addonName)

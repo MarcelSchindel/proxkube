@@ -70,6 +70,8 @@ type Deps struct {
 	SetupUptimeKuma func(cfg core.Config, username, password string, monitors []UKMonitor) error
 	// SyncUptimeKuma adds missing monitors (no user creation, no restart).
 	SyncUptimeKuma func(cfg core.Config, username, password string, monitors []UKMonitor) error
+	// RemoveUptimeKuma deletes monitors.
+	RemoveUptimeKuma func(cfg core.Config, username, password string, monitors []UKMonitor) error
 	// AppMonitors returns monitors for installed catalog/custom apps (proxkube app).
 	AppMonitors func(cfg core.Config, domain string) []UKMonitor
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	readypkg "github.com/MarcelSchindel/proxkube/internal/cluster/ready"
 	"github.com/MarcelSchindel/proxkube/internal/tui"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -138,6 +139,10 @@ func gatherHealthData(cfg runtimeConfig) (healthData, error) {
 	d.sections = append(d.sections, healthEtcdSection(ctx, cfg, client, &d))
 	d.sections = append(d.sections, healthCertsSection(cfg, &d))
 
+	if sec, ok := healthVolumesSection(cfg, &d); ok {
+		d.sections = append(d.sections, sec)
+	}
+
 	if nodes != nil && len(nodes.Items) > 0 {
 		d.sections = append(d.sections, healthDiskSection(nodes, &d))
 	}
@@ -182,8 +187,12 @@ func healthNodesSection(ctx context.Context, client *kubernetes.Clientset, d *he
 		return nodes.Items[i].Name < nodes.Items[j].Name
 	})
 	ready := 0
+	seen, leaseErr := readypkg.Leases(ctx, client)
 	for _, n := range nodes.Items {
 		status := nodeReadyStatus(n)
+		if status == "Ready" && leaseErr == nil && readypkg.Silent(n.Name, seen) {
+			status = "not reporting"
+		}
 		st := hOK
 		if status != "Ready" {
 			st = hFail
@@ -231,12 +240,53 @@ func healthPodsSection(ctx context.Context, client *kubernetes.Clientset, d *hea
 			sec.items = append(sec.items, hItem{label: b, status: hFail, sub: true, bar: -1})
 		}
 	}
+	if apps, err := readypkg.Workloads(ctx, client); err == nil && len(apps) > 0 {
+		d.allOK = false
+		sec.items = append(sec.items, hItem{label: "Apps without all their pods", value: strings.Join(apps, ", "), status: hFail, bar: -1})
+	}
 	if node := dnsOnOneNode(pods.Items); node != "" {
 		sec.items = append(sec.items, hItem{
 			label: "DNS runs on one node only", value: node + ", spread it with: kubectl -n kube-system rollout restart deployment/coredns", status: hWarn, bar: -1,
 		})
 	}
 	return sec
+}
+
+// healthVolumesSection shows whether the Longhorn volumes have all their copies.
+func healthVolumesSection(cfg runtimeConfig, d *healthData) (hSection, bool) {
+	vols, err := readypkg.Volumes(func(args ...string) (string, error) { return kubectlRunTimeout(cfg, 15*time.Second, args...) })
+	return volumesSection(vols, err, d)
+}
+
+func volumesSection(vols []readypkg.Volume, err error, d *healthData) (hSection, bool) {
+	sec := hSection{title: "Volumes"}
+	if err != nil {
+		d.allOK = false
+		sec.items = []hItem{{label: "Volumes could not be checked", status: hWarn, bar: -1}}
+		return sec, true
+	}
+	if len(vols) == 0 {
+		return sec, false
+	}
+	bad := 0
+	for _, v := range vols {
+		switch v.Robustness {
+		case "healthy":
+			continue
+		case "faulted":
+			sec.items = append(sec.items, hItem{label: v.Name, value: "faulted, no copy is usable", status: hFail, bar: -1})
+		default:
+			sec.items = append(sec.items, hItem{label: v.Name, value: "not all copies are there, Longhorn restores them", status: hWarn, bar: -1})
+		}
+		bad++
+	}
+	sec.summary = fmt.Sprintf("%d/%d complete", len(vols)-bad, len(vols))
+	if bad == 0 {
+		sec.items = []hItem{{label: "All volumes have all their copies", status: hOK, bar: -1}}
+	} else {
+		d.allOK = false
+	}
+	return sec, true
 }
 
 // dnsOnOneNode returns the node when all running CoreDNS pods share it although

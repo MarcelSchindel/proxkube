@@ -5,6 +5,9 @@ package postinstall
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -13,6 +16,8 @@ import (
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	vaultpkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/vault"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
+	secretspkg "github.com/MarcelSchindel/proxkube/internal/observability/secrets"
+	"golang.org/x/crypto/argon2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -737,20 +742,22 @@ func VaultwardenPostInstall(deps *Deps, cfg core.Config) error {
 	adminToken := strings.TrimSpace(envString(cfg, "VAULTWARDEN_ADMIN_TOKEN"))
 	if adminToken == "" {
 		// keep the token across re-installs instead of replacing it every time
+		adminToken = existingSecretValue(cfg, "vaultwarden", secretspkg.VaultwardenLogin, "admin_token")
+	}
+	if adminToken == "" { // until 1.6.46 it was here in plain text
 		adminToken = existingSecretValue(cfg, "vaultwarden", "vaultwarden-secret", "ADMIN_TOKEN")
 	}
 	if adminToken == "" {
 		adminToken = randPass(32)
 	}
-	if err := createOrUpdateSecret(cfg, "vaultwarden", "vaultwarden-secret",
-		map[string]string{"ADMIN_TOKEN": adminToken}); err != nil {
+	if err := vaultwardenStoreToken(cfg, adminToken); err != nil {
 		fmt.Printf("  vaultwarden: warn: admin token secret: %v\n", err)
 	}
 	fmt.Println("  vaultwarden: admin token – see proxkube secrets (Desktop: Zugänge)")
 
 	version := strings.TrimSpace(envString(cfg, "VAULTWARDEN_VERSION"))
 	if version == "" {
-		version = "latest"
+		version = manifest.VaultwardenVersion
 	}
 
 	domain := clusterDomain(cfg)
@@ -783,4 +790,58 @@ func VaultwardenPostInstall(deps *Deps, cfg core.Config) error {
 		EDNSAnnotation:   externalDNSAnnotationFor(deps, cfg, vwDomain, "vaultwarden"),
 		TLSSection:       tlsSection(cfg, vwDomain),
 	})
+}
+
+// vaultwardenStoreToken gives Vaultwarden only the hash of the admin token. The
+// token itself is in a secret that no pod mounts, for `proxkube secrets`.
+func vaultwardenStoreToken(cfg core.Config, token string) error {
+	hash := token
+	if !strings.HasPrefix(token, "$argon2") { // the user may have set a hash
+		if err := createOrUpdateSecret(cfg, "vaultwarden", secretspkg.VaultwardenLogin, map[string]string{"admin_token": token}); err != nil {
+			return err
+		}
+		hash = existingSecretValue(cfg, "vaultwarden", "vaultwarden-secret", "ADMIN_TOKEN")
+		if argon2Matches(hash, token) {
+			return nil
+		}
+		var err error
+		if hash, err = argon2Hash(token); err != nil {
+			return err
+		}
+	}
+	if err := createOrUpdateSecret(cfg, "vaultwarden", "vaultwarden-secret", map[string]string{"ADMIN_TOKEN": hash}); err != nil {
+		return err
+	}
+	// a running one reads the token only when it starts, a new one is not there yet
+	_, _ = kubectlRun(cfg, "-n", "vaultwarden", "rollout", "restart", "deployment/vaultwarden")
+	return nil
+}
+
+// The parameters of `vaultwarden hash` (preset bitwarden).
+const (
+	argonMemory, argonTime, argonLanes = 64 * 1024, 3, 4
+	argonPrefix                        = "$argon2id$v=19$m=65536,t=3,p=4$"
+)
+
+func argon2PHC(token string, salt []byte) string {
+	key := argon2.IDKey([]byte(token), salt, argonTime, argonMemory, argonLanes, 32)
+	return argonPrefix + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(key)
+}
+
+func argon2Hash(token string) (string, error) {
+	salt := make([]byte, 32)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	return argon2PHC(token, salt), nil
+}
+
+func argon2Matches(phc, token string) bool {
+	rest, ok := strings.CutPrefix(phc, argonPrefix)
+	if !ok {
+		return false
+	}
+	enc, _, _ := strings.Cut(rest, "$")
+	salt, err := base64.RawStdEncoding.DecodeString(enc)
+	return err == nil && len(salt) >= 8 && subtle.ConstantTimeCompare([]byte(argon2PHC(token, salt)), []byte(phc)) == 1
 }
