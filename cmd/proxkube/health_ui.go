@@ -355,7 +355,7 @@ func healthCertsSection(cfg runtimeConfig, d *healthData) hSection {
 	if days, _, certOK := k8sAPIServerCertExpiry(cfg); certOK {
 		switch {
 		case days < 7:
-			sec.items = []hItem{{label: "apiserver cert", value: fmt.Sprintf("%dd  CRITICAL", days), status: hFail, bar: -1}}
+			sec.items = []hItem{{label: "apiserver cert", value: fmt.Sprintf("%dd — CRITICAL", days), status: hFail, bar: -1}}
 			sec.summary = "CRITICAL"
 			d.allOK = false
 		case days < 30:

@@ -470,7 +470,7 @@ func secBackupSection(ctx context.Context, cfg runtimeConfig, client *kubernetes
 		})
 	default:
 		sec.items = append(sec.items, hItem{
-			label: label, value: fmt.Sprintf("newest %s", humanAge(age)), status: hOK, bar: -1,
+			label: label, value: newestAge(age), status: hOK, bar: -1,
 		})
 	}
 	return sec, gaps
@@ -722,16 +722,15 @@ func runSecurityOverview(cfg runtimeConfig) error {
 	return nil
 }
 
-func humanAge(d time.Duration) string {
+// newestAge is written out, so that the app can translate it.
+func newestAge(d time.Duration) string {
 	switch {
-	case d < time.Minute:
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	case d < 24*time.Hour:
-		return fmt.Sprintf("%dh", int(d.Hours()))
+	case d < 2*time.Hour:
+		return fmt.Sprintf("the newest is %d minutes old", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("the newest is %d hours old", int(d.Hours()))
 	default:
-		return fmt.Sprintf("%dd", int(d.Hours()/24))
+		return fmt.Sprintf("the newest is %d days old", int(d.Hours()/24))
 	}
 }
 
