@@ -68,6 +68,8 @@ func (l Record) Planned() bool {
 	return l.KeepHours > 0 && !l.CancelDone && l.Ended == nil && l.State != orderRejected && l.State != orderNotFound && l.Status != "cancelled"
 }
 
+var errNotOurs = errors.New("this server was not ordered from this computer – cancel it in Robot")
+
 // change applies f to the order of a server under the lock.
 func (o *Orders) change(match func(Record) bool, f func(*Record) error) error {
 	unlock, err := o.lock()
@@ -87,7 +89,7 @@ func (o *Orders) change(match func(Record) bool, f func(*Record) error) error {
 			return o.save(ledger)
 		}
 	}
-	return errors.New("this server was not ordered from this computer – cancel it in Robot")
+	return errNotOurs
 }
 
 // Plan sets when a server is to be cancelled: hours from now, 0 withdraws the
@@ -107,6 +109,25 @@ func (o *Orders) Plan(ctx context.Context, order string, hours float64) error {
 		l.startKeepTime(o.Client.Now())
 		return nil
 	})
+}
+
+// CancelNow cancels a server immediately and notes that in its order, so that a
+// planned cancellation does not run again. See Client.CancelNow about ip.
+func (o *Orders) CancelNow(ctx context.Context, number int, ip string) error {
+	if err := o.Client.CancelNow(ctx, number, ip); err != nil {
+		return err
+	}
+	err := o.change(func(l Record) bool { return l.Server == number && l.Ended == nil }, func(l *Record) error {
+		l.CancelDone, l.CancelError = true, ""
+		return nil
+	})
+	if errors.Is(err, errNotOurs) {
+		return nil // ordered in Robot
+	}
+	if err != nil {
+		return fmt.Errorf("server %d is cancelled, but that could not be noted: %w", number, err)
+	}
+	return nil
 }
 
 // CancelDue cancels every server whose time has come and returns the orders it

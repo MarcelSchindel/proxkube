@@ -91,12 +91,13 @@ namespace ProxkubeDesktop.Core
         readonly List<(HetznerCosts.Item item, TextBlock text)> _live = new();
         readonly DispatcherTimerLike _tick;
 
-        readonly Action<HetznerCosts.Item> _plan;
+        readonly Action<HetznerCosts.Item> _plan, _cancel;
 
         /// <param name="plan">Knopf zum Planen der Kündigung; ohne ihn nur Anzeige (Übersicht).</param>
-        public HetznerCostView(Action<HetznerCosts.Item> plan = null)
+        /// <param name="cancel">Knopf zum sofortigen Kündigen.</param>
+        public HetznerCostView(Action<HetznerCosts.Item> plan = null, Action<HetznerCosts.Item> cancel = null)
         {
-            _plan = plan;
+            (_plan, _cancel) = (plan, cancel);
             Spacing = 4;
             Children.Add(_sum);
             Children.Add(_rate);
@@ -125,8 +126,9 @@ namespace ProxkubeDesktop.Core
                 if (_plan != null && i.Known && !i.Ended && !i.Cancelled)
                 {
                     var b = Ui.Btn(i.KeepHours > 0 ? "Kündigung ändern …" : "Automatisch kündigen …", "\uE823", (_, _) => _plan(i));
-                    b.Margin = new Thickness(0, 6, 0, 0);
-                    row.Children.Add(b);
+                    var buttons = Ui.Row(b, Ui.Btn("Sofort kündigen …", "\uE74D", (_, _) => _cancel?.Invoke(i)));
+                    buttons.Margin = new Thickness(0, 6, 0, 0);
+                    row.Children.Add(buttons);
                 }
                 _rows.Children.Add(row);
                 _live.Add((i, text));

@@ -19,7 +19,7 @@ namespace ProxkubeDesktop.Pages
         {
             Add(Ui.Card("Laufende Kosten",
                 "Geschätzt aus den bestätigten Preisen und der Zeit seit der Bestellung, inklusive Mehrwertsteuer. Es zählt die Rechnung von Hetzner.",
-                new HetznerCostView(PlanCancel)));
+                new HetznerCostView(PlanCancel, CancelNow)));
 
             Add(Ui.Card("Deine Server",
                 "Adressen und Datenverkehr meldet Hetzner, Hardware und Netzwerkkarten der Server selbst.",
@@ -73,6 +73,20 @@ namespace ProxkubeDesktop.Pages
             var (code, output) = await Task.Run(() => Pk.RunQuick(args, 120000, config: EmptyConfig, extraEnv: login));
             if (code != 0) AppState.Toast("Das hat nicht geklappt: " + Error(Remote.FirstLine(output) ?? "keine Antwort"), InfoBarSeverity.Error);
             else AppState.Toast(keep ? "Die Kündigung ist zurückgenommen. Der Server läuft weiter und kostet Geld." : "Die Kündigung ist geplant.", InfoBarSeverity.Success);
+            HetznerCosts.Refresh(TimeSpan.Zero);
+        }
+
+        /// <summary>Einen laufenden Server sofort kündigen. Die Engine vergleicht die Adresse vorher noch einmal mit Hetzner.</summary>
+        async void CancelNow(HetznerCosts.Item i)
+        {
+            if (i.Server <= 0 || !System.Net.IPAddress.TryParse(i.Ip, out _)) return;
+            if (!await Ui.Confirm(XamlRoot, "Sofort kündigen",
+                    $"{i.Name} · #{i.Server}\n\nHetzner schaltet den Server gleich danach ab. ALLE DATEN darauf gehen verloren, auch die der Apps und die Sicherungen auf dem Server. Das lässt sich nicht zurücknehmen.\n\nGehört er zu einem Cluster aus mehreren Servern, fehlt dort danach dieser Server.",
+                    "Endgültig kündigen", i.Ip) || Login() is not { } login) return;
+            AppState.Toast($"Server #{i.Server} wird gekündigt …", InfoBarSeverity.Informational);
+            var (code, output) = await Task.Run(() => Pk.RunQuick($"hetzner cancel --server {i.Server} --now --confirm {i.Ip}", 120000, config: EmptyConfig, extraEnv: login));
+            if (code != 0) AppState.Toast("Das hat nicht geklappt: " + Error(Remote.FirstLine(output) ?? "keine Antwort") + " " + Lang.T("Sieh in Robot nach, ob der Server gekündigt ist."), InfoBarSeverity.Error);
+            else AppState.Toast($"Server #{i.Server} ist gekündigt.", InfoBarSeverity.Success);
             HetznerCosts.Refresh(TimeSpan.Zero);
         }
 

@@ -118,3 +118,31 @@ func TestCancelNowChecksTheAddress(t *testing.T) {
 		t.Errorf("already cancelled: %v", err)
 	}
 }
+
+// Cancelled by hand: the planned cancellation must neither run nor stay open.
+func TestCancelNowEndsThePlan(t *testing.T) {
+	f, o := orderToKeep(t)
+	deliver(f)
+	due(t, o)
+	if err := o.CancelNow(context.Background(), 7, "192.0.2.8"); err == nil || f.count(cancelCall) != 0 {
+		t.Errorf("wrong address: %v", err)
+	}
+	if _, open := due(t, o); open != 1 {
+		t.Errorf("the plan is gone although nothing was cancelled")
+	}
+	if err := o.CancelNow(context.Background(), 7, "192.0.2.7"); err != nil || f.count(cancelCall) != 1 {
+		t.Fatalf("%v, %d calls", err, f.count(cancelCall))
+	}
+	f.clock = 5 * time.Hour
+	if n, open := due(t, o); n != 0 || open != 0 || f.count(cancelCall) != 1 {
+		t.Errorf("%d cancelled again, %d open", n, open)
+	}
+}
+
+func TestCancelNowOfAServerOrderedInRobot(t *testing.T) {
+	f, o := startRobot(t)
+	deliver(f)
+	if err := o.CancelNow(context.Background(), 7, "192.0.2.7"); err != nil || f.count(cancelCall) != 1 {
+		t.Errorf("%v, %d calls", err, f.count(cancelCall))
+	}
+}
