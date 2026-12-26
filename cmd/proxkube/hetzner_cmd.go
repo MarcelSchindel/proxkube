@@ -352,7 +352,7 @@ func (h *hetznerCLI) cancel(ctx context.Context) error {
 		if err != nil || n <= 0 {
 			return errors.New(hetznerUsage)
 		}
-		if err := h.client.CancelNow(ctx, n, h.flag("--confirm")); err != nil {
+		if err := h.orders.CancelNow(ctx, n, h.flag("--confirm")); err != nil {
 			return err
 		}
 		fmt.Printf("Server %d is cancelled.\n", n)
