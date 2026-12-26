@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	etcdpkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/etcd"
 	"github.com/MarcelSchindel/proxkube/internal/lifecycle/vmsnap"
@@ -114,7 +115,7 @@ func listEtcdSnapshots(cfg runtimeConfig, asJSON bool) error {
 	if asJSON {
 		out := make([]map[string]any, 0, len(data.Snapshots))
 		for _, s := range data.Snapshots {
-			out = append(out, map[string]any{"name": s.Name, "size": s.Size, "time": s.ModTime.Unix(), "copies": len(s.On)})
+			out = append(out, map[string]any{"name": s.Name, "size": s.Size, "time": s.ModTime.Unix(), "created": s.ModTime.Local().Format(time.RFC3339), "copies": len(s.On)})
 		}
 		return printJSON(out)
 	}
