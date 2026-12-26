@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
 	"github.com/MarcelSchindel/proxkube/internal/addon/values"
 )
 
@@ -67,7 +68,7 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 		if strings.TrimSpace(out) != "" {
 			fmt.Print(out)
 		}
-		return nil
+		return lc.AfterHelm(buildLifecycleDeps(), cfg, addon, ns)
 	}
 	// Helm history can contain failed/uninstalled revisions only; recover with --install.
 	if strings.Contains(out, "has no deployed releases") {
