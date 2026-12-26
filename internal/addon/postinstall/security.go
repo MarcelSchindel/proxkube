@@ -744,7 +744,7 @@ func VaultwardenPostInstall(deps *Deps, cfg core.Config) error {
 		// keep the token across re-installs instead of replacing it every time
 		adminToken = existingSecretValue(cfg, "vaultwarden", secretspkg.VaultwardenLogin, "admin_token")
 	}
-	if adminToken == "" { // until 1.6.45 it was here in plain text
+	if adminToken == "" { // until 1.6.46 it was here in plain text
 		adminToken = existingSecretValue(cfg, "vaultwarden", "vaultwarden-secret", "ADMIN_TOKEN")
 	}
 	if adminToken == "" {

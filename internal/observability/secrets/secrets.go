@@ -244,7 +244,7 @@ func (b *builder) addTraefik() {
 	if pw == "" {
 		pw = b.kb64("get", "secret", TraefikLogin, "-n", "traefik", "-o", "jsonpath={.data.password}")
 	}
-	if pw == "" { // installed before 1.6.46
+	if pw == "" { // installed before 1.6.47
 		pw = b.kb64("get", "secret", "traefik-basic-auth", "-n", "traefik", "-o", "jsonpath={.data.password}")
 	}
 	if pw != "" {
@@ -298,7 +298,7 @@ func (b *builder) addVaultwarden() {
 		return
 	}
 	token := b.kb64("get", "secret", VaultwardenLogin, "-n", "vaultwarden", "-o", "jsonpath={.data.admin_token}")
-	if token == "" { // installed before 1.6.46, or the user set a hash
+	if token == "" { // installed before 1.6.47, or the user set a hash
 		token = b.kb64("get", "secret", "vaultwarden-secret", "-n", "vaultwarden", "-o", "jsonpath={.data.ADMIN_TOKEN}")
 	}
 	if token != "" {
