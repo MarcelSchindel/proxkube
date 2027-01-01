@@ -4,8 +4,6 @@ package main
 
 import "github.com/MarcelSchindel/proxkube/internal/lifecycle/etcd"
 
-type etcdSnapshotData = etcd.SnapshotData
-
 func gatherEtcdSnapshots(cfg runtimeConfig) (etcd.SnapshotData, error) {
 	return etcd.GatherSnapshots(cfg)
 }

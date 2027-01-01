@@ -18,6 +18,7 @@ func buildLifecycleDeps() *lc.Deps {
 		ApplyPodSecurityLabels: applyPodSecurityLabels,
 		ApplyNetworkPolicies:   applyNetworkPolicies,
 		RunManifestOnlyAddon:   installManifestOnlyAddon,
+		HubbleUIRemove:         func(cfg core.Config) error { return pi.HubbleUIRemove(buildPostInstallDeps(), cfg) },
 		MobileCleanup:          func(cfg core.Config) { pi.MobileCleanup(buildPostInstallDeps(), cfg) },
 		FetchAddonStatus:       fetchAddonStatus,
 		PickLatestChartVersion: pickLatestChartVersion,

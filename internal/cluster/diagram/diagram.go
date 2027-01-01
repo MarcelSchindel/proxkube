@@ -212,11 +212,3 @@ func applyMetrics(cfg core.Config, deps *Deps, data *Data) {
 		}
 	}
 }
-
-// FmtGiB formats a GiB value as a human-readable string.
-func FmtGiB(gib float64) string {
-	if gib >= 1024 {
-		return fmt.Sprintf("%.1f TiB", gib/1024)
-	}
-	return fmt.Sprintf("%.0f GiB", gib)
-}

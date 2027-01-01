@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
 	"k8s.io/apiextensions-api/pkg/client/clientset/clientset"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -61,7 +62,14 @@ func execAddonRemove(deps *Deps, cfg core.Config, addonName string) error {
 
 	release, ns, isHelm := AddonHelmInfo(addonName)
 	if isHelm {
-		_ = RunHelm(ctx, "uninstall", release, "-n", ns)
+		if addonName == "longhorn" {
+			if err := prepareLonghornRemoval(cfg); err != nil {
+				return err
+			}
+		}
+		if err := RunHelm(ctx, "uninstall", release, "-n", ns, "--ignore-not-found"); err != nil {
+			return fmt.Errorf("%s was not removed completely: helm uninstall: %w", addonName, err)
+		}
 		switch addonName {
 		case "external-dns":
 			// Keep kube-system namespace.
@@ -86,6 +94,8 @@ func execAddonRemove(deps *Deps, cfg core.Config, addonName string) error {
 	case "mobile":
 		deps.MobileCleanup(cfg)
 		return DeleteNamespace(cfg, "proxkube-mobile")
+	case "hubble-ui":
+		return deps.HubbleUIRemove(cfg)
 	case "alertmanager":
 		return fmt.Errorf("alertmanager is part of monitoring; remove 'monitoring' instead")
 	case "renovate":
@@ -97,6 +107,43 @@ func execAddonRemove(deps *Deps, cfg core.Config, addonName string) error {
 	default:
 		return fmt.Errorf("native remove not implemented for addon '%s'", addonName)
 	}
+}
+
+// prepareLonghornRemoval refuses as long as an app stores something there, and
+// then says yes to the question Longhorn asks: without it the uninstallation
+// stops in the middle.
+func prepareLonghornRemoval(cfg core.Config) error {
+	client, err := core.NewK8sClient(cfg)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	classes := map[string]bool{}
+	scs, err := client.StorageV1().StorageClasses().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return err
+	}
+	for _, sc := range scs.Items {
+		classes[sc.Name] = sc.Provisioner == "driver.longhorn.io"
+	}
+	pvcs, err := client.CoreV1().PersistentVolumeClaims("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return err
+	}
+	var used []string
+	for _, p := range pvcs.Items {
+		if p.Spec.StorageClassName != nil && classes[*p.Spec.StorageClassName] {
+			used = append(used, p.Namespace+"/"+p.Name)
+		}
+	}
+	if len(used) > 0 {
+		return fmt.Errorf("these apps store their data on Longhorn, remove them first: %s", strings.Join(used, ", "))
+	}
+	if out, err := kctl.Run(cfg, "-n", "longhorn-system", "patch", "settings.longhorn.io", "deleting-confirmation-flag", "--type=merge", "-p", `{"value":"true"}`); err != nil && !strings.Contains(out, "not found") && !strings.Contains(out, "the server doesn't have a resource type") {
+		return fmt.Errorf("allow the removal of Longhorn: %w: %s", err, strings.TrimSpace(out))
+	}
+	return nil
 }
 
 // NeedsDangerConfirm reports whether removing the addon requires an explicit "yes" prompt.
@@ -124,6 +171,8 @@ func ConfirmYes(prompt string) bool {
 	return strings.TrimSpace(strings.ToLower(in)) == "yes"
 }
 
+const namespaceGone = 2 * time.Minute
+
 // DeleteNamespace deletes a Kubernetes namespace by name. Not-found errors are ignored.
 func DeleteNamespace(cfg core.Config, ns string) error {
 	client, err := core.NewK8sClient(cfg)
@@ -136,8 +185,21 @@ func DeleteNamespace(cfg core.Config, ns string) error {
 	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "not found") {
 		return err
 	}
-	fmt.Printf("Namespace '%s' removed.\n", ns)
-	return nil
+	// an installation right after that would fail as long as it is still going away
+	wait, stop := context.WithTimeout(context.Background(), namespaceGone)
+	defer stop()
+	for {
+		if _, err := client.CoreV1().Namespaces().Get(wait, ns, metav1.GetOptions{}); apierrors.IsNotFound(err) {
+			fmt.Printf("Namespace '%s' removed.\n", ns)
+			return nil
+		}
+		select {
+		case <-wait.Done():
+			fmt.Printf("  warn: namespace '%s' is still being removed, something in it does not go away: kubectl get namespace %s -o yaml\n", ns, ns)
+			return nil
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func cleanupTailscaleClusterResources(cfg core.Config) error {

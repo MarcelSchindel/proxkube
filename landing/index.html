@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">
 <script src="app.js" defer></script>
+<script src="terminal.js" defer></script>
 </head>
 <body>
 <header class="wrap top"><a class="logo" href="/"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
@@ -57,8 +58,9 @@
 </section>
 
 <section class="wrap" id="linux">
-  <div class="row"><div><h2>On Linux</h2><p>One binary, with a menu or as commands for your scripts.</p></div><div class="cmd"><code>curl -fsSL https://proxkube.dev/install.sh | sh</code><button type="button">Copy</button></div></div>
-  <div class="screen term"><img src="img/terminal.webp" width="1720" height="820" loading="lazy" alt="Main menu in the terminal"></div>
+  <div class="row"><div><h2>On Linux</h2><p>Everything the Windows app can do, in your terminal. Or as commands for your scripts.</p></div><div class="cmd"><code>curl -fsSL https://proxkube.dev/install.sh | sh</code><button type="button">Copy</button></div></div>
+  <div class="terminal" id="terminal"><noscript><img src="img/terminal.webp" width="1800" height="1135" alt="Cluster overview in the terminal"></noscript></div>
+  <p class="demo-note">Try it: click, tap or use the keyboard. This is a demo with sample data.</p>
 </section>
 
 <section id="iphone">

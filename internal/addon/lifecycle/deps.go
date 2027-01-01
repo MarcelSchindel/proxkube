@@ -38,6 +38,9 @@ type Deps struct {
 	// MobileCleanup removes the cluster roles and the Proxmox user of the mobile addon.
 	MobileCleanup func(cfg core.Config)
 
+	// HubbleUIRemove switches Hubble off in Cilium and removes its address.
+	HubbleUIRemove func(cfg core.Config) error
+
 	// FetchAddonStatus returns the current install status of all addons.
 	FetchAddonStatus func(cfg core.Config) ([]addon.Row, error)
 

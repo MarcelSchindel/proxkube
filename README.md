@@ -59,8 +59,9 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
 **Linux:**
 
     curl -fsSL https://proxkube.dev/install.sh | sh
-    proxkube init      # creates ~/.config/proxkube/proxkube.env
-    proxkube           # menu: edit the configuration, then install
+    proxkube           # connects with your server, suggests sizes and installs
+
+<img src="landing/img/terminal.webp" alt="Terminal interface" width="640">
 
 **iPhone:** `proxkube addon install mobile` puts an app on your home screen, with status, logs and notifications. It is private, over Tailscale.
 
@@ -146,7 +147,7 @@ Without the Windows app, `claude mcp add proxkube -- proxkube mcp --config k8s.e
 
 | Folder | Content |
 |---|---|
-| `cmd/proxkube/` | commands and the menu for the terminal |
+| `cmd/proxkube/` | commands and the terminal interface |
 | `internal/` | the engine: Proxmox, Kubernetes, add-ons, high availability, Hetzner |
 | `internal/mobile/` | the iPhone app |
 | `desktop/` | [Windows app](desktop/README.md) (WinUI 3) |

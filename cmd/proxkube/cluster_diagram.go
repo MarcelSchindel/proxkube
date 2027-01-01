@@ -12,6 +12,8 @@ type clusterDiagramData = diagrampkg.Data
 // diagramNodeInfo describes one cluster node for the diagram view.
 type diagramNodeInfo = diagrampkg.NodeInfo
 
+type diagramNamespace = diagrampkg.Namespace
+
 // ── shims ─────────────────────────────────────────────────────────────────────
 
 func gatherClusterDiagram(cfg runtimeConfig) (clusterDiagramData, error) {
@@ -20,5 +22,3 @@ func gatherClusterDiagram(cfg runtimeConfig) (clusterDiagramData, error) {
 		KubectlRun:   kubectlRun,
 	})
 }
-
-func diagramFmtGiB(gib float64) string { return diagrampkg.FmtGiB(gib) }

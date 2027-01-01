@@ -9,8 +9,6 @@ import (
 
 // ── type aliases ──────────────────────────────────────────────────────────────
 
-type secretsBuilt = secretspkg.Built
-
 // ── shims ─────────────────────────────────────────────────────────────────────
 
 func secretsDeps() secretspkg.Deps {
@@ -18,10 +16,6 @@ func secretsDeps() secretspkg.Deps {
 		FetchAddonStatus: fetchAddonStatus,
 		Apps:             appLogins,
 	}
-}
-
-func buildSecrets(cfg runtimeConfig) (secretsBuilt, error) {
-	return secretspkg.Build(cfg, secretsDeps())
 }
 
 func runSecrets(cfg runtimeConfig) error {

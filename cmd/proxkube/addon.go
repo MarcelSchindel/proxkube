@@ -62,3 +62,21 @@ func manifestFallbackForHelmMissing(name string) bool {
 	}
 	return false
 }
+
+func addonEnvKey(name string) string {
+	if d := addonByName(name); d != nil {
+		return d.EnvKey
+	}
+	return ""
+}
+
+// addonInstallType says how an installed add-on got into the cluster.
+func addonInstallType(row addonRow) string {
+	switch {
+	case row.Status != "installed":
+		return ""
+	case row.Chart != "" && row.Chart != "(manifest)":
+		return "helm"
+	}
+	return "manifest"
+}

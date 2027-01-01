@@ -4,9 +4,6 @@ package main
 
 import costpkg "github.com/MarcelSchindel/proxkube/internal/observability/cost"
 
-type vmCostRow = costpkg.VMRow
-type clusterCostData = costpkg.ClusterData
-
 func gatherClusterCost(cfg runtimeConfig) (costpkg.ClusterData, error) {
 	return costpkg.GatherClusterData(cfg)
 }

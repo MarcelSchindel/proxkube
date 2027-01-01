@@ -537,8 +537,3 @@ func WaitForDeploymentReady(cfg core.Config, ns, name string, timeout time.Durat
 func PrintAddonURL(deps *Deps, cfg core.Config, addonName string) {
 	printAddonURL(deps, cfg, addonName)
 }
-
-// AddonURL returns the URL for an addon given a base domain.
-func AddonURL(cfg core.Config, addonName, domain string) string {
-	return addonURL(cfg, addonName, domain)
-}

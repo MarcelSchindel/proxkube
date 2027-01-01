@@ -60,10 +60,6 @@ func printAddonURL(cfg runtimeConfig, addon string) {
 	pi.PrintAddonURL(buildPostInstallDeps(), cfg, addon)
 }
 
-func addonURL(cfg runtimeConfig, addon, domain string) string {
-	return pi.AddonURL(cfg, addon, domain)
-}
-
 func approveKubeletCSRs(cfg runtimeConfig) (int, []string) { return pi.ApproveKubeletCSRs(cfg) }
 
 func labelNamespaceIfExists(cfg runtimeConfig, ns, enforce string) {

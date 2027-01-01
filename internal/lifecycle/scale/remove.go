@@ -61,6 +61,7 @@ func RemoveWorker(cfg core.Config, deps Deps, worker WorkerNodeInfo, force bool,
 
 	if vm == nil {
 		onLine(fmt.Sprintf("✓ %s is removed. It had no VM on Proxmox", worker.Name))
+		onLine("  To clean up the device itself, run there: sudo kubeadm reset")
 		return nil
 	}
 	onLine(fmt.Sprintf("  → Deleting VM %d on %s…", vm.VMID, vm.Node))

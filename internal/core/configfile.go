@@ -132,3 +132,18 @@ func SetEnvValues(text string, values map[string]string) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// SetConfigValues changes several keys of a config file at once. Comments and
+// order stay. Nothing is written when a value would be read back differently.
+func SetConfigValues(path string, values map[string]string) error {
+	b, err := ReadConfigFile(path)
+	if err != nil {
+		return err
+	}
+	for k, v := range values {
+		if strings.ContainsAny(v, "\n\r") || strings.Contains(v, " #") || strings.Trim(strings.TrimSpace(v), `"'`) != v {
+			return fmt.Errorf("%s: the value must not contain line breaks, “ #”, or quotes or spaces at its ends", k)
+		}
+	}
+	return WriteConfigFile(path, []byte(SetEnvValues(string(b), values)))
+}

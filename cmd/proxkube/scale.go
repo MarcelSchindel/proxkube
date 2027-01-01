@@ -8,6 +8,7 @@ import (
 	"time"
 
 	scalepkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/scale"
+	upgradepkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/upgrade"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
@@ -29,7 +30,7 @@ func newRealScaleDeps(cfg runtimeConfig, pc ProxmoxClient) scalepkg.Deps {
 			return sshpkg.WaitVM(ctx, cfg, ip, 8*time.Minute, 5*time.Second)
 		},
 		Kubectl:     func(args ...string) (string, error) { return kubectlRun(cfg, args...) },
-		K8sVersion:  latestStableKubernetesVersion,
+		K8sVersion:  func() (string, error) { return upgradepkg.ClusterVersion(cfg) },
 		ApproveCSRs: func() (int, []string) { return approveKubeletCSRs(cfg) },
 		CSRSleep:    func() { time.Sleep(5 * time.Second) },
 	}

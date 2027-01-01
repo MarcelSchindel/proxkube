@@ -63,7 +63,7 @@ type Deps struct {
 	PVE         sshpkg.PVERunner
 	WaitSSH     func(ctx context.Context, ip string) error // waits until port 22 is reachable
 	Kubectl     func(args ...string) (string, error)       // runs kubectl against the cluster
-	K8sVersion  func() (string, error)                     // fetches latest stable k8s version
+	K8sVersion  func() (string, error)                     // the version the cluster runs
 	ApproveCSRs func() (int, []string)                     // approves pending kubelet CSRs
 	CSRSleep    func()                                     // sleep between CSR approval retries
 }
@@ -438,20 +438,9 @@ func prepareWorkerNode(ctx context.Context, cfg core.Config, ssh sshpkg.VMRunner
 		return err
 	}
 
-	codename := strings.TrimSpace(cfg.EnvString("UBUNTU_CODENAME"))
-	if codename == "" {
-		codename = "noble"
-	}
-
 	k8sVersion, err := k8sVersionFn()
 	if err != nil {
-		// non-fatal: packages may already be installed
-		k8sVersion = ""
-	}
-	k8sVersion = strings.TrimPrefix(strings.TrimSpace(k8sVersion), "v")
-	k8sMinor := k8sVersion
-	if parts := strings.SplitN(k8sVersion, ".", 3); len(parts) >= 2 {
-		k8sMinor = parts[0] + "." + parts[1]
+		return fmt.Errorf("the version of the cluster is not known, and a node of another version cannot join: %w", err)
 	}
 
 	if err := runScript("cloud-init + disk resize", `
@@ -513,29 +502,8 @@ sudo sed -i "/swap/d" /etc/fstab || true
 		return err
 	}
 
-	if k8sMinor != "" {
-		if err := runScript("install packages if missing", fmt.Sprintf(`
-if ! command -v containerd >/dev/null 2>&1; then
-  echo "containerd not found — installing from scratch"
-  sudo mkdir -p /etc/apt/keyrings
-  curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --batch --yes --dearmor -o /etc/apt/keyrings/docker.gpg
-  sudo chmod a+r /etc/apt/keyrings/docker.gpg
-  echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu %s stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
-  curl -fsSL https://pkgs.k8s.io/core:/stable:/v%s/deb/Release.key | sudo gpg --batch --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-  echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v%s/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes.list >/dev/null
-  sudo apt-get -o Acquire::Retries=3 update -qq
-  sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-    containerd.io kubelet kubeadm kubectl conntrack socat nfs-common ca-certificates curl gpg qemu-guest-agent
-  sudo apt-mark hold kubelet kubeadm kubectl >/dev/null 2>&1
-  sudo mkdir -p /etc/containerd
-  containerd config default | sudo tee /etc/containerd/config.toml >/dev/null
-  sudo sed -i "s/SystemdCgroup = false/SystemdCgroup = true/" /etc/containerd/config.toml
-else
-  echo "containerd present, skipping install"
-fi
-`, codename, k8sMinor, k8sMinor)); err != nil {
-			return err
-		}
+	if err := runScript("packages", packagesScript(k8sVersion)); err != nil {
+		return err
 	}
 
 	return runScript("enable services", `

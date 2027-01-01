@@ -43,16 +43,29 @@ type helmSearchEntry struct {
 }
 
 func runAddonOutdated(cfg runtimeConfig) error {
+	out, err := gatherOutdated(cfg)
+	if err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(map[string]any{"addons": out}, "", "  ")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(b))
+	return nil
+}
+
+func gatherOutdated(cfg runtimeConfig) ([]outdatedEntry, error) {
 	exportKubeconfig(cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	raw, err := runHelmCapture(ctx, []string{"list", "-A", "-o", "json"}, false)
 	if err != nil {
-		return fmt.Errorf("helm list: %w: %s", err, strings.TrimSpace(raw))
+		return nil, fmt.Errorf("helm list: %w: %s", err, strings.TrimSpace(raw))
 	}
 	var releases []helmListEntry
 	if err := json.Unmarshal([]byte(raw), &releases); err != nil {
-		return fmt.Errorf("parse helm list: %w", err)
+		return nil, fmt.Errorf("parse helm list: %w", err)
 	}
 	byRelease := map[string]helmListEntry{}
 	for _, r := range releases {
@@ -74,12 +87,7 @@ func runAddonOutdated(cfg runtimeConfig) error {
 	if rows, err := fetchAddonStatus(cfg); err == nil {
 		out = append(out, withoutChart(rows, out)...)
 	}
-	b, err := json.MarshalIndent(map[string]any{"addons": out}, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(b))
-	return nil
+	return out, nil
 }
 
 // withoutChart lists the installed add-ons that no chart version is known for.

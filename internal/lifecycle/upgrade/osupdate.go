@@ -110,16 +110,25 @@ func (p *pipeline) updateNode(n NodeInfo, all []NodeInfo, state func(string)) er
 	return nil
 }
 
-// reboot restarts a node and waits until it really has started anew: the node
-// still answers for a moment after the command.
 func (p *pipeline) reboot(n NodeInfo) error {
+	return p.restart(n, func() error {
+		p.onLine("  → restarting")
+		if err := p.run(n.IP, rebootScript, time.Minute, func(string) {}); err != nil {
+			return fmt.Errorf("restart: %w", err)
+		}
+		return nil
+	})
+}
+
+// restart waits until a node really has started anew: it still answers for a
+// moment after the command.
+func (p *pipeline) restart(n NodeInfo, do func() error) error {
 	before, err := p.bootID(n.IP)
 	if err != nil {
 		return err
 	}
-	p.onLine("  → restarting")
-	if err := p.run(n.IP, rebootScript, time.Minute, func(string) {}); err != nil {
-		return fmt.Errorf("restart: %w", err)
+	if err := do(); err != nil {
+		return err
 	}
 	for range 60 {
 		p.pause(10 * time.Second)

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/MarcelSchindel/proxkube/configs"
+	"github.com/MarcelSchindel/proxkube/internal/addon"
 )
 
 // A setting that nobody reads looks fine in the editor and does nothing.
@@ -60,13 +61,54 @@ func TestEveryCommandIsInHelpAndCompletion(t *testing.T) {
 	}
 }
 
+// The pages run proxkube itself: every command they use must exist.
+func TestPagesRunKnownCommands(t *testing.T) {
+	files, _ := filepath.Glob("pages_*.go")
+	n := 0
+	for _, f := range files {
+		code, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`(?:args: *|args := |args = |more: *\[\]\[\]string\{)(?:\[\]string)?\{"([^"]+)"`).FindAllStringSubmatch(string(code), -1) {
+			n++
+			if _, ok := cmdRegistry[m[1]]; !ok {
+				t.Errorf("%s runs %q, which does not exist", f, m[1])
+			}
+		}
+	}
+	if n < 40 {
+		t.Errorf("only %d commands found", n)
+	}
+}
+
+// Every add-on that can be chosen has a chart or its own way to install.
+func TestEveryAddonCanBeInstalled(t *testing.T) {
+	code, err := os.ReadFile("addon_install.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	removal, err := os.ReadFile("../../internal/addon/lifecycle/remove.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range addon.Registry {
+		if d.HelmRelease == "" && !strings.Contains(string(removal), `case "`+d.Name+`"`) {
+			t.Errorf("%s cannot be removed", d.Name)
+		}
+		if d.HelmRelease == "" && !strings.Contains(string(code), `case "`+d.Name+`"`) {
+			t.Errorf("%s cannot be installed", d.Name)
+		}
+	}
+}
+
 // The app shows the results of both checks in German. It looks them up in
 // en.json backwards, a text that is missing there stays English.
 func TestCheckResultsAreTranslated(t *testing.T) {
 	known := engineTexts(t)
 	names := map[string]bool{"Authentik": true, "Velero, ": true, "kube-apiserver": true, "NETWORK_POLICIES_ENABLED=true": true, "? / ?": true}
 	literal := regexp.MustCompile(`(?:label|value): *(?:fmt\.Sprintf\()?("(?:[^"\\]|\\.)*")( \+)?|label := fmt\.Sprintf\(("[^"]*")`)
-	for _, f := range []string{"health_ui.go", "security_ui.go"} {
+	for _, f := range []string{"health_checks.go", "security_checks.go"} {
 		code, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

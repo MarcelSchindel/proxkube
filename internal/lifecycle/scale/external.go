@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"github.com/MarcelSchindel/proxkube/internal/lifecycle/upgrade"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
@@ -112,7 +113,7 @@ func JoinExternalNode(cfg core.Config, deps Deps, n ExternalNode, onLine func(st
 	onLine("→ Approving kubelet CSRs…")
 	approveCSRsWithRetry(deps, 1, onLine)
 	if n.ControlPlane {
-		if _, err := deps.Kubectl("label", "node", n.Name, "proxkube.io/external=true", "--overwrite"); err != nil {
+		if _, err := deps.Kubectl("label", "node", n.Name, "proxkube.io/external=true", userLabel(n.User), "--overwrite"); err != nil {
 			onLine(fmt.Sprintf("  ⚠ label node: %v", err))
 		}
 		onLine(fmt.Sprintf("✓ %s joined as control plane – etcd now has one more member.", n.Name))
@@ -121,7 +122,7 @@ func JoinExternalNode(cfg core.Config, deps Deps, n ExternalNode, onLine func(st
 		}
 		return nil
 	}
-	if _, err := deps.Kubectl("label", "node", n.Name, "proxkube.io/external=true", "node-role.kubernetes.io/worker=", "--overwrite"); err != nil {
+	if _, err := deps.Kubectl("label", "node", n.Name, "proxkube.io/external=true", userLabel(n.User), "node-role.kubernetes.io/worker=", "--overwrite"); err != nil {
 		onLine(fmt.Sprintf("  ⚠ label node: %v", err))
 	}
 	onLine(fmt.Sprintf("✓ %s joined the cluster as a worker.", n.Name))
@@ -187,3 +188,6 @@ func containsIP(list []string, ip string) bool {
 	}
 	return false
 }
+
+// userLabel keeps the user, later updates log in with it too.
+func userLabel(user string) string { return upgrade.UserLabel + "=" + user }

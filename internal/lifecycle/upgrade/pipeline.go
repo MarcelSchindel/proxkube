@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -162,14 +163,6 @@ type pipeline struct {
 	target string
 }
 
-// RunUpgradePipeline brings every node to targetVersion, one after the other:
-// first a control plane with "kubeadm upgrade apply", then the other control
-// planes and the workers. Nodes that already have the version are skipped, so
-// an interrupted upgrade can simply be started again.
-func RunUpgradePipeline(cfg core.Config, targetVersion string, onLine func(string)) error {
-	return RunUpgrade(cfg, targetVersion, onLine, nil)
-}
-
 // RunUpgrade is RunUpgradePipeline with events (emit may be nil).
 func RunUpgrade(cfg core.Config, targetVersion string, onLine func(string), emit func(Event)) error {
 	if emit == nil {
@@ -179,9 +172,32 @@ func RunUpgrade(cfg core.Config, targetVersion string, onLine func(string), emit
 	return p.execute()
 }
 
+// known says before anything is changed which node cannot be logged in to.
+func known(nodes []NodeInfo) error {
+	for _, n := range nodes {
+		if net.ParseIP(n.IP) == nil {
+			return fmt.Errorf("the address of %s is not known – nothing was changed", n.Name)
+		}
+		if n.External && n.User == "" {
+			return fmt.Errorf("%s was added from outside and its SSH user is not known. Say it once: kubectl label node %s %s=<user> – nothing was changed", n.Name, n.Name, UserLabel)
+		}
+	}
+	return nil
+}
+
 func realActions(cfg core.Config) actions {
+	users := map[string]string{} // address → user
 	return actions{
-		nodes: func() ([]NodeInfo, error) { return gatherNodes(cfg) },
+		nodes: func() ([]NodeInfo, error) {
+			nodes, err := gatherNodes(cfg)
+			if err == nil {
+				err = known(nodes)
+			}
+			for _, n := range nodes {
+				users[n.IP] = n.User
+			}
+			return nodes, err
+		},
 		kubectl: func(args ...string) error {
 			out, err := kctl.Run(cfg, args...)
 			if err != nil {
@@ -192,6 +208,11 @@ func realActions(cfg core.Config) actions {
 		run: func(ip, script string, timeout time.Duration, onLine func(string)) error {
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
+			if u := users[ip]; u != "" {
+				cfg := cfg
+				cfg.TemplateUser = u
+				return sshpkg.VMStream(ctx, cfg, ip, core.BashCommand(script)+" 2>&1", onLine)
+			}
 			return sshpkg.VMStream(ctx, cfg, ip, core.BashCommand(script)+" 2>&1", onLine)
 		},
 		ready:  func(name, version string) error { return waitNode(cfg, name, version, 5*time.Minute) },
@@ -345,8 +366,32 @@ func installScript(packages, ver string) string {
 		pinned = append(pinned, `"`+p+"="+ver+`-*"`)
 	}
 	return "set -eo pipefail\nexport DEBIAN_FRONTEND=noninteractive\n" +
-		"sudo apt-get install -y -qq --allow-change-held-packages -o DPkg::Lock::Timeout=300 " + strings.Join(pinned, " ") + "\n" +
+		"sudo apt-get install -y -qq --allow-change-held-packages --allow-downgrades -o DPkg::Lock::Timeout=300 " + strings.Join(pinned, " ") + "\n" +
 		"sudo apt-mark hold " + packages + " >/dev/null\n"
+}
+
+// PackagesScript installs the Kubernetes packages of exactly this version.
+func PackagesScript(version string) string {
+	return repoScript(version) + installScript("kubelet kubeadm kubectl", strings.TrimPrefix(version, "v"))
+}
+
+// ClusterVersion is what the control planes run, the lowest in the middle of
+// an upgrade: a worker must never be newer.
+func ClusterVersion(cfg core.Config) (string, error) {
+	nodes, err := gatherNodes(cfg)
+	if err != nil {
+		return "", err
+	}
+	var cps []NodeInfo
+	for _, n := range nodes {
+		if isControlPlane(n) {
+			cps = append(cps, n)
+		}
+	}
+	if v := lowest(cps); v != "" {
+		return v, nil
+	}
+	return "", errors.New("no control plane found")
 }
 
 func gatherNodes(cfg core.Config) ([]NodeInfo, error) {

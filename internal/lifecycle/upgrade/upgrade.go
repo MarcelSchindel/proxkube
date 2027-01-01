@@ -19,12 +19,18 @@ import (
 )
 
 // NodeInfo describes one cluster node for upgrade purposes.
+// UserLabel keeps the SSH user of a machine that was added with node-join.
+const UserLabel = "proxkube.io/ssh-user"
+
 type NodeInfo struct {
 	Name    string
 	IP      string
 	Role    string // "control-plane" | "worker" | "master"
 	Version string
 	VMID    int
+	// External is a machine that was added with node-join; User is who logs in there.
+	External bool
+	User     string
 }
 
 // Data holds upgrade state for the whole cluster.
@@ -53,10 +59,11 @@ func GatherData(cfg core.Config) (Data, error) {
 	for _, n := range nodeList.Items {
 		data.CurrentVersion = n.Status.NodeInfo.KubeletVersion
 		data.Nodes = append(data.Nodes, NodeInfo{
-			Name:    n.Name,
-			IP:      k8shelpers.NodeInternalIP(n),
-			Role:    k8shelpers.NodeRole(n),
-			Version: n.Status.NodeInfo.KubeletVersion,
+			Name:     n.Name,
+			IP:       k8shelpers.NodeInternalIP(n),
+			Role:     k8shelpers.NodeRole(n),
+			Version:  n.Status.NodeInfo.KubeletVersion,
+			External: n.Labels["proxkube.io/external"] == "true", User: n.Labels[UserLabel],
 		})
 	}
 	data.LatestVersion = FetchLatestK8sVersion()

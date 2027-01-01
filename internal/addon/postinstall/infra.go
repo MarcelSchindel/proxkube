@@ -141,6 +141,25 @@ func traefikApplyGatewayAPI(cfg core.Config) error {
 	return nil
 }
 
+// ── flux ──────────────────────────────────────────────────────────────────────
+
+const fluxURL = "https://github.com/fluxcd/flux2/releases/download/v2.10.2/install.yaml"
+
+// FluxInstall applies the manifest of the Flux release and waits until its
+// controllers run. Which repository they follow is set up with the flux
+// program: flux bootstrap.
+func FluxInstall(cfg core.Config) error {
+	fmt.Println("  flux: applying the release v2.10.2…")
+	if out, err := kubectlRun(cfg, "apply", "--server-side", "--force-conflicts", "-f", fluxURL); err != nil {
+		return fmt.Errorf("flux: %w: %s", err, strings.TrimSpace(out))
+	}
+	if out, err := kubectlRun(cfg, "wait", "-n", "flux-system", "--for=condition=Available", "deployment", "--all", "--timeout=5m"); err != nil {
+		return fmt.Errorf("flux: the controllers do not start: %w: %s", err, strings.TrimSpace(out))
+	}
+	fmt.Println("  flux: ✓ ready. Connect it with a repository: flux bootstrap --help")
+	return nil
+}
+
 // ── metallb ───────────────────────────────────────────────────────────────────
 
 // MetallbPostInstall applies the MetalLB IPAddressPool when configured.
@@ -591,6 +610,19 @@ func LonghornPostInstall(deps *Deps, cfg core.Config) error {
 }
 
 // ── hubble-ui ─────────────────────────────────────────────────────────────────
+
+// HubbleUIRemove takes the address away and switches Hubble off in Cilium.
+func HubbleUIRemove(deps *Deps, cfg core.Config) error {
+	if out, err := kubectlRun(cfg, "delete", "ingress", "hubble-ui", "-n", "kube-system", "--ignore-not-found"); err != nil {
+		return fmt.Errorf("hubble-ui: %w: %s", err, strings.TrimSpace(out))
+	}
+	out, err := deps.VMSSh(cfg, core.IncrementIPv4(cfg.CPIPStart, 0), "bash -lc 'cilium hubble disable 2>&1'")
+	if err != nil {
+		return fmt.Errorf("hubble-ui: cilium hubble disable: %w: %s", err, strings.TrimSpace(out))
+	}
+	fmt.Println("Hubble UI removed.")
+	return nil
+}
 
 // RunHubbleUIInstall enables Hubble UI and creates an Ingress.
 func RunHubbleUIInstall(deps *Deps, cfg core.Config) error {

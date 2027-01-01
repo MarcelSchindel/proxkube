@@ -64,10 +64,16 @@ linters:
 
   exclusions:
     rules:
+      # a page is drawn a few times a second, there the shorter code wins
+      - path: (cmd/proxkube/(pages|tui)_|internal/ui/)
+        linters:
+          - prealloc
       - path: _test\.go
         linters:
           - unparam
           - errcheck
+          - prealloc
+          - gocognit
       - linters:
           - errcheck
         text: "Error return value of .(gzip|tar).*.Close"

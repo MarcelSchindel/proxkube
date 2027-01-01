@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/addon/uptimekuma"
 	gitopspkg "github.com/MarcelSchindel/proxkube/internal/gitops"
+	"github.com/MarcelSchindel/proxkube/internal/nautik"
 
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 )
@@ -21,7 +22,7 @@ func buildPostInstallDeps() *pi.Deps {
 		ResolveAddonExposure:         resolveAddonExposure,
 		FetchTraefikInternalHostname: fetchTraefikInternalHostname,
 		StoreTraefikInternalHostname: storeTraefikInternalHostname,
-		WaitForTailnetHostname:       waitForTailnetHostname,
+		WaitForTailnetHostname:       nautik.WaitForTailnetHostname,
 		AddonIngressClass:            addonIngressClass,
 		UKPatchCoreDNS:               ukPatchCoreDNS,
 		VMSSh:                        vmSSH,

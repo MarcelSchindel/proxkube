@@ -86,7 +86,7 @@ func StepReinstallCleanup(deps Deps) func(context.Context, core.Config, proxmox.
 		vms := deps.DestroyVMPlan(cfg)
 		destroyClusterVMsParallel(deps, r, cfg, pc, vms)
 
-		auto := strings.EqualFold(strings.TrimSpace(cfg.EnvString("TEMPLATE_AUTO_CREATE")), "true")
+		auto := cfg.EnvBool("TEMPLATE_AUTO_CREATE", true)
 		if !auto {
 			r.StepEvent(fmt.Sprintf("  - template VMID %d stays: it was not made by proxkube", cfg.TemplateVMID))
 		} else if err := deps.DestroyVM(cfg, pc, template(cfg)); err != nil {
@@ -334,7 +334,7 @@ func StepTemplateExists(deps Deps) func(context.Context, core.Config, proxmox.Cl
 				return nil
 			}
 		}
-		if !strings.EqualFold(strings.TrimSpace(cfg.EnvString("TEMPLATE_AUTO_CREATE")), "true") {
+		if !cfg.EnvBool("TEMPLATE_AUTO_CREATE", true) {
 			return fmt.Errorf("template vmid %d not found on node %s (set TEMPLATE_AUTO_CREATE=true to auto-create)", cfg.TemplateVMID, cfg.ProxmoxNode)
 		}
 		r.StepEvent(fmt.Sprintf("  - template VMID %d not found, auto-creating", cfg.TemplateVMID))

@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -138,92 +137,6 @@ func tailLogStream(ctx context.Context, client *kubernetes.Clientset, ns, podNam
 }
 
 func int64Ptr(v int64) *int64 { return &v }
-
-// Capture fetches the last tail lines from all pods matching the addon's
-// selector and returns them as a slice (non-following). Used by the TUI log viewer.
-func Capture(cfg core.Config, addon string, tail int, deps *Deps) ([]string, error) {
-	tail = NormalizeTail(tail)
-	sel, ok := AddonSelector(addon)
-	if !ok {
-		return nil, fmt.Errorf("no log selector defined for addon '%s'", addon)
-	}
-
-	client, err := deps.NewK8sClient(cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-
-	pods, err := client.CoreV1().Pods(sel.NS).List(ctx, metav1.ListOptions{
-		LabelSelector: sel.Label,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if len(pods.Items) == 0 {
-		return nil, fmt.Errorf("no pods found for selector '%s' in namespace '%s'", sel.Label, sel.NS)
-	}
-	sort.Slice(pods.Items, func(i, j int) bool { return pods.Items[i].Name < pods.Items[j].Name })
-
-	type podLines struct {
-		prefix string
-		lines  []string
-	}
-	results := make([]podLines, 0)
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-
-	for _, p := range pods.Items {
-		pod := p
-		for _, c := range pod.Spec.Containers {
-			cn := c.Name
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				prefix := fmt.Sprintf("[pod/%s/%s]", pod.Name, cn)
-				opts := &corev1.PodLogOptions{
-					Container: cn,
-					Follow:    false,
-					TailLines: int64Ptr(int64(tail)),
-				}
-				req := client.CoreV1().Pods(sel.NS).GetLogs(pod.Name, opts)
-				stream, err := req.Stream(ctx)
-				if err != nil {
-					mu.Lock()
-					results = append(results, podLines{prefix, []string{prefix + " error: " + err.Error()}})
-					mu.Unlock()
-					return
-				}
-				defer stream.Close()
-
-				scanner := bufio.NewScanner(stream)
-				buf := make([]byte, 0, 64*1024)
-				scanner.Buffer(buf, 2*1024*1024)
-				var pl []string
-				for scanner.Scan() {
-					pl = append(pl, prefix+" "+scanner.Text())
-				}
-				mu.Lock()
-				results = append(results, podLines{prefix, pl})
-				mu.Unlock()
-			}()
-		}
-	}
-	wg.Wait()
-
-	// Sort by prefix for deterministic output across goroutines.
-	sort.Slice(results, func(i, j int) bool { return results[i].prefix < results[j].prefix })
-	var out []string
-	for _, pl := range results {
-		out = append(out, pl.lines...)
-	}
-	if len(out) == 0 {
-		return []string{"(no logs)"}, nil
-	}
-	return out, nil
-}
 
 // AddonSelector returns the namespace and label selector for a named addon.
 func AddonSelector(name string) (Selector, bool) {
