@@ -150,6 +150,17 @@ func appBackupStatus(ctx context.Context, client kubernetes.Interface, asJSON bo
 	return nil
 }
 
+func appBackupOn(cfg runtimeConfig) (bool, error) {
+	client, err := newKubernetesClient(cfg)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	s, err := appbackup.GetState(ctx, client)
+	return s.On, err
+}
+
 // appBackupItem is the line of the checks. ok is false if it is not set up.
 func appBackupItem(ctx context.Context, client kubernetes.Interface) (item hItem, ok bool) {
 	s, err := appbackup.GetState(ctx, client)

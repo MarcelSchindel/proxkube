@@ -51,7 +51,7 @@ type maintenanceStep struct {
 	args  []string
 }
 
-func maintenanceSteps(now time.Time, certs []certStatusEntry, outdated []outdatedEntry) []maintenanceStep {
+func maintenanceSteps(now time.Time, certs []certStatusEntry, outdated []outdatedEntry, appList []appUpdate) []maintenanceStep {
 	steps := []maintenanceStep{{"Snapshot of all VMs", []string{"vm-snap", "create", "pre-maintenance-" + now.Format("060102-1504"), "--keep-pre", "3"}},
 		{"Back up the cluster", []string{"etcd-snap", "create"}}, {"Test the backup", []string{"etcd-snap", "verify"}}}
 	for _, c := range certs {
@@ -63,6 +63,11 @@ func maintenanceSteps(now time.Time, certs []certStatusEntry, outdated []outdate
 	for _, e := range outdated {
 		if e.Outdated {
 			steps = append(steps, maintenanceStep{"Update " + e.Addon, []string{"addon", "upgrade", e.Addon}})
+		}
+	}
+	for _, u := range appList {
+		if u.New {
+			steps = append(steps, maintenanceStep{"Update " + u.App, []string{"app", "update", u.App}})
 		}
 	}
 	return steps
@@ -108,15 +113,20 @@ func runMaintenance(cfg runtimeConfig, cfgPath string, updates bool) error {
 		return err
 	}
 	var outdated []outdatedEntry
+	var appList []appUpdate
 	res := maintenanceResult{Time: time.Now(), OK: true}
 	if updates {
-		if outdated, err = gatherOutdated(cfg); err != nil {
+		outdated, err = gatherOutdated(cfg)
+		if s, berr := appBackupOn(cfg); err == nil && berr == nil && s { // without a way back only by hand
+			appList, err = gatherAppUpdates(cfg)
+		}
+		if err != nil {
 			res.OK, res.Failed = false, "Look for updates"
 			err = fmt.Errorf("look for updates: %w", err)
 		}
 	}
 	if err == nil {
-		for _, s := range maintenanceSteps(res.Time, gatherCertStatus(cfg), outdated) {
+		for _, s := range maintenanceSteps(res.Time, gatherCertStatus(cfg), outdated, appList) {
 			fmt.Println("→ " + s.title)
 			cmd := exec.Command(exe, append([]string{"--config", cfgPath}, s.args...)...) //nolint:gosec // our own program
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

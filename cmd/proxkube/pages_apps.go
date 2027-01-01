@@ -91,6 +91,9 @@ func appActions(a appListEntry, free int64) []rowAction {
 			return openJob(jobSpec{title: "Install " + a.Label + " again", args: []string{"app", "install", name}, ask: "Settings and version are applied again. The data and the login stay."})
 		}})
 	}
+	if !a.Addon && len(a.Components) > 0 {
+		out = append(out, updateApp(name, a.Label))
+	}
 	if !a.Addon {
 		out = append(out, rowAction{label: "Remove, keep the data", note: "a later install finds it again", do: func() tea.Cmd {
 			return openJob(jobSpec{title: "Remove " + a.Label, args: []string{"app", "remove", name, "--keep-data"}, ask: "The app stops. Its volumes and its login stay in the cluster."})

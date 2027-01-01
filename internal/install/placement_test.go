@@ -71,7 +71,7 @@ type cloneFake struct {
 	calls []string
 }
 
-func (f *cloneFake) CloneVM(_ context.Context, node string, _, vmid int, _, _, _, target string) error {
+func (f *cloneFake) CloneVM(_ context.Context, node string, _, vmid int, _, _, _, target, _ string) error {
 	if target != "" && target != node {
 		f.calls = append(f.calls, "clone-target-refused")
 		return errors.New("can't clone to non-shared storage 'local-lvm'")

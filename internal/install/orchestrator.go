@@ -67,10 +67,18 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 	defer stopSignals()
 
 	statePath := StatePath(cfgPath)
+	opts.unfinished = ReadState(statePath).Building
+	cfg.BuildMark = newBuildMark(cfg.ClusterName)
+	building := ""
 	created := false
 	for i, s := range steps {
 		// before that, "preflight_vmid" has made sure that none of them existed
-		created = created || s.ID == "create_vms"
+		if s.ID == "create_vms" {
+			created, building = true, cfg.BuildMark
+			if err := WriteState(statePath, State{LastCompletedStep: "template_exists", UpdatedAt: time.Now().UTC(), Building: building}); err != nil {
+				return fmt.Errorf("remember the installation: %w", err) // without that an interruption could not be cleaned up
+			}
+		}
 		start := time.Now()
 		timeout := s.Timeout
 		if timeout <= 0 {
@@ -96,6 +104,7 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 			if cerr != nil {
 				r.StepEvent(fmt.Sprintf("  - rollback warning: %v", cerr))
 			} else {
+				_ = WriteState(statePath, State{UpdatedAt: time.Now().UTC()})
 				r.StepEvent("  - rollback complete: VMs cleaned, the template stays for the next attempt")
 			}
 			return fmt.Errorf("%s failed after %s: %w", s.ID, time.Since(start).Round(time.Millisecond), err)
@@ -105,7 +114,12 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 		_ = WriteState(statePath, State{
 			LastCompletedStep: s.ID,
 			UpdatedAt:         time.Now().UTC(),
+			Building:          building,
 		})
+	}
+	// from here on nobody takes these VMs for unfinished ones
+	if err := WriteState(statePath, State{LastCompletedStep: steps[len(steps)-1].ID, UpdatedAt: time.Now().UTC()}); err != nil {
+		r.StepEvent(fmt.Sprintf("  - warn: %v", err))
 	}
 	time.Sleep(1200 * time.Millisecond)
 	r.Done(statePath, core.ExpandHome(cfg.KubeconfigPath))

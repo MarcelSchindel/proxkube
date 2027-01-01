@@ -31,10 +31,12 @@ type Client interface {
 	ListNodes(ctx context.Context) ([]NodeStatus, error)
 	ListStorages(ctx context.Context, node string) ([]StorageStatus, error)
 	ListQemuVMs(ctx context.Context, node string) ([]VMStatus, error)
-	CloneVM(ctx context.Context, node string, templateVMID, vmid int, name, storage, format, targetNode string) error
+	CloneVM(ctx context.Context, node string, templateVMID, vmid int, name, storage, format, targetNode, description string) error
 	SetVMConfig(ctx context.Context, node string, vmid int, params map[string]string) error
 	ResizeVM(ctx context.Context, node string, vmid int, disk, size string) error
 	WaitForTask(ctx context.Context, node, upid string) error
+	// VMDescription returns the notes of a VM.
+	VMDescription(ctx context.Context, node string, vmid int) (string, error)
 	GetVMDiskSize(ctx context.Context, node string, vmid int, disk string) (string, error)
 	StartVM(ctx context.Context, node string, vmid int) error
 	StopVM(ctx context.Context, node string, vmid int) error
@@ -200,7 +202,7 @@ func (c *client) ListQemuVMs(ctx context.Context, node string) ([]VMStatus, erro
 	return resp.Data, nil
 }
 
-func (c *client) CloneVM(ctx context.Context, node string, templateVMID, vmid int, name, storage, format, targetNode string) error {
+func (c *client) CloneVM(ctx context.Context, node string, templateVMID, vmid int, name, storage, format, targetNode, description string) error {
 	endpoint := fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/clone", node, templateVMID)
 	form := url.Values{}
 	form.Set("newid", strconv.Itoa(vmid))
@@ -208,6 +210,9 @@ func (c *client) CloneVM(ctx context.Context, node string, templateVMID, vmid in
 		form.Set("name", strings.TrimSpace(name))
 	}
 	form.Set("full", "1")
+	if description != "" {
+		form.Set("description", description)
+	}
 	if strings.TrimSpace(storage) != "" {
 		form.Set("storage", strings.TrimSpace(storage))
 	}
@@ -230,6 +235,16 @@ func (c *client) CloneVM(ctx context.Context, node string, templateVMID, vmid in
 	// Clone task runs on the source node; for cross-node clones the UPID still
 	// belongs to the source node, so we pass node (not targetNode) here.
 	return c.WaitForTask(ctx, node, upid)
+}
+
+func (c *client) VMDescription(ctx context.Context, node string, vmid int) (string, error) {
+	var resp struct {
+		Data struct {
+			Description string `json:"description"`
+		} `json:"data"`
+	}
+	err := c.getJSON(ctx, fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/config", node, vmid), &resp)
+	return resp.Data.Description, err
 }
 
 func (c *client) SetVMConfig(ctx context.Context, node string, vmid int, params map[string]string) error {

@@ -32,34 +32,9 @@ func FetchOCIChartTags(ociRef string) ([]string, error) {
 	host := ref[:slash]
 	repo := ref[slash+1:]
 
-	hc := &http.Client{Timeout: ociHTTPTimeout}
-	tagsURL := fmt.Sprintf("https://%s/v2/%s/tags/list?n=200", host, repo)
-
-	req, err := http.NewRequest(http.MethodGet, tagsURL, nil)
+	resp, err := ociRequest(http.MethodGet, fmt.Sprintf("https://%s/v2/%s/tags/list?n=200", host, repo), "")
 	if err != nil {
 		return nil, err
-	}
-	resp, err := hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode == http.StatusUnauthorized {
-		challenge := resp.Header.Get("Www-Authenticate")
-		resp.Body.Close()
-		token, terr := fetchOCIAnonymousToken(hc, challenge)
-		if terr != nil {
-			return nil, fmt.Errorf("oci auth: %w", terr)
-		}
-		req, err = http.NewRequest(http.MethodGet, tagsURL, nil)
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		resp, err = hc.Do(req)
-		if err != nil {
-			return nil, err
-		}
 	}
 	defer resp.Body.Close()
 
@@ -77,6 +52,61 @@ func FetchOCIChartTags(ociRef string) ([]string, error) {
 		return nil, fmt.Errorf("parse tags: %w", err)
 	}
 	return payload.Tags, nil
+}
+
+// ociRequest asks a registry, with an anonymous token if it wants one.
+func ociRequest(method, url, accept string) (*http.Response, error) {
+	hc := &http.Client{Timeout: ociHTTPTimeout}
+	token := ""
+	for {
+		req, err := http.NewRequest(method, url, http.NoBody)
+		if err != nil {
+			return nil, err
+		}
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := hc.Do(req)
+		if err != nil || resp.StatusCode != http.StatusUnauthorized || token != "" {
+			return resp, err
+		}
+		resp.Body.Close()
+		if token, err = fetchOCIAnonymousToken(hc, resp.Header.Get("Www-Authenticate")); err != nil {
+			return nil, fmt.Errorf("oci auth: %w", err)
+		}
+	}
+}
+
+// ImageDigest returns what a tag points to now, such as sha256:….
+func ImageDigest(image string) (string, error) {
+	host, rest, ok := strings.Cut(image, "/")
+	if !ok || !strings.ContainsAny(host, ".:") && host != "localhost" {
+		host, rest = "docker.io", image
+	}
+	if host == "docker.io" {
+		host = "registry-1.docker.io"
+		if !strings.Contains(rest, "/") {
+			rest = "library/" + rest
+		}
+	}
+	repo, tag := rest, "latest"
+	if i := strings.LastIndex(rest, ":"); i > strings.LastIndex(rest, "/") {
+		repo, tag = rest[:i], rest[i+1:]
+	}
+	resp, err := ociRequest(http.MethodHead, fmt.Sprintf("https://%s/v2/%s/manifests/%s", host, repo, tag),
+		"application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json")
+	if err != nil {
+		return "", err
+	}
+	resp.Body.Close()
+	d := resp.Header.Get("Docker-Content-Digest")
+	if resp.StatusCode != http.StatusOK || d == "" {
+		return "", fmt.Errorf("%s: the registry answers %s", image, resp.Status)
+	}
+	return d, nil
 }
 
 // fetchOCIAnonymousToken parses a Www-Authenticate "Bearer realm=... service=... scope=..."

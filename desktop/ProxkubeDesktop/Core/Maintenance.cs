@@ -66,6 +66,19 @@ namespace ProxkubeDesktop.Core
                     }
                     foreach (var name in upgraded.Where(n => n.Length > 0))
                         steps.Add(Pk.JobStep("Add-on aktualisieren: " + name, "addon", $"addon upgrade {name}"));
+                    // Apps nur mit Rückweg: ohne eingerichtete Sicherung bleiben sie, wie sie sind
+                    try
+                    {
+                        if (HetznerApi.B(await Rows.Json("app-backup status --json"), "on"))
+                            foreach (var a in (await Rows.Json("app updates --json", 300000)).EnumerateArray().Where(a => HetznerApi.B(a, "new")))
+                            {
+                                var name = HetznerApi.S(a, "app");
+                                if (!Pk.SafeName(name)) continue;
+                                upgraded.Add(name);
+                                steps.Add(Pk.JobStep("App aktualisieren: " + name, "app", $"app update {name}"));
+                            }
+                    }
+                    catch (Exception ex) { App.Log("Wartung: App-Updates", ex); }
                 }
                 var title = automatic ? "Wartungsfenster (automatisch)" : "Wartungsfenster";
                 var started = AppState.Run(title, steps, null, ok =>

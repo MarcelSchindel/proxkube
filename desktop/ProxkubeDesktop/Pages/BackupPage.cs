@@ -20,7 +20,7 @@ namespace ProxkubeDesktop.Pages
         readonly ToggleSwitch _maintOn = new() { OnContent = "An", OffContent = "Aus", MinWidth = 0, VerticalAlignment = VerticalAlignment.Bottom };
         readonly ComboBox _maintDay = Ui.Combo("Tag", Maintenance.Days, 0, 150);
         readonly NumberBox _maintHour = Ui.Number("Uhrzeit (Stunde)", 3, 0, 23, 150);
-        readonly CheckBox _maintUpd = new() { Content = "Dabei auch Add-ons aktualisieren" };
+        readonly CheckBox _maintUpd = new() { Content = "Dabei auch Apps und Add-ons aktualisieren" };
         readonly TextBlock _maintState = new() { Style = Ui.St("HintText"), TextWrapping = TextWrapping.Wrap };
         readonly Border _velero, _vault;
         readonly TextBlock _appState = new() { TextWrapping = TextWrapping.Wrap };

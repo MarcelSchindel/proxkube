@@ -47,6 +47,10 @@ type Component struct {
 	Env     []Env    `json:"env,omitempty"`
 	Volumes []Volume `json:"volumes,omitempty"`
 	MemMiB  int64    `json:"memMiB,omitempty"` // memory limit; 0 = none
+	// Majors are the tags of all major versions in their order, for a program
+	// that must not skip one. MajorCmd prints the number of the running one.
+	Majors   []string `json:"-"`
+	MajorCmd []string `json:"-"`
 }
 
 // App is a catalog entry or a custom app.
@@ -221,8 +225,10 @@ func nextcloud() App {
 		Web:         "nextcloud", WebPort: 80,
 		Secrets: []string{"ADMIN_PASSWORD"},
 		Components: []Component{{
-			Name: "nextcloud", Image: "docker.io/library/nextcloud:apache", MemMiB: 1024,
-			Ports: []Port{{Port: 80}},
+			Name: "nextcloud", Image: "docker.io/library/nextcloud:35-apache", MemMiB: 1024,
+			Majors:   []string{"28-apache", "29-apache", "30-apache", "31-apache", "32-apache", "33-apache", "34-apache", "35-apache"},
+			MajorCmd: []string{"php", "-r", `require "/var/www/html/version.php"; echo $OC_Version[0];`},
+			Ports:    []Port{{Port: 80}},
 			Env: []Env{
 				{Name: "SQLITE_DATABASE", Value: "nextcloud"},
 				{Name: "NEXTCLOUD_ADMIN_USER", Value: "admin"},

@@ -45,7 +45,7 @@ func catalog() []entry {
 		{section: secHealth, group: "Check", title: "Programs with problems", desc: "Why they do not run, and start them again", action: "pods", also: "pods crash restart describe", needsCfg: true, looks: true, open: openPods},
 		{section: secHealth, group: "Check", title: "Security", desc: "What protects the cluster", action: "security", also: "psa kyverno tls", needsCfg: true, looks: true, open: openSecurity},
 		{section: secHealth, group: "Check", title: "Known security holes", desc: "In all images, with Trivy", action: "scan", also: "cve trivy vulnerabilities", needsCfg: true, looks: true, open: openScan},
-		{section: secHealth, group: "Keep it running", title: "Updates", desc: "New versions of the add-ons", action: "updates", also: "outdated upgrade", needsCfg: true, looks: true, open: openUpdates},
+		{section: secHealth, group: "Keep it running", title: "Updates", desc: "New versions of apps and add-ons", action: "updates", also: "outdated upgrade", needsCfg: true, looks: true, open: openUpdates},
 		{section: secHealth, group: "Keep it running", title: "If a server fails", desc: "What goes on, and what does not", action: "ha", also: "high availability quorum", needsCfg: true, looks: true, open: openHA},
 		{section: secHealth, group: "Keep it running", title: "Act out failures", desc: "Switches VMs off and watches", action: "ha-test", also: "chaos failure test", needsCfg: true, danger: true, open: openHATest},
 		{section: secHealth, group: "Keep it running", title: "Monitors in Uptime Kuma", desc: "One for each address", action: "kuma", also: "uptime notifications", needsCfg: true, open: openKuma},
