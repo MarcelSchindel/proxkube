@@ -50,6 +50,7 @@ namespace ProxkubeDesktop.Pages
         readonly ComboBox _size = Ui.Combo("Cluster auf", new[] { "1 Server", "3 Server (hochverfügbar)", "4 Server (hochverfügbar)", "5 Server (hochverfügbar)" }, 0, 260);
         readonly TextBlock _sizeHint = Ui.Hint("");
         readonly CheckBox _replicate = new() { Content = "Daten der Apps auf mehrere Server kopieren (Longhorn)", IsChecked = true, Visibility = Visibility.Collapsed };
+        readonly CheckBox _template = new() { Content = "Abgesicherter Cluster mit der Vorlage: nach den Servern anhalten, damit du Domain und Vorlage einstellen kannst" };
         readonly TextBox _name = Ui.Input("Clustername", "hetzner", "", 200);
         readonly BundlePicker _apps = new();
         readonly TextBlock _chosenText = new() { TextWrapping = TextWrapping.Wrap };
@@ -94,7 +95,7 @@ namespace ProxkubeDesktop.Pages
 
             Add(Ui.Card("3 · Cluster festlegen",
                 "Die Größe der VMs passt proxkube an den Server an, ändern geht später unter Konfiguration.",
-                _name, _replicate, _apps.Box));
+                _name, _replicate, _template, _apps.Box));
 
             _go = Act("", "\uE768", () => _choice?.Go(), accent: true);
             ((StackPanel)_go.Content).Children.RemoveAt(1);
@@ -416,8 +417,20 @@ namespace ProxkubeDesktop.Pages
                         })) done.SetResult();
                     return done.Task;
                 }),
-                Pk.JobStep("Cluster installieren", "install", "install", config: path),
             };
+            if (_template.IsChecked == true)
+            {
+                // Domain und Vorlage müssen vor der Installation in der Konfiguration stehen; die Apps folgen danach
+                UseInstallView(servers);
+                RunSteps("Hetzner-Server " + name, steps, ok =>
+                {
+                    if (!ok) return;
+                    AppState.Toast("Die Server sind bereit. Jetzt unter Konfiguration die Domain eintragen, dann hier die Vorlage übernehmen und alles ausrollen.", InfoBarSeverity.Success);
+                    AppState.Window?.Navigate("cluster");
+                });
+                return;
+            }
+            steps.Add(Pk.JobStep("Cluster installieren", "install", "install", config: path));
             steps.AddRange(AddonSteps(new[] { replicated ? "longhorn" : "local-path", "metrics-server", "traefik", "homepage" }, path));
             steps.AddRange(_apps.Steps(path));
             if (servers > 1) steps.Add(Pk.JobStep("Ausfallsicherheit prüfen", "ha", "ha check", config: path));

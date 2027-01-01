@@ -129,6 +129,11 @@ func planProduction(cfg runtimeConfig, d ha.Discovery, freeIP func(int) string, 
 	switch {
 	case cfg.CPCount+len(cfg.ExternalCPIPs()) >= 3 && cfg.LBEnabled: // somebody has planned this already
 		p.HA = true
+		if cfg.WorkerCount > 1 { // or the data would be gone with its server
+			set("ADDON_LONGHORN", "true")
+			set("LONGHORN_REPLICA_COUNT", strconv.Itoa(min(3, cfg.WorkerCount)))
+			set("ADDON_LOCAL_PATH", "false")
+		}
 	case online >= 3:
 		p.spread(cfg, d, freeIP, first)
 	case online == 2:
