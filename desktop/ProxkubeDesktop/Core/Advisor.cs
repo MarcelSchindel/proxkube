@@ -124,6 +124,11 @@ namespace ProxkubeDesktop.Core
                             msg.Contains("memory") ? "Kein Node hat genug freien RAM für die angeforderte Menge." : "Kein Node hat genug freie CPU.",
                             "VM vergrößern, einen Worker hinzufügen oder ein anderes Add-on entfernen.",
                             new List<Fix> { new("VM vergrößern / Worker", "nav", Target: "cluster") }));
+                    else if (msg.Contains("ReadWriteOncePod"))
+                        list.Add(new Issue("warn", ns, $"{owner} wartet auf ein Volume",
+                            "Ein anderer Pod hat das Volume geöffnet, und es ist nur für einen gedacht.",
+                            "Meist löst sich das von selbst, sobald der andere Pod beendet ist.",
+                            new List<Fix>()));
                     else if (msg.Contains("PersistentVolumeClaim"))
                         list.Add(new Issue("warn", ns, $"{owner} wartet auf ein Volume",
                             "Für das Volume gibt es keine passende StorageClass, oder sie ist nicht als Standard markiert.",

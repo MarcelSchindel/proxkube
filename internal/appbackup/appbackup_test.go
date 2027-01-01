@@ -153,6 +153,44 @@ func TestBackupStopsTheAppOnlyForTheRest(t *testing.T) {
 	}
 }
 
+// The volumes of Vaultwarden and Uptime Kuma may be open in one pod only. A copy
+// next to the running app would wait for ever.
+func TestVolumeForOnePod(t *testing.T) {
+	w := newWorld(t)
+	c, err := w.c.CoreV1().PersistentVolumeClaims("shop").Get(t.Context(), "shop-web", metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Spec.AccessModes = []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOncePod}
+	if _, err := w.c.CoreV1().PersistentVolumeClaims("shop").Update(t.Context(), c, metav1.UpdateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.r.Run(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	w.order("live shop-db", "scale db 0", "scale web 0", "backup shop-db", "backup shop-web", "scale db 1", "scale web 1")
+}
+
+// A copy that finds no node must not keep the app off for hours.
+func TestCopyWithoutANode(t *testing.T) {
+	w := newWorld(t)
+	w.c.PrependReactor("create", "jobs", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		j := a.(k8stesting.CreateAction).GetObject().(*batchv1.Job)
+		_ = w.c.Tracker().Add(&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: j.Name, Namespace: "shop", Labels: map[string]string{ours: "true", "batch.kubernetes.io/job-name": j.Name}},
+			Status: corev1.PodStatus{Phase: corev1.PodPending, Conditions: []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Message: "0/3 nodes"}}}})
+		return true, j, w.c.Tracker().Add(j)
+	})
+	err := w.r.Run(t.Context(), nil)
+	res, _ := ReadResult(t.Context(), w.c)
+	if err == nil || !strings.Contains(res.Apps["shop"].Error, "0/3 nodes") {
+		t.Errorf("%v %+v", err, res)
+	}
+	w.order("scale db 0", "scale web 0", "scale db 1", "scale web 1")
+	if w.replicas() != running {
+		t.Error(w.replicas())
+	}
+}
+
 func TestAppRunsAgainAfterAFailure(t *testing.T) {
 	w := newWorld(t)
 	w.fail = "--tag volume:shop-web --tag run"
