@@ -47,7 +47,7 @@ type Client interface {
 	GetVMFsInfo(ctx context.Context, node string, vmid int) ([]FsInfoEntry, error)
 	ListVMSnapshots(ctx context.Context, node string, vmid int) ([]VMSnapshot, error)
 	CreateVMSnapshot(ctx context.Context, node string, vmid int, name, desc string) error
-	DeleteVMSnapshot(ctx context.Context, node string, vmid int, snapname string) error
+	DeleteVMSnapshot(ctx context.Context, node string, vmid int, snapname string, force bool) error
 	RollbackVMSnapshot(ctx context.Context, node string, vmid int, snapname string) error
 	// MigrateVM moves a stopped VM (with its local disks) to targetNode; targetStorage "" keeps the storage name.
 	MigrateVM(ctx context.Context, node string, vmid int, targetNode, targetStorage string) error
@@ -116,6 +116,7 @@ type VMSnapshot struct {
 	SnapTime    int64  `json:"snaptime"`
 	Parent      string `json:"parent"`
 	VMState     int    `json:"vmstate"`
+	SnapState   string `json:"snapstate"` // set while it is made or deleted, and when that was broken off
 }
 
 // compile-time proof that *client satisfies the interface.
@@ -466,13 +467,18 @@ func (c *client) CreateVMSnapshot(ctx context.Context, node string, vmid int, na
 	return nil
 }
 
-func (c *client) DeleteVMSnapshot(ctx context.Context, node string, vmid int, snapname string) error {
+// DeleteVMSnapshot removes a snapshot. With force the entry goes even if there
+// is no disk for it, as after a snapshot that was broken off.
+func (c *client) DeleteVMSnapshot(ctx context.Context, node string, vmid int, snapname string, force bool) error {
 	endpoint := fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/snapshot/%s", node, vmid, snapname)
 	u, err := url.Parse(c.baseURL)
 	if err != nil {
 		return err
 	}
 	u.Path = path.Join(u.Path, endpoint)
+	if force {
+		u.RawQuery = "force=1"
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u.String(), nil)
 	if err != nil {
 		return err

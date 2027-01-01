@@ -115,6 +115,21 @@ func runHelmWatched(ctx context.Context, args []string, waiting func() string) e
 	return cmd.Run()
 }
 
+// RunHelmUpgrade runs helm like an installation and also returns its output.
+func RunHelmUpgrade(ctx context.Context, cfg core.Config, ns string, args []string) (string, error) {
+	out := &helmOutput{to: os.Stdout}
+	defer out.close()
+	var all bytes.Buffer
+	both := io.MultiWriter(out, &all)
+	cmd := exec.CommandContext(ctx, "helm", args...)
+	cmd.Stdout, cmd.Stderr = both, both
+	done := make(chan struct{})
+	defer close(done)
+	go beat(out, done, helmBeat, func() string { return waitingFor(cfg, ns) })
+	err := cmd.Run()
+	return all.String(), err
+}
+
 func beat(out *helmOutput, done <-chan struct{}, every time.Duration, waiting func() string) {
 	start, t := time.Now(), time.NewTicker(every)
 	defer t.Stop()

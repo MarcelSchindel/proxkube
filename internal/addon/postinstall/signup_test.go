@@ -23,6 +23,9 @@ func TestNobodySignsUp(t *testing.T) {
 		if err := yaml.Unmarshal([]byte(out), &v); err != nil || !v.Gitea.Config.Service[want] {
 			t.Errorf("authentik %s: %v %+v", authentik, err, v)
 		}
+		if strings.Count(out, "networkPolicy:") != 2 {
+			t.Errorf("the databases let everybody in:\n%s", out)
+		}
 	}
 	out, err := manifest.Render(manifest.VaultwardenDeploy, manifest.VaultwardenDeployVars{Version: "1"})
 	if err != nil || !strings.Contains(out, "name: SIGNUPS_ALLOWED\n          value: \"false\"") {

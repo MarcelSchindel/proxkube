@@ -28,9 +28,11 @@ func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
 			"dashboards": map[string]any{"default_home_dashboard_path": grafana.HomePath},
 		}}})
 	}
+	if addon == "homepage" {
+		return homepageUpgradeValues(cfg)
+	}
 	if addon == "gitea" { // earlier versions left the registration open
-		_, v := pi.GiteaRegistration(cfg)
-		return values.ToYAML(v)
+		return values.ToYAML(pi.GiteaUpgradeValues(cfg))
 	}
 	key, d := neededByNewVersions[addon], addonpkg.ByName(addon)
 	if key == "" || d == nil || d.ExtraArgs == nil {
@@ -40,7 +42,30 @@ func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
 	if err != nil || all[key] == nil {
 		return "", err
 	}
-	return values.ToYAML(map[string]any{key: all[key]})
+	fresh := map[string]any{key: all[key]}
+	if db, _ := all["postgresql"].(map[string]any); db != nil { // the rule of its chart lets everybody in
+		if p, _ := db["primary"].(map[string]any); p["networkPolicy"] != nil {
+			fresh["postgresql"] = map[string]any{"primary": map[string]any{"networkPolicy": p["networkPolicy"]}}
+		}
+	}
+	return values.ToYAML(fresh)
+}
+
+// homepageUpgradeValues are all values of the start page: how it looks is ours.
+// What they no longer have must be named, or the upgrade keeps the old ones.
+func homepageUpgradeValues(cfg runtimeConfig) (string, error) {
+	v, err := values.Parse(homepageValuesYAML(cfg))
+	if err != nil || len(v) == 0 {
+		return "", err
+	}
+	ingress, _ := v["ingress"].(map[string]any)
+	if web, ok := ingress["main"].(map[string]any); ok && web["tls"] == nil {
+		web["tls"] = []any{}
+		if a, ok := web["annotations"].(map[string]any); ok {
+			a["cert-manager.io/cluster-issuer"] = nil
+		}
+	}
+	return values.ToYAML(v)
 }
 
 // upgradeValuesFile is upgradeValues as arguments for helm.
@@ -114,11 +139,8 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 		fmt.Printf("  own values: %s\n", f)
 		args = append(args, "--values", f)
 	}
-	out, err := runHelmCapture(ctx, args, false)
+	out, err := lc.RunHelmUpgrade(ctx, cfg, ns, args)
 	if err == nil {
-		if strings.TrimSpace(out) != "" {
-			fmt.Print(out)
-		}
 		return lc.AfterHelm(buildLifecycleDeps(), cfg, addon, ns)
 	}
 	// Helm history can contain failed/uninstalled revisions only; recover with --install.
@@ -126,9 +148,6 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 		fmt.Println("[INFO] Helm reports no deployed release; falling back to install-recovery flow.")
 		// Reuse native install path to include ownership-adoption retries.
 		return runAddonInstall(cfg, addon, true)
-	}
-	if strings.TrimSpace(out) != "" {
-		fmt.Print(out)
 	}
 	return err
 }
