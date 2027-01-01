@@ -202,7 +202,7 @@ func addVaultwardenManifests(cfg core.Config, add func(string, string, any) erro
 		domainEnvBlock = fmt.Sprintf("        - name: DOMAIN\n          value: \"https://%s\"\n", vwDomain)
 	}
 	if err := add("deployment-service.yaml", manifest.VaultwardenDeploy, manifest.VaultwardenDeployVars{
-		Version: version, DomainEnvBlock: domainEnvBlock,
+		Version: version, DomainEnvBlock: domainEnvBlock, SignupsAllowed: strings.EqualFold(strings.TrimSpace(cfg.EnvString("VAULTWARDEN_SIGNUPS_ALLOWED")), "true"),
 	}); err != nil {
 		return err
 	}

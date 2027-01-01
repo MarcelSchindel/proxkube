@@ -14,6 +14,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/install"
+	"github.com/MarcelSchindel/proxkube/internal/proxmox"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
@@ -116,7 +117,7 @@ func CreateTemplateOnProxmox(deps Deps, cfg core.Config) error {
 	// ide2 is unsupported on q35 machines (no IDE controller); use scsi1 for
 	// cloud-init which works on both q35 and i440fx with virtio-scsi-pci.
 	setCmd := fmt.Sprintf(
-		"qm set %d --scsihw virtio-scsi-pci --scsi0 %s --scsi1 %s:cloudinit --boot order=scsi0 --serial0 socket --vga serial0 --agent enabled=1 --ipconfig0 ip=dhcp",
+		"qm set %d --scsihw virtio-scsi-pci --scsi0 %s --scsi1 %s:cloudinit --boot order=scsi0 --serial0 socket --vga serial0 --agent "+proxmox.Agent+" --ipconfig0 ip=dhcp",
 		cfg.TemplateVMID, install.ShellEscape(diskPath), install.ShellEscape(cfg.ProxmoxStorage),
 	)
 	if _, err := deps.PveSSH(cfg, setCmd); err != nil {

@@ -326,6 +326,17 @@ kubeProxy:
 // gitea
 // ──────────────────────────────────────────────────────────────────────────────
 
+// GiteaRegistration is the setting that keeps strangers from making an account
+// in Gitea, as its name and as values for an upgrade. With authentik, those who
+// may log in there still get one; hiding the button alone leaves the page open.
+func GiteaRegistration(cfg core.Config) (string, map[string]any) {
+	name := "DISABLE_REGISTRATION"
+	if envBool(cfg, "ADDON_AUTHENTIK", false) {
+		name = "ALLOW_ONLY_EXTERNAL_REGISTRATION"
+	}
+	return name, map[string]any{"gitea": map[string]any{"config": map[string]any{"service": map[string]any{name: true}}}}
+}
+
 func giteaValuesYAML(deps *Deps, cfg core.Config) string {
 	domain := clusterDomain(cfg)
 	giteaDomain := strings.TrimSpace(envString(cfg, "GITEA_DOMAIN"))
@@ -385,9 +396,10 @@ func giteaValuesYAML(deps *Deps, cfg core.Config) string {
 	// password form and the registration button. This does NOT break the
 	// GitOps setup — gitea_admin authenticates via API basic auth (HTTP
 	// header), which Gitea handles independently of the UI signin form.
+	closed, _ := GiteaRegistration(cfg)
+	fmt.Fprintf(&b, "    service:\n      %s: true\n", closed)
 	if envBool(cfg, "ADDON_AUTHENTIK", false) {
-		b.WriteString(`    service:
-      ENABLE_PASSWORD_SIGNIN_FORM: false
+		b.WriteString(`      ENABLE_PASSWORD_SIGNIN_FORM: false
       SHOW_REGISTRATION_BUTTON: false
       REQUIRE_SIGNIN_VIEW: true
 `)

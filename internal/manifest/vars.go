@@ -203,6 +203,7 @@ type UptimeKumaVars struct {
 type VaultwardenDeployVars struct {
 	Version        string `manifest:"required"`
 	DomainEnvBlock string
+	SignupsAllowed bool // may anybody who finds the address make an account?
 }
 
 // VaultwardenIngressVars renders vaultwarden/ingress.yaml.
