@@ -15,8 +15,10 @@ import (
 	lifecycle "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
 	"github.com/MarcelSchindel/proxkube/internal/addon/values"
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"github.com/MarcelSchindel/proxkube/internal/grafana"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/yaml"
 )
 
 // ── loki ──────────────────────────────────────────────────────────────────────
@@ -137,6 +139,8 @@ func MonitoringPostInstall(deps *Deps, cfg core.Config) error {
 		}
 	}
 
+	applyDashboard(deps, cfg)
+
 	if MonitoringSmall(cfg) {
 		fmt.Println("  monitoring: profile 'small' — skipping Loki and Alertmanager")
 	} else {
@@ -145,6 +149,43 @@ func MonitoringPostInstall(deps *Deps, cfg core.Config) error {
 
 	grafanaConfigureOIDC(deps, cfg)
 	return nil
+}
+
+// applyDashboard gives Grafana the page of proxkube and lets Prometheus read
+// what it shows. Without it monitoring still works, so problems only warn.
+func applyDashboard(deps *Deps, cfg core.Config) {
+	fmt.Println("  monitoring: adding the proxkube dashboard")
+	board, err := grafana.Dashboard(deps.German != nil && deps.German())
+	if err != nil {
+		fmt.Printf("  monitoring: warn: dashboard: %v\n", err)
+		return
+	}
+	cm, err := yaml.Marshal(map[string]any{
+		"apiVersion": "v1", "kind": "ConfigMap",
+		"metadata": map[string]any{"name": "proxkube-dashboard", "namespace": "monitoring", "labels": map[string]string{"grafana_dashboard": "1"}},
+		"data":     map[string]string{grafana.File: board},
+	})
+	if err != nil {
+		fmt.Printf("  monitoring: warn: dashboard: %v\n", err)
+		return
+	}
+	if err := kubectlApply(cfg, string(cm)); err != nil {
+		fmt.Printf("  monitoring: warn: dashboard: %v\n", err)
+	}
+	if err := kubectlApply(cfg, grafana.Monitors); err != nil {
+		fmt.Printf("  monitoring: warn: metrics of Traefik, Longhorn and cert-manager: %v\n", err)
+	}
+	// Traefik only lets in what its rules name, and it was there before Prometheus
+	if !isAddonInstalled(deps, cfg, "traefik") || !envBool(cfg, "NETWORK_POLICIES_ENABLED", true) {
+		return
+	}
+	rule, err := manifest.Render(manifest.AllowPrometheusScrape, nil)
+	if err == nil {
+		err = kubectlApply(cfg, strings.Replace(rule, "metadata:\n", "metadata:\n  namespace: traefik\n", 1))
+	}
+	if err != nil {
+		fmt.Printf("  monitoring: warn: rule for the metrics of Traefik: %v\n", err)
+	}
 }
 
 // MonitoringSmall reports whether MONITORING_PROFILE=small is set: Prometheus

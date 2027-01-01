@@ -1672,6 +1672,7 @@
  "Vergleicht die installierten Helm-Charts mit der neuesten Version im Repository. Aktualisieren läuft mit Snapshot-Schutz.": "Compares the installed Helm charts with the newest version in the repository. Updating runs with snapshot protection.",
  "Verlauf · {0}": "History · {0}",
  "Verlauf …": "History …",
+ "Verschlüsselung in etcd ließ sich nicht prüfen": "Encryption in etcd could not be checked",
  "Verschlüsselung, Netzwerk und die Zahl der Control-Planes stehen seit der Installation fest. Die Vorlage ist für einen neuen Cluster.": "Encryption, network and the number of control planes are decided at the installation. The template is for a new cluster.",
  "Version konnte nicht verglichen werden": "The version could not be compared",
  "Version übernommen – mit „Speichern“ festschreiben (der jetzige Stand bleibt als Version erhalten).": "Version applied – commit it with “Save” (the current state is kept as a version).",

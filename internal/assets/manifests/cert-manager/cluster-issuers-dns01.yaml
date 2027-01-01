@@ -4,7 +4,9 @@ metadata:
   name: letsencrypt-prod
 spec:
   acme:
+    {{- if .CloudflareEmail }}
     email: {{ .CloudflareEmail }}
+    {{- end }}
     server: https://acme-v02.api.letsencrypt.org/directory
     privateKeySecretRef:
       name: letsencrypt-prod-key
@@ -24,7 +26,9 @@ metadata:
   name: letsencrypt-staging
 spec:
   acme:
+    {{- if .CloudflareEmail }}
     email: {{ .CloudflareEmail }}
+    {{- end }}
     server: https://acme-staging-v02.api.letsencrypt.org/directory
     privateKeySecretRef:
       name: letsencrypt-staging-key

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/MarcelSchindel/proxkube/internal/cluster"
@@ -12,8 +13,11 @@ import (
 // works. A setting in the configuration alone proves nothing.
 
 // A Secret is read as etcd has stored it, and only its first characters.
-const hardenedCPScript = `C="sudo crictl --runtime-endpoint unix:///run/containerd/containerd.sock"; P=/etc/kubernetes/pki/etcd
-raw=$($C exec "$($C ps -q --name '^etcd$' | head -n 1)" etcdctl --endpoints https://127.0.0.1:2379 --cacert $P/ca.crt --cert $P/server.crt --key $P/server.key get /registry/secrets/ --prefix --limit 1 --print-value-only 2>/dev/null | head -c 18 | tr -cd 'a-z0-9:')
+// crictl is no option, newer kubeadm packages do not bring it along.
+const hardenedCPScript = `P=/etc/kubernetes/pki/etcd; raw=
+for i in $(sudo ctr -n k8s.io containers ls -q 'labels."io.kubernetes.container.name"==etcd,labels."io.kubernetes.pod.namespace"==kube-system' 2>/dev/null); do
+  [ -n "$raw" ] || raw=$(sudo ctr -n k8s.io tasks exec --exec-id "proxkube-check-$$" "$i" etcdctl --endpoints=https://127.0.0.1:2379 --cacert=$P/ca.crt --cert=$P/server.crt --key=$P/server.key get /registry/secrets/ --prefix --limit=1 --print-value-only 2>/dev/null | head -c 18 | tr -cd 'a-z0-9:')
+done
 echo "secrets=$raw"
 echo "audit=$(sudo find ` + "/var/log/kubernetes/audit" + ` -name audit.log -mmin -60 -size +0 2>/dev/null | wc -l)"
 echo "admission=$(sudo grep -c -- --admission-control-config-file= /etc/kubernetes/manifests/kube-apiserver.yaml)"`
@@ -86,23 +90,34 @@ func judgeHardening(facts []hardenedFacts) (hSection, int) {
 		}
 		sec.items = append(sec.items, it)
 	}
-	line("Secrets are encrypted in etcd", true, func(m map[string]string) bool { return strings.HasPrefix(m["secrets"], "k8s:enc:") })
+	line("Secrets are encrypted in etcd", true, func(m map[string]string) bool {
+		return m["secrets"] == "" || strings.HasPrefix(m["secrets"], "k8s:enc:")
+	})
+	if sec.items[0].status == hOK && slices.ContainsFunc(facts, func(f hardenedFacts) bool { return f.cp && f.err == nil && f.kv["secrets"] == "" }) {
+		// no answer proves neither the one nor the other
+		sec.items[0] = hItem{label: "Encryption in etcd could not be checked", status: hWarn, bar: -1}
+	}
 	line("Audit log is written", true, func(m map[string]string) bool { return m["audit"] == "1" })
 	line("Pod Security for every namespace", true, func(m map[string]string) bool { return m["admission"] == "1" })
 	line("SSH only with a key, not as root", false, func(m map[string]string) bool { return m["password"] == "no" && m["root"] == "no" })
 	line("Security updates by themselves", false, func(m map[string]string) bool { return m["updates"] == "enabled" })
 	line("Kernel settings", false, func(m map[string]string) bool { return m["panic"] == "10" })
+	sec.items = append(sec.items, silentVMs(facts)...)
+	if len(sec.items) > 0 && !slices.ContainsFunc(facts, func(f hardenedFacts) bool { return f.err == nil }) { // nothing above is proven
+		sec.items = sec.items[len(sec.items)-1:]
+	}
+	return sec, gaps
+}
+
+func silentVMs(facts []hardenedFacts) []hItem {
 	silent := 0
 	for _, f := range facts {
 		if f.err != nil {
 			silent++
 		}
 	}
-	if silent > 0 {
-		sec.items = append(sec.items, hItem{label: "VMs that could not be checked", value: fmt.Sprint(silent), status: hWarn, bar: -1})
-		if silent == len(facts) { // nothing above is proven
-			sec.items = sec.items[len(sec.items)-1:]
-		}
+	if silent == 0 {
+		return nil
 	}
-	return sec, gaps
+	return []hItem{{label: "VMs that could not be checked", value: fmt.Sprint(silent), status: hWarn, bar: -1}}
 }

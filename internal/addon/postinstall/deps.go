@@ -24,6 +24,9 @@ type ExposureMode = addon.ExposureMode
 // cannot be imported directly (to avoid import cycles or because they wrap
 // TUI/global state). Wire with buildPostInstallDeps() in cmd/proxkube.
 type Deps struct {
+	// German reports whether what the user sees in the cluster is in German.
+	German func() bool
+
 	// FetchAddonStatus returns the current install status of all addons.
 	FetchAddonStatus func(cfg core.Config) ([]addon.Row, error)
 

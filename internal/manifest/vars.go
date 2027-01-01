@@ -98,7 +98,7 @@ type CertManagerHTTP01Vars struct {
 
 // CertManagerDNS01Vars renders cert-manager/cluster-issuers-dns01.yaml.
 type CertManagerDNS01Vars struct {
-	CloudflareEmail  string `manifest:"required"`
+	CloudflareEmail  string // optional, Let's Encrypt does not need one
 	CloudflareDomain string `manifest:"required"`
 }
 

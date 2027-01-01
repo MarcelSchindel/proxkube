@@ -140,7 +140,7 @@ namespace ProxkubeDesktop.Core
         {
             var now = DateTime.Now;
             var running = HetznerCosts.Items.Where(i => i.Known && !i.Ended).ToList();
-            if (running.Count > 0) _sum.Text = HetznerCosts.Money(running.Sum(i => i.MonthAt(now)), running[0].Currency, "0.0000");
+            if (running.Count > 0) _sum.Text = HetznerCosts.Money(running.Sum(i => i.MonthAt(now)), running[0].Currency);
             foreach (var (i, text) in _live)
                 text.Text = Lang.T(!i.Known ? "Preis unbekannt, nicht über proxkube bestellt"
                     : i.Ended ? $"beendet · insgesamt {HetznerCosts.Money(i.Total, i.Currency)}"

@@ -2,13 +2,56 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
+	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
 	"github.com/MarcelSchindel/proxkube/internal/addon/values"
+	"github.com/MarcelSchindel/proxkube/internal/grafana"
 )
+
+// neededByNewVersions are the values that newer charts cannot do without. An
+// upgrade keeps the values of the installation, which did not have them yet.
+var neededByNewVersions = map[string]string{
+	"authentik":    "global", // its own address
+	"external-dns": "env",    // the name of our annotations
+}
+
+func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
+	if addon == "monitoring" {
+		return values.ToYAML(map[string]any{"grafana": map[string]any{"grafana.ini": map[string]any{
+			"dashboards": map[string]any{"default_home_dashboard_path": grafana.HomePath},
+		}}})
+	}
+	key, d := neededByNewVersions[addon], addonpkg.ByName(addon)
+	if key == "" || d == nil || d.ExtraArgs == nil {
+		return "", nil
+	}
+	all, _, err := values.SetArgsToMap(d.ExtraArgs(cfg))
+	if err != nil || all[key] == nil {
+		return "", err
+	}
+	return values.ToYAML(map[string]any{key: all[key]})
+}
+
+// upgradeValuesFile is upgradeValues as arguments for helm.
+func upgradeValuesFile(cfg runtimeConfig, addon string) ([]string, func(), error) {
+	nothing := func() {}
+	fresh, err := upgradeValues(cfg, addon)
+	if err != nil || fresh == "" {
+		return nil, nothing, err
+	}
+	f, err := os.CreateTemp("", "proxkube-upgrade-*.yaml")
+	if err != nil {
+		return nil, nothing, err
+	}
+	_, err = f.WriteString(fresh)
+	return []string{"--values", f.Name()}, func() { os.Remove(f.Name()) }, errors.Join(err, f.Close())
+}
 
 func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 	if !hasAddon {
@@ -56,6 +99,12 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 		"--reuse-values",
 		"--wait", "--timeout", "10m",
 	}
+	fresh, cleanup, err := upgradeValuesFile(cfg, addon)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	args = append(args, fresh...)
 	// --reuse-values behält die installierten Werte; eigene Werte des Nutzers gelten zusätzlich obendrauf
 	if f, err := values.OverrideFile(addon); err != nil {
 		return err
