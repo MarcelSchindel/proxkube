@@ -247,6 +247,15 @@ from authentik.core.models import Token
 if Token.objects.filter(key=settings.SECRET_KEY).delete()[0]:
     print("  removed: admin token that was the same as the secret key")
 
+# who is in this group manages Grafana, Gitea, Argo CD and the others. Only filled
+# when it is new, so that nobody comes back who was taken out
+from authentik.core.models import Group, User
+group, created = Group.objects.get_or_create(name="k8s-admins")
+if created:
+    admins = list(User.objects.filter(username="akadmin"))
+    group.users.add(*admins)
+    print("  created: group k8s-admins with " + ", ".join(u.username for u in admins))
+
 flow = Flow.objects.filter(slug="default-provider-authorization-implicit-consent").first()
 if not flow:
     flow = Flow.objects.filter(designation="authorization").first()
