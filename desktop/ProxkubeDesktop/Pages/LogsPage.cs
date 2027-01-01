@@ -25,8 +25,8 @@ namespace ProxkubeDesktop.Pages
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
             _runner = new StepRunner(DispatcherQueue);
 
-            foreach (var n in AddonsPage.WithLogs.OrderBy(x => x)) _addon.Items.Add(n);
-            _addon.SelectedItem = "traefik";
+            FillAddons();
+            AppState.SnapshotChanged += FillAddons;
 
             _start = Ui.Btn("Live mitlesen", "", (_, _) => Start(), true);
             _stop = Ui.Btn("Stopp", "", (_, _) => _runner.Cancel());
@@ -62,8 +62,21 @@ namespace ProxkubeDesktop.Pages
             Content = Ui.Center(root);
         }
 
+        /// <summary>Nur was installiert ist. Solange der Stand des Clusters fehlt, stehen alle zur Wahl.</summary>
+        void FillAddons()
+        {
+            var there = AppState.Snapshot?.Addons.Where(a => a.Installed).Select(a => a.Name).ToHashSet();
+            var names = AddonsPage.WithLogs.Where(n => there == null || there.Count == 0 || there.Contains(n)).OrderBy(x => x).ToList();
+            if (names.SequenceEqual(_addon.Items.Cast<string>())) return;
+            var chosen = _addon.SelectedItem as string ?? "traefik";
+            _addon.Items.Clear();
+            foreach (var n in names) _addon.Items.Add(n);
+            _addon.SelectedItem = names.Contains(chosen) ? chosen : names.FirstOrDefault();
+        }
+
         public void Shown()
         {
+            if (AppState.Snapshot == null && Pk.EngineOk) AppState.RefreshSnapshot();
             if (Pending != null)
             {
                 if (_addon.Items.Contains(Pending)) _addon.SelectedItem = Pending;
@@ -118,8 +131,12 @@ namespace ProxkubeDesktop.Pages
             });
         }
 
+        /// <summary>Farben für ein Terminal, zum Beispiel von Traefik. Hier wären es nur Zeichen im Text.</summary>
+        static readonly System.Text.RegularExpressions.Regex Colors = new(@"\x1b\[[0-9;?]*[A-Za-z]", System.Text.RegularExpressions.RegexOptions.Compiled);
+
         void Append(string line)
         {
+            line = Colors.Replace(line, "");
             _lines.Add(line);
             if (_lines.Count > 20000) _lines.RemoveRange(0, 5000);
             if (Match(line)) _console.AppendLine(line);
