@@ -96,7 +96,7 @@ namespace ProxkubeDesktop.Core
         // ── Anfragen ────────────────────────────────────────────────────────
 
         /// <summary>Welche Stufe ein Befehl braucht. Was hier nicht steht, gibt es für Claude nicht.</summary>
-        static int Needs(IReadOnlyList<string> args) => string.Join(" ", args.Take(2)) switch
+        static int Needs(IReadOnlyList<string> args) => args.Contains("--force") ? int.MaxValue : string.Join(" ", args.Take(2)) switch
         {
             "etcd-snap create" or "etcd-snap verify" or "vm-snap create" or "app install" or "addon install" or "addon upgrade" or "scale add" => Change,
             "etcd-snap restore" or "ha test" or "cert-rotate --yes" or "upgrade --to" or "app remove" or "scale remove" => Confirm,

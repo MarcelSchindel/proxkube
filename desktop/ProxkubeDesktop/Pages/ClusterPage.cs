@@ -108,8 +108,13 @@ namespace ProxkubeDesktop.Pages
         {
             var w = (_worker.Text ?? "").Trim();
             if (!Pk.SafeName(w)) { AppState.Toast("Bitte einen gültigen Worker-Namen wählen.", InfoBarSeverity.Warning); return; }
-            if (!await Confirm("Worker entfernen", $"Worker {w} leeren (drain), aus dem Cluster nehmen und die VM löschen?", "Entfernen", w)) return;
-            RunSteps($"Worker {w} entfernen", new List<Step> { Pk.JobStep($"Worker {w} entfernen", "scale", $"scale remove {w}") });
+            // ein Worker, der nicht mehr antwortet, lässt sich nicht leeren
+            var dead = AppState.Snapshot?.Nodes.Any(n => n.Name == w && n.Ready != "Ready") == true;
+            var text = dead
+                ? $"Worker {w} antwortet nicht mehr. proxkube kann ihn deshalb nicht leeren. Daten, die nur auf ihm liegen, gehen verloren. Entferne ihn nur, wenn er nicht mehr zurückkommt."
+                : $"Worker {w} entfernen und seine VM löschen? Vorher kopiert proxkube die Daten auf andere Nodes und zieht die Apps um. Klappt das nicht, bleibt der Worker erhalten.";
+            if (!await Confirm("Worker entfernen", text, "Entfernen", w)) return;
+            RunSteps($"Worker {w} entfernen", new List<Step> { Pk.JobStep($"Worker {w} entfernen", "scale", $"scale remove {w}" + (dead ? " --force" : "")) });
         }
 
         async void PruneOrphans()

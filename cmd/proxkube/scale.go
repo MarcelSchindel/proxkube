@@ -43,24 +43,12 @@ func scaleOutWorkers(cfg runtimeConfig, count int, onLine func(string)) error {
 	return scalepkg.ScaleOutWithDeps(cfg, newRealScaleDeps(cfg, pc), count, onLine)
 }
 
-func scaleInWorker(cfg runtimeConfig, worker workerNodeInfo, onLine func(string)) error {
+func scaleInWorker(cfg runtimeConfig, worker workerNodeInfo, force bool, onLine func(string)) error {
 	pc, err := newProxmoxClient(cfg)
 	if err != nil {
 		return err
 	}
-	return scalepkg.ScaleInWithDeps(cfg, newRealScaleDeps(cfg, pc), worker, onLine)
-}
-
-func replaceWorker(cfg runtimeConfig, worker workerNodeInfo, onLine func(string)) error {
-	pc, err := newProxmoxClient(cfg)
-	if err != nil {
-		return err
-	}
-	sshKey, err := loadTemplateSSHKey(cfg.TemplateSSHKeyFile)
-	if err != nil {
-		return err
-	}
-	return scalepkg.ReplaceWorkerWithDeps(cfg, newRealScaleDeps(cfg, pc), sshKey, worker, onLine)
+	return scalepkg.RemoveWorker(cfg, newRealScaleDeps(cfg, pc), worker, force, onLine)
 }
 
 func findOrphanVMs(cfg runtimeConfig) ([]orphanVM, error) {
@@ -68,7 +56,10 @@ func findOrphanVMs(cfg runtimeConfig) ([]orphanVM, error) {
 	if err != nil {
 		return nil, fmt.Errorf("proxmox client: %w", err)
 	}
-	k8sClient, _ := newKubernetesClient(cfg) // nil is handled by FindOrphanVMs
+	k8sClient, err := newKubernetesClient(cfg)
+	if err != nil {
+		return nil, err
+	}
 	return scalepkg.FindOrphanVMs(cfg, pc, k8sClient)
 }
 
@@ -77,7 +68,10 @@ func scalePruneOrphans(cfg runtimeConfig, dryRun bool, onLine func(string)) ([]o
 	if err != nil {
 		return nil, fmt.Errorf("proxmox client: %w", err)
 	}
-	k8sClient, _ := newKubernetesClient(cfg)
+	k8sClient, err := newKubernetesClient(cfg)
+	if err != nil {
+		return nil, err
+	}
 	destroyFn := func(vmid int, node string) error {
 		return destroyVMByID(cfg, pc, vmid, node)
 	}

@@ -16,10 +16,6 @@ import (
 	"github.com/MarcelSchindel/proxkube/internal/cluster"
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	k8shelpers "github.com/MarcelSchindel/proxkube/internal/k8s"
-	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
-	certpkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/cert"
-	"github.com/MarcelSchindel/proxkube/internal/proxmox"
-	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
 // NodeInfo describes one cluster node for upgrade purposes.
@@ -126,115 +122,6 @@ func GatherOSUpgradeNodes(cfg core.Config) ([]NodeInfo, error) {
 	return nodes, nil
 }
 
-// RollingOSUpgrade upgrades all cluster nodes one at a time via apt dist-upgrade + reboot.
-// For each node: drain/cordon → optional VM snapshot → apt upgrade → reboot → wait → uncordon.
-func RollingOSUpgrade(cfg core.Config, snapBefore bool, onLine func(string)) error {
-	nodes, err := GatherOSUpgradeNodes(cfg)
-	if err != nil {
-		return fmt.Errorf("gather nodes: %w", err)
-	}
-
-	var pc proxmox.Client
-	if snapBefore {
-		var pcErr error
-		pc, pcErr = proxmox.New(cfg)
-		if pcErr != nil {
-			onLine("⚠ Proxmox client unavailable — snapshots will be skipped: " + pcErr.Error())
-			pc = nil
-		}
-	}
-
-	globalCtx, globalCancel := context.WithTimeout(context.Background(), 4*time.Hour)
-	defer globalCancel()
-
-	for _, node := range nodes {
-		onLine(fmt.Sprintf("══ %s (%s) ══", node.Name, node.Role))
-
-		drainOrCordonNode(cfg, node, onLine)
-
-		if snapBefore && pc != nil && node.VMID > 0 {
-			snapName := safeSnapName("pre-os-upg")
-			onLine(fmt.Sprintf("  → Snapshotting VM %d as %q…", node.VMID, snapName))
-			snapCtx, snapCancel := context.WithTimeout(globalCtx, 10*time.Minute)
-			if snapErr := pc.CreateVMSnapshot(snapCtx, cfg.ProxmoxNode, node.VMID, snapName, "pre-os-upgrade"); snapErr != nil {
-				onLine(fmt.Sprintf("  ⚠ snapshot failed: %v (continuing)", snapErr))
-			} else {
-				onLine(fmt.Sprintf("  ✓ Snapshot %q created", snapName))
-			}
-			snapCancel()
-		}
-
-		if node.IP == "" {
-			onLine(fmt.Sprintf("  ⚠ no IP found for %s — skipping apt upgrade", node.Name))
-		} else if err := aptUpgradeAndReboot(globalCtx, cfg, node, onLine); err != nil {
-			return err
-		}
-
-		onLine(fmt.Sprintf("  → Uncordoning %s…", node.Name))
-		if _, err := kctl.Run(cfg, "uncordon", node.Name); err != nil {
-			onLine(fmt.Sprintf("  ⚠ uncordon: %v", err))
-		} else {
-			onLine("  ✓ Uncordoned")
-		}
-		onLine("")
-	}
-
-	onLine(fmt.Sprintf("✓ Rolling OS upgrade complete — %d node(s) upgraded.", len(nodes)))
-	return nil
-}
-
-func drainOrCordonNode(cfg core.Config, node NodeInfo, onLine func(string)) {
-	if node.Role == "worker" {
-		onLine(fmt.Sprintf("  → Draining %s…", node.Name))
-		if _, err := kctl.Run(cfg, "drain", node.Name,
-			"--ignore-daemonsets", "--delete-emptydir-data", "--force"); err != nil {
-			onLine(fmt.Sprintf("  ⚠ drain warning: %v (continuing)", err))
-		} else {
-			onLine("  ✓ Drained")
-		}
-	} else {
-		onLine(fmt.Sprintf("  → Cordoning %s…", node.Name))
-		if _, err := kctl.Run(cfg, "cordon", node.Name); err != nil {
-			onLine(fmt.Sprintf("  ⚠ cordon warning: %v (continuing)", err))
-		} else {
-			onLine("  ✓ Cordoned")
-		}
-	}
-}
-
-func aptUpgradeAndReboot(ctx context.Context, cfg core.Config, node NodeInfo, onLine func(string)) error {
-	onLine("  → Running apt dist-upgrade…")
-	upgradeCmd := "sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>&1 && " +
-		"sudo DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade -y 2>&1 && " +
-		"sudo DEBIAN_FRONTEND=noninteractive apt-get autoremove -y 2>&1"
-	upgCtx, upgCancel := context.WithTimeout(ctx, 30*time.Minute)
-	if err := sshpkg.VMStream(upgCtx, cfg, node.IP, upgradeCmd, func(l string) { onLine("    " + l) }); err != nil {
-		upgCancel()
-		return fmt.Errorf("%s: apt upgrade: %w", node.Name, err)
-	}
-	upgCancel()
-	onLine("  ✓ Packages upgraded")
-
-	onLine("  → Rebooting…")
-	_, _ = sshpkg.VM(cfg, node.IP, "sudo shutdown -r now 2>/dev/null || sudo reboot 2>/dev/null || true")
-	time.Sleep(15 * time.Second)
-
-	onLine(fmt.Sprintf("  → Waiting for SSH on %s (%s)…", node.Name, node.IP))
-	if err := sshpkg.WaitVM(ctx, cfg, node.IP, 8*time.Minute, 5*time.Second); err != nil {
-		return fmt.Errorf("%s: SSH did not recover after reboot: %w", node.Name, err)
-	}
-	onLine(fmt.Sprintf("  ✓ %s SSH reachable", node.Name))
-
-	if node.Role == "control-plane" || node.Role == "master" {
-		onLine("  → Waiting for API server /healthz…")
-		if err := certpkg.WaitControlPlane(cfg, node.IP); err != nil {
-			return fmt.Errorf("%s: API server did not recover: %w", node.Name, err)
-		}
-		onLine("  ✓ API server healthy")
-	}
-	return nil
-}
-
 func nodeVMID(name, cpPrefix, workerPrefix string, cfg core.Config) int {
 	if strings.HasPrefix(name, cpPrefix) {
 		var idx int
@@ -248,21 +135,4 @@ func nodeVMID(name, cpPrefix, workerPrefix string, cfg core.Config) int {
 		}
 	}
 	return 0
-}
-
-// safeSnapName builds a Proxmox-safe snapshot name (max 40 chars).
-func safeSnapName(prefix string) string {
-	ts := time.Now().UTC().Format("20060102-150405")
-	name := prefix + "-" + ts
-	var b strings.Builder
-	for _, r := range name {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			b.WriteRune(r)
-		}
-	}
-	s := b.String()
-	if len(s) > 40 {
-		s = s[len(s)-40:]
-	}
-	return s
 }
