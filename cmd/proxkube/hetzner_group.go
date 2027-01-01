@@ -132,6 +132,9 @@ func (h *hetznerCLI) setupGroup(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if reqs, err = h.keepNames(ctx, reqs, key); err != nil {
+		return err
+	}
 	g, remotes, err := h.newGroup(ctx, name, reqs, key, pub)
 	if err != nil {
 		return err
@@ -157,6 +160,32 @@ func (h *hetznerCLI) setupGroup(ctx context.Context) error {
 	fmt.Printf("✓ Proxmox cluster with %d servers is ready, config written to %s\n", len(hosts), h.cfgPath)
 	fmt.Println("  The servers cost money until you cancel them in Robot – deleting the cluster does not do that.")
 	return h.install()
+}
+
+// keepNames makes the order in which the servers were chosen irrelevant when
+// they belong to a cluster already.
+func (h *hetznerCLI) keepNames(ctx context.Context, reqs []hetzner.Request, key string) ([]hetzner.Request, error) {
+	if hasFlag(h.args, "--reinstall") {
+		return reqs, nil
+	}
+	names := make([]string, len(reqs))
+	var wg sync.WaitGroup
+	for i, r := range reqs {
+		if r.Fresh {
+			continue
+		}
+		srv, err := h.client.Server(ctx, r.Server)
+		if err != nil {
+			return nil, err
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			names[i] = (&hetzner.Provisioner{Client: h.client, Remote: remoteFor(srv, key)}).InstalledAs(ctx)
+		}()
+	}
+	wg.Wait()
+	return hetzner.KeepNames(reqs, names), nil
 }
 
 // newGroup prepares the servers for a joint setup.

@@ -134,6 +134,15 @@ func (p *Provisioner) probe(ctx context.Context) (system, error) {
 	return s, err
 }
 
+// InstalledAs is the name of the Proxmox node that proxkube has made of the
+// server, or "" when it is something else or does not answer.
+func (p *Provisioner) InstalledAs(ctx context.Context) string {
+	if now, err := p.probe(ctx); err == nil && now.Kind == "ours" {
+		return now.Node
+	}
+	return ""
+}
+
 // Run brings the server from whatever it is to a finished Proxmox host. It can
 // be repeated after an interruption and continues where it stopped.
 func (p *Provisioner) Run(ctx context.Context, r Request) (Host, error) {
