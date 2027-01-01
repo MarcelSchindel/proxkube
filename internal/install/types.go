@@ -105,8 +105,6 @@ type Deps struct {
 	BuildHAProxyConfig func(cfg core.Config) string
 	// BuildKeepalivedConfig returns the keepalived configuration for the given VIP.
 	BuildKeepalivedConfig func(clusterName, vip string, primary bool, iface string, peers []string) string
-	// LabelNamespaceIfExists adds a PSA enforcement label to a namespace.
-	LabelNamespaceIfExists func(cfg core.Config, ns, enforce string)
 	// CleanupKnownHostsLocal removes cluster IPs from the local known_hosts.
 	CleanupKnownHostsLocal func(cfg core.Config)
 	// CleanupKubeConfigContextLocal removes the cluster context from the local kubeconfig.

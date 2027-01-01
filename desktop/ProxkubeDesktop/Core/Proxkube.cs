@@ -147,6 +147,8 @@ namespace ProxkubeDesktop.Core
             env["PKGO_TUI"] = "false";
             // proxkube install meldet zusätzlich „@@EV {json}“-Zeilen für die Installationsansicht
             env["PROXKUBE_EVENTS"] = "1";
+            // was im Cluster zu sehen ist (Dashboard in Grafana), in der Sprache der App
+            env["PROXKUBE_LANG"] = Lang.En ? "en" : "de";
             env["PATH"] = EngineDir + ";" + (Environment.GetEnvironmentVariable("PATH") ?? "");
         }
 
@@ -349,7 +351,6 @@ namespace ProxkubeDesktop.Core
             env.Remove("NO_COLOR");
             env.Remove("TERM");
             env.Remove("PKGO_TUI");
-            env["PROXKUBE_LANG"] = Lang.En ? "en" : "de";
             foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
             System.Diagnostics.Process.Start(psi);
         }

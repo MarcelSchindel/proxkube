@@ -448,11 +448,6 @@ func CreateOrUpdateSecret(cfg core.Config, namespace, name string, stringData ma
 // EnsureNamespace is exported for external callers.
 func EnsureNamespace(cfg core.Config, ns string) { ensureNamespace(cfg, ns) }
 
-// LabelNamespaceIfExists exports the unexported helper for install_native.go wiring.
-func LabelNamespaceIfExists(cfg core.Config, ns, enforce string) {
-	labelNamespaceIfExists(cfg, ns, enforce)
-}
-
 // PodSecurityLabelsForAddon is the exported form of the unexported helper.
 func PodSecurityLabelsForAddon(addonName string) map[string]string {
 	return podSecurityLabelsForAddon(addonName)

@@ -199,7 +199,6 @@ func installCNICilium(deps Deps, r Reporter, cfg core.Config, cp1 string) error 
 	if _, err := deps.VMSSSH(cfg, cp1, sshCmd); err != nil {
 		return err
 	}
-	deps.LabelNamespaceIfExists(cfg, "cilium-secrets", "restricted")
 	return nil
 }
 
@@ -477,6 +476,7 @@ func StepWaitForAllNodesReady(deps Deps) func(context.Context, core.Config, prox
 		for {
 			if checkAllNodesReady(deps, cfg, r, cp1, expected) {
 				spreadDNS(deps, cfg, r, cp1, expected)
+				labelCiliumSecrets(deps, cfg, r, cp1)
 				return nil
 			}
 			if time.Now().After(deadline) {
@@ -503,6 +503,15 @@ func spreadDNS(deps Deps, cfg core.Config, r Reporter, cp1 string, nodes int) {
 		return
 	}
 	r.StepEvent("  - spreading CoreDNS over the nodes")
+}
+
+// labelCiliumSecrets sets Pod Security for the namespace Cilium creates for
+// itself, which exists only once its operator runs.
+func labelCiliumSecrets(deps Deps, cfg core.Config, r Reporter, cp1 string) {
+	const cmd = "if kubectl get namespace cilium-secrets >/dev/null 2>&1; then kubectl label namespace cilium-secrets pod-security.kubernetes.io/enforce=restricted --overwrite; fi"
+	if _, err := deps.VMSSSH(cfg, cp1, cmd); err != nil {
+		r.StepEvent(fmt.Sprintf("  warn: no Pod Security for cilium-secrets: %v", err))
+	}
 }
 
 func checkAllNodesReady(deps Deps, cfg core.Config, r Reporter, cp1 string, expected int) bool {
