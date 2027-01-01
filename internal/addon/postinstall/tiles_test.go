@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/addon"
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"sigs.k8s.io/yaml"
 )
 
 func TestHomepageShowsWhatIsInstalled(t *testing.T) {
@@ -61,5 +62,40 @@ func TestForwardAuthScript(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("%v: %s", err, out)
 		}
+	}
+}
+
+func TestHomepageInGerman(t *testing.T) {
+	deps := &Deps{
+		German: func() bool { return true },
+		FetchAddonStatus: func(core.Config) ([]addon.Row, error) {
+			return []addon.Row{{Name: "vaultwarden", Status: "installed"}}, nil
+		},
+		ResolveAddonExposure: func(core.Config, string) addon.ExposureMode { return addon.ExposurePublic },
+		AddonIngressClass:    func(core.Config, string) string { return "traefik" },
+	}
+	cfg := core.Config{RawEnv: map[string]string{"CLOUDFLARE_DOMAIN": "example.com", "CLOUDFLARE_API_TOKEN": "x"}}
+	if out := buildHomepageServicesYAML(deps, cfg, "example.com"); !strings.HasPrefix(out, "- Sicherheit:") || !strings.Contains(out, "Passwort-Manager") {
+		t.Errorf("not in German:\n%s", out)
+	}
+	var v struct {
+		Config struct {
+			Bookmarks      []map[string][]map[string]any
+			SettingsString string
+		}
+	}
+	out := homepageValuesYAML(deps, cfg)
+	if err := yaml.Unmarshal([]byte(out), &v); err != nil || len(v.Config.Bookmarks) != 2 {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	var s struct {
+		Language string
+		Layout   map[string]any
+	}
+	if err := yaml.Unmarshal([]byte(v.Config.SettingsString), &s); err != nil || s.Language != "de" || s.Layout["Sicherheit"] == nil || s.Layout["Security"] == nil {
+		t.Errorf("%v %+v", err, s)
+	}
+	if strings.Contains(out, "tailscale") || strings.Contains(out, "hetzner") || !strings.Contains(out, "dash.cloudflare.com") {
+		t.Errorf("links to what is not used:\n%s", out)
 	}
 }

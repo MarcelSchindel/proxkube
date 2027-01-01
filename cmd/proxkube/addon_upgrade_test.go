@@ -10,9 +10,10 @@ func TestUpgradeBringsNeededValues(t *testing.T) {
 	cfg, _ := demoCluster(t)
 	cfg.RawEnv["CLOUDFLARE_DOMAIN"] = "k8s.example.com"
 	for addon, want := range map[string][]string{
-		"authentik":    {"AUTHENTIK_WEB__BASE_URL", "https://auth.k8s.example.com", "AUTHENTIK_HOST_BROWSER"},
+		"authentik":    {"AUTHENTIK_WEB__BASE_URL", "https://auth.k8s.example.com", "AUTHENTIK_HOST_BROWSER", "networkPolicy:\n      enabled: false"},
 		"external-dns": {"EXTERNAL_DNS_ANNOTATION_PREFIX", "external-dns.alpha.kubernetes.io/", "CF_API_TOKEN", "cloudflare-api-token"},
 		"monitoring":   {"default_home_dashboard_path: /tmp/dashboards/proxkube.json"},
+		"gitea":        {"_REGISTRATION: true", "postgresql:\n  primary:\n    networkPolicy:\n      enabled: false", "valkey:\n  networkPolicy:\n    enabled: false"},
 		"traefik":      nil,
 	} {
 		got, err := upgradeValues(cfg, addon)

@@ -709,8 +709,9 @@ func buildHomepageServicesYAML(deps *Deps, cfg core.Config, domain string) strin
 			return
 		}
 		fqdn := sub + "." + domain
+		group = homepageText(deps, group)
 		groups[group] = append(groups[group], svc{
-			Name: niceName(name), URL: "https://" + fqdn, Desc: desc, Icon: icon,
+			Name: niceName(name), URL: "https://" + fqdn, Desc: homepageText(deps, desc), Icon: icon,
 			Namespace: namespace, App: app, PodSelector: podSelector,
 		})
 	}
@@ -719,7 +720,8 @@ func buildHomepageServicesYAML(deps *Deps, cfg core.Config, domain string) strin
 	// Homepage env-var placeholder resolved at runtime from the K8s Secret
 	// homepage-proxmox (loaded via envFrom in helm values).
 	if tile, ok := homepageProxmoxTile(cfg); ok {
-		groups["Hypervisor"] = append(groups["Hypervisor"], tile)
+		servers := homepageText(deps, "Hypervisor")
+		groups[servers] = append(groups[servers], tile)
 	}
 
 	// Infrastructure
@@ -800,7 +802,7 @@ func renderHomepageGroups(groups map[string][]homepageSvc) string {
 	}
 
 	// Stable group order (don't rely on map iteration).
-	order := []string{"Hypervisor", "Infrastructure", "GitOps", "Observability", "Security", "Apps"}
+	order := homepageGroups()
 	var b strings.Builder
 	for _, g := range order {
 		items, ok := groups[g]

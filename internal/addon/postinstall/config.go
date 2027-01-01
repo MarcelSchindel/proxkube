@@ -326,15 +326,29 @@ kubeProxy:
 // gitea
 // ──────────────────────────────────────────────────────────────────────────────
 
-// GiteaRegistration is the setting that keeps strangers from making an account
-// in Gitea, as its name and as values for an upgrade. With authentik, those who
-// may log in there still get one; hiding the button alone leaves the page open.
-func GiteaRegistration(cfg core.Config) (string, map[string]any) {
-	name := "DISABLE_REGISTRATION"
+// giteaRegistration is the setting that keeps strangers from making an account
+// in Gitea. With authentik, those who may log in there still get one; hiding
+// the button alone leaves the page open.
+func giteaRegistration(cfg core.Config) string {
 	if envBool(cfg, "ADDON_AUTHENTIK", false) {
-		name = "ALLOW_ONLY_EXTERNAL_REGISTRATION"
+		return "ALLOW_ONLY_EXTERNAL_REGISTRATION"
 	}
-	return name, map[string]any{"gitea": map[string]any{"config": map[string]any{"service": map[string]any{name: true}}}}
+	return "DISABLE_REGISTRATION"
+}
+
+// closedByOurs reports whether the rules of the charts have to go: those of the
+// databases let in every pod of the cluster, and rules add up.
+func closedByOurs(cfg core.Config) bool { return envBool(cfg, "NETWORK_POLICIES_ENABLED", true) }
+
+// GiteaUpgradeValues is what installations of earlier versions do not have.
+func GiteaUpgradeValues(cfg core.Config) map[string]any {
+	v := map[string]any{"gitea": map[string]any{"config": map[string]any{"service": map[string]any{giteaRegistration(cfg): true}}}}
+	if closedByOurs(cfg) {
+		off := map[string]any{"networkPolicy": map[string]any{"enabled": false}}
+		v["postgresql"] = map[string]any{"primary": off}
+		v["valkey"] = off
+	}
+	return v
 }
 
 func giteaValuesYAML(deps *Deps, cfg core.Config) string {
@@ -396,8 +410,7 @@ func giteaValuesYAML(deps *Deps, cfg core.Config) string {
 	// password form and the registration button. This does NOT break the
 	// GitOps setup — gitea_admin authenticates via API basic auth (HTTP
 	// header), which Gitea handles independently of the UI signin form.
-	closed, _ := GiteaRegistration(cfg)
-	fmt.Fprintf(&b, "    service:\n      %s: true\n", closed)
+	fmt.Fprintf(&b, "    service:\n      %s: true\n", giteaRegistration(cfg))
 	if envBool(cfg, "ADDON_AUTHENTIK", false) {
 		b.WriteString(`      ENABLE_PASSWORD_SIGNIN_FORM: false
       SHOW_REGISTRATION_BUTTON: false
@@ -442,14 +455,23 @@ valkey:
 	if sc != "" {
 		fmt.Fprintf(&b, "      storageClass: %s\n", sc)
 	}
+	if closedByOurs(cfg) {
+		b.WriteString("  networkPolicy:\n    enabled: false\n")
+	}
 
 	fmt.Fprintf(&b, `postgresql-ha:
   enabled: false
 postgresql:
   enabled: true
 `)
+	if closedByOurs(cfg) || sc != "" {
+		b.WriteString("  primary:\n")
+	}
+	if closedByOurs(cfg) {
+		b.WriteString("    networkPolicy:\n      enabled: false\n")
+	}
 	if sc != "" {
-		fmt.Fprintf(&b, "  primary:\n    persistence:\n      storageClass: %s\n", sc)
+		fmt.Fprintf(&b, "    persistence:\n      storageClass: %s\n", sc)
 	}
 
 	return b.String()
@@ -754,6 +776,9 @@ func authentikSetArgs(deps *Deps, cfg core.Config) []string {
 			"--set", "redis.master.persistence.storageClass="+sc,
 		)
 	}
+	if closedByOurs(cfg) {
+		args = append(args, "--set", "postgresql.primary.networkPolicy.enabled=false")
+	}
 	// since 2026.8 authentik wants to know its own address, and does not start without it
 	if domain == "" {
 		return append(args, "--set-json", `global.env=[{"name":"AUTHENTIK_WEB__BASE_URL","value":"http://authentik-server.authentik.svc.cluster.local"}]`)
@@ -985,6 +1010,10 @@ func homepageValuesYAML(deps *Deps, cfg core.Config) string {
 		return ""
 	}
 	homeFQDN := "home." + domain
+	language := "en"
+	if deps.German != nil && deps.German() {
+		language = "de"
+	}
 	// with one certificate for all apps, Traefik has it already
 	issuer, tls := "", ""
 	if !wildcardTLSInUse(cfg) {
@@ -1019,27 +1048,7 @@ serviceAccount:
     value: "%s"
 %sconfig:
   bookmarks:
-    - Cluster:
-        - proxkube repo:
-            - icon: github.png
-              href: https://github.com/MarcelSchindel/proxkube
-        - Hetzner Robot:
-            - icon: hetzner.png
-              href: https://robot.hetzner.com
-        - Cloudflare:
-            - icon: cloudflare.png
-              href: https://dash.cloudflare.com
-        - Tailscale Admin:
-            - icon: tailscale.png
-              href: https://login.tailscale.com/admin
-    - Docs:
-        - Kubernetes:
-            - icon: kubernetes.png
-              href: https://kubernetes.io/docs/
-        - Helm:
-            - icon: helm.png
-              href: https://helm.sh/docs/
-  services: []
+%s  services: []
   widgets:
     - greeting:
         text_size: 4xl
@@ -1068,6 +1077,7 @@ serviceAccount:
   settingsString: |
     title: "proxkube · %s"
     description: "Homelab Kubernetes cluster dashboard"
+    language: %s
     headerStyle: clean
     fullWidth: false
     useEqualHeights: true
@@ -1082,25 +1092,7 @@ serviceAccount:
       showSearchSuggestions: true
       hideVisitURL: false
     layout:
-      Hypervisor:
-        style: row
-        columns: 3
-      Infrastructure:
-        style: row
-        columns: 3
-      GitOps:
-        style: row
-        columns: 3
-      Observability:
-        style: row
-        columns: 3
-      Security:
-        style: row
-        columns: 3
-      Apps:
-        style: row
-        columns: 3
-ingress:
+%singress:
   main:
     enabled: true
     annotations:
@@ -1111,8 +1103,8 @@ ingress:
         paths:
           - path: /
             pathType: Prefix
-%s`, envFromBlock, allowedHosts, tlsRejectBlock,
-		cfg.ClusterName, cfg.ClusterName, cfg.ClusterName, homeFQDN,
+%s`, envFromBlock, allowedHosts, tlsRejectBlock, homepageBookmarks(deps, cfg),
+		cfg.ClusterName, cfg.ClusterName, cfg.ClusterName, language, homepageLayout(), homeFQDN,
 		homepageTargetAnnotation(deps, cfg), issuer,
 		deps.AddonIngressClass(cfg, "homepage"),
 		homeFQDN, tls)

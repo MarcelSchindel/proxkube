@@ -32,8 +32,7 @@ func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
 		return homepageUpgradeValues(cfg)
 	}
 	if addon == "gitea" { // earlier versions left the registration open
-		_, v := pi.GiteaRegistration(cfg)
-		return values.ToYAML(v)
+		return values.ToYAML(pi.GiteaUpgradeValues(cfg))
 	}
 	key, d := neededByNewVersions[addon], addonpkg.ByName(addon)
 	if key == "" || d == nil || d.ExtraArgs == nil {
@@ -43,7 +42,13 @@ func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
 	if err != nil || all[key] == nil {
 		return "", err
 	}
-	return values.ToYAML(map[string]any{key: all[key]})
+	fresh := map[string]any{key: all[key]}
+	if db, _ := all["postgresql"].(map[string]any); db != nil { // the rule of its chart lets everybody in
+		if p, _ := db["primary"].(map[string]any); p["networkPolicy"] != nil {
+			fresh["postgresql"] = map[string]any{"primary": map[string]any{"networkPolicy": p["networkPolicy"]}}
+		}
+	}
+	return values.ToYAML(fresh)
 }
 
 // homepageUpgradeValues are all values of the start page: how it looks is ours.
