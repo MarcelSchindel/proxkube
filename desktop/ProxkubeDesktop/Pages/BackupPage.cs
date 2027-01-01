@@ -23,11 +23,19 @@ namespace ProxkubeDesktop.Pages
         readonly CheckBox _maintUpd = new() { Content = "Dabei auch Add-ons aktualisieren" };
         readonly TextBlock _maintState = new() { Style = Ui.St("HintText"), TextWrapping = TextWrapping.Wrap };
         readonly Border _velero, _vault;
+        readonly TextBlock _appState = new() { TextWrapping = TextWrapping.Wrap };
+        readonly StackPanel _apps = new();
+        readonly Button _appRun, _appBack, _appKey, _appOff;
         string _loadedFor;
         bool _filling;
 
         public BackupPage() : base("Sicherung", "Was gesichert wird, wann das passiert und wie du zu einem früheren Stand zurückkommst.")
         {
+            Add(Ui.Card("Daten der Apps", "Fotos, Dokumente und Datenbanken, jede Nacht verschlüsselt auf ein NAS, eine Platte oder einen Speicher im Internet. Läuft im Cluster, auch wenn dieser PC aus ist.",
+                _appState, _apps,
+                Ui.Row(Act("Einrichten …", "\uE713", SetupApps, accent: true), _appRun = Act("Jetzt sichern", "\uE722", () => RunSteps("Apps sichern", new List<Step> { Pk.JobStep("Apps sichern", "app", "app-backup run") }, _ => LoadApps(), refreshAfter: false)),
+                    _appBack = Act("App zurückholen …", "\uE777", () => RestoreApp(null)), _appKey = Ui.Btn("Passwort kopieren", "\uE8C8", (_, _) => CopyBackupKey()), _appOff = Act("Ausschalten …", "\uE711", AppsOff))));
+
             Add(Ui.Card("Automatisch sichern", "Läuft auf den Servern, auch wenn dieser PC aus ist. Den Cluster-Zustand sichert jede Control-Plane bei sich. Ältere Sicherungen werden gelöscht, sobald die Zahl unter „Behalten“ erreicht ist.",
                 Ui.Strong("Cluster-Zustand (etcd)"), _etcdPlan.View,
                 Ui.Strong("Ganze VMs (Snapshots)"), _vmPlan.View,
@@ -85,9 +93,173 @@ namespace ProxkubeDesktop.Pages
             // je Cluster einmal von selbst laden, danach über „Aktualisieren“
             if (!AppState.Cfg.Ready || AppState.Snapshot?.K8sReachable != true || _loadedFor == c.ActiveConfig) return;
             _loadedFor = c.ActiveConfig;
+            LoadApps();
             LoadEtcd();
             LoadVms();
             LoadPlans();
+        }
+
+        // ── Daten der Apps ──────────────────────────────────────────────────
+
+        async void LoadApps()
+        {
+            _appState.Text = "Lese die letzte Sicherung …";
+            try { ShowApps(await Json("app-backup status --json")); }
+            catch (Exception ex) { _appState.Text = "Der Stand der Sicherung konnte nicht gelesen werden: " + Lang.FromEngine(ex.Message); }
+        }
+
+        void ShowApps(JsonElement s)
+        {
+            var set = HetznerApi.B(s, "set");
+            foreach (var b in new[] { _appRun, _appBack, _appKey, _appOff }) b.Visibility = set ? Visibility.Visible : Visibility.Collapsed;
+            _apps.Children.Clear();
+            _appState.Foreground = set ? Res.TextSecondary : Res.Warn;
+            if (!set) { _appState.Text = "Die Daten deiner Apps werden noch nicht gesichert."; return; }
+            var settings = s.GetProperty("settings");
+            var last = s.GetProperty("last");
+            var error = HetznerApi.S(last, "error");
+            var target = settings.GetProperty("target");
+            var where = HetznerApi.S(target, "server");
+            if (!HetznerApi.B(s, "on")) { _appState.Text = "Nicht eingeschaltet: Die letzte Einrichtung hat nicht geklappt."; _appState.Foreground = Res.Err; }
+            else if (error.Length > 0) { _appState.Text = "Die letzte Sicherung ist fehlgeschlagen: " + Lang.FromEngine(error); _appState.Foreground = Res.Err; }
+            else _appState.Text = $"Ziel: {where}. Ohne das Passwort kann niemand die Sicherung lesen, auch du nicht. Bewahre eine Kopie außerhalb dieses PCs auf.";
+            var results = last.TryGetProperty("apps", out var r) && r.ValueKind == JsonValueKind.Object ? r : default;
+            if (!settings.TryGetProperty("apps", out var names) || names.ValueKind != JsonValueKind.Array) return;
+            foreach (var n in names.EnumerateArray().Select(x => x.GetString() ?? "").Where(Pk.SafeName).OrderBy(x => x))
+            {
+                var text = Lang.T("noch nicht gesichert");
+                if (results.ValueKind == JsonValueKind.Object && results.TryGetProperty(n, out var a))
+                    text = HetznerApi.B(a, "ok")
+                        ? $"{When(a)} · {Gb((long)HetznerApi.D(a, "bytes"))} · " + Lang.T($"{(int)HetznerApi.D(a, "stoppedSeconds")} Sekunden angehalten")
+                        : Lang.T("fehlgeschlagen: ") + Lang.FromEngine(HetznerApi.S(a, "error"));
+                _apps.Children.Add(Item(n, text,
+                    Act("Sichern", "\uE722", () => RunSteps($"{n} sichern", new List<Step> { Pk.JobStep($"{n} sichern", "app", $"app-backup run {n}") }, _ => LoadApps(), refreshAfter: false)),
+                    Act("Zurückholen …", "\uE777", () => RestoreApp(n))));
+            }
+            if (_apps.Children.Count == 0) _apps.Children.Add(Ui.Hint("Noch speichert keine App etwas. Neue Apps kommen von selbst dazu."));
+        }
+
+        static string When(JsonElement a) => DateTimeOffset.TryParse(HetznerApi.S(a, "lastGood"), out var t) ? t.LocalDateTime.ToString("dd.MM.yyyy HH:mm") : "";
+
+        async void RestoreApp(string only)
+        {
+            if (!AppState.EnsureReady()) return;
+            AppState.Toast("Lese die Sicherungen, das dauert einige Sekunden …", InfoBarSeverity.Informational);
+            List<(string App, string Run, string Text)> list;
+            try
+            {
+                var json = await Json("app-backup list" + (only != null ? " " + only : "") + " --json", 300000);
+                list = json.ValueKind != JsonValueKind.Array ? new() : json.EnumerateArray().Select(b =>
+                {
+                    var when = DateTimeOffset.TryParse(HetznerApi.S(b, "time"), out var t) ? t.LocalDateTime.ToString("dd.MM.yyyy HH:mm") : "?";
+                    var before = HetznerApi.S(b, "before") switch { "restore" => " · " + Lang.T("vor einer Wiederherstellung"), "update" => " · " + Lang.T("vor einem Update"), _ => "" };
+                    return (HetznerApi.S(b, "app"), HetznerApi.S(b, "run"), $"{HetznerApi.S(b, "app")} · {when} · {Gb((long)HetznerApi.D(b, "bytes"))}{before}");
+                }).Where(b => Pk.SafeName(b.Item1) && Pk.SafeName(b.Item2)).ToList();
+            }
+            catch (Exception ex) { AppState.Toast("Sicherungen: " + Lang.FromEngine(ex.Message), InfoBarSeverity.Error); return; }
+            if (list.Count == 0) { AppState.Toast("Es gibt noch keine Sicherung.", InfoBarSeverity.Warning); return; }
+            var view = new ListView { MaxHeight = 360, ItemsSource = list.Select(b => b.Text).ToList(), SelectedIndex = 0 };
+            var dlg = new ContentDialog
+            {
+                RequestedTheme = Res.Theme, Title = "App zurückholen", PrimaryButtonText = "Weiter", CloseButtonText = "Abbrechen", DefaultButton = ContentDialogButton.Primary, XamlRoot = XamlRoot,
+                Content = new StackPanel { Spacing = 12, Children = { Ui.Hint("Auch Apps, die nicht mehr installiert sind. Sie werden dann zuerst neu installiert."), view } },
+            };
+            if (await dlg.ShowAsync() != ContentDialogResult.Primary || view.SelectedIndex < 0) return;
+            var pick = list[view.SelectedIndex];
+            if (!await Confirm("App zurückholen", $"Alle Daten von {pick.App} auf diesen Stand bringen? Was seitdem dazukam, ist danach nicht mehr in der App. Der jetzige Stand wird vorher gesichert.\n\n{pick.Text}", "Zurückholen", pick.App)) return;
+            RunSteps($"{pick.App} zurückholen", new List<Step> { Pk.JobStep($"{pick.App} zurückholen", "app", $"app-backup restore {pick.App} {pick.Run} --yes") }, _ => LoadApps());
+        }
+
+        void CopyBackupKey()
+        {
+            var key = Pk.ReadEnv(AppState.Cfg.ActiveConfig).GetValueOrDefault("APP_BACKUP_PASSWORD", "");
+            if (key.Length == 0) { AppState.Toast("In dieser Konfiguration steht kein Passwort.", InfoBarSeverity.Warning); return; }
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(key);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+            AppState.Toast("Kopiert. Lege es am besten in deinem Passwort-Manager ab.", InfoBarSeverity.Success);
+        }
+
+        async void AppsOff()
+        {
+            if (!await Confirm("Sicherung der Apps ausschalten", "Danach wird nichts mehr gesichert. Vorhandene Sicherungen bleiben, wo sie sind.", "Ausschalten")) return;
+            Run("Sicherung der Apps ausschalten", "app-backup off", _ => LoadApps(), refreshAfter: false);
+        }
+
+        async void SetupApps()
+        {
+            if (!AppState.EnsureReady()) return;
+            var env = Pk.ReadEnv(AppState.Cfg.ActiveConfig);
+            string Env(string k, string def = "") => env.GetValueOrDefault(k, "") is { Length: > 0 } v ? v : def;
+            var kinds = new[] { "disk", "nfs", "s3", "sftp" };
+            var kind = Ui.Combo("Wohin?", new[] { "Platte in einem Proxmox-Server", "NAS (NFS)", "Speicher im Internet (S3)", "Anderer Server (SSH)" }, Math.Max(0, Array.IndexOf(kinds, Env("APP_BACKUP_TARGET", "disk"))), 420);
+            var disk = Ui.Combo("Platte", Array.Empty<string>(), 0, 420);
+            var address = Ui.Input("Adresse", "", "", 420);
+            var access = Ui.Input("Zugriffsschlüssel (Access Key)", Env("APP_BACKUP_S3_ACCESS_KEY"), "", 420);
+            var secret = new PasswordBox { Header = Lang.T("Geheimer Schlüssel (Secret Key)"), Password = Env("APP_BACKUP_S3_SECRET_KEY"), Width = 420 };
+            var region = Ui.Input("Region (nur falls dein Anbieter eine nennt)", Env("APP_BACKUP_S3_REGION"), "", 420);
+            var cron = Env("APP_BACKUP_SCHEDULE", "30 2 * * *").Split(' ');
+            var at = new TimePicker { Header = Lang.T("Jede Nacht um"), ClockIdentifier = "24HourClock", Time = cron.Length == 5 && int.TryParse(cron[0], out var m) && int.TryParse(cron[1], out var h) ? new TimeSpan(h, m, 0) : new TimeSpan(2, 30, 0) };
+            var hint = Ui.Hint("");
+            hint.TextWrapping = TextWrapping.Wrap;
+            var disks = new List<string>();
+            void Sync()
+            {
+                var k = kinds[Math.Max(0, kind.SelectedIndex)];
+                Visibility On(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
+                disk.Visibility = On(k == "disk");
+                address.Visibility = On(k != "disk");
+                access.Visibility = secret.Visibility = region.Visibility = On(k == "s3");
+                address.PlaceholderText = k switch { "nfs" => "192.168.1.5:/volume1/backup", "s3" => "https://s3.example.com/bucket", _ => "user@192.168.1.5:/path" };
+                address.Text = Env("APP_BACKUP_TARGET") == k ? Env("APP_BACKUP_ADDRESS") : "";
+                hint.Text = Lang.T(k switch
+                {
+                    "disk" => "Eine USB-Platte oder eingebaute Platte, in Proxmox unter „Disks“ → „Directory“ eingehängt. Liegen auf derselben Platte auch die VMs, ist bei einem Defekt beides weg.",
+                    "nfs" => "Auf dem NAS einen Ordner per NFS für die Cluster-Nodes freigeben, mit Schreibrecht für root (no_root_squash, „keine Zuordnung“).",
+                    "s3" => "Beim Anbieter einen Bucket anlegen und einen Schlüssel, der darin lesen, schreiben und löschen darf. Anbieter berechnen den belegten Platz.",
+                    _ => "proxkube zeigt beim Start einen Schlüssel. Der Server muss ihn für diesen Benutzer annehmen, danach noch einmal starten.",
+                });
+            }
+            kind.SelectionChanged += (_, _) => Sync();
+            Sync();
+            async void LoadDisks()
+            {
+                try
+                {
+                    foreach (var d in (await Json("app-backup disks --json", 60000)).EnumerateArray().Where(d => HetznerApi.B(d, "mounted")))
+                    {
+                        var a = $"{HetznerApi.S(d, "host")}:{HetznerApi.S(d, "path")}";
+                        disks.Add(a);
+                        disk.Items.Add($"{a} · {Gb((long)HetznerApi.D(d, "free"))} " + Lang.T("frei") + (HetznerApi.B(d, "usb") ? " · USB" : ""));
+                    }
+                    if (disks.Count > 0) disk.SelectedIndex = Math.Max(0, disks.IndexOf(Env("APP_BACKUP_ADDRESS")));
+                    else disk.PlaceholderText = Lang.T("Keine weitere Platte gefunden");
+                }
+                catch (Exception ex) { disk.PlaceholderText = ex.Message; }
+            }
+            LoadDisks();
+            var dlg = new ContentDialog
+            {
+                RequestedTheme = Res.Theme, Title = "Daten der Apps sichern", PrimaryButtonText = "Einrichten", CloseButtonText = "Abbrechen", DefaultButton = ContentDialogButton.Primary, XamlRoot = XamlRoot,
+                Content = new ScrollViewer { Content = new StackPanel { Spacing = 12, MaxWidth = 440, Children = { kind, hint, disk, address, access, secret, region, at,
+                    Ui.Hint("Eine App nach der anderen wird kopiert. Am Ende wird jede kurz angehalten, damit Datenbank und Dateien zusammenpassen.") } } },
+            };
+            if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
+            var chosen = kinds[Math.Max(0, kind.SelectedIndex)];
+            var to = chosen == "disk" ? (disk.SelectedIndex >= 0 && disk.SelectedIndex < disks.Count ? disks[disk.SelectedIndex] : "") : address.Text.Trim();
+            if (to.Length == 0) { AppState.Toast("Bitte ein Ziel angeben.", InfoBarSeverity.Warning); return; }
+            var values = new Dictionary<string, string> { ["APP_BACKUP_TARGET"] = chosen, ["APP_BACKUP_ADDRESS"] = to, ["APP_BACKUP_SCHEDULE"] = $"{at.Time.Minutes} {at.Time.Hours} * * *" };
+            if (chosen == "s3")
+                (values["APP_BACKUP_S3_ACCESS_KEY"], values["APP_BACKUP_S3_SECRET_KEY"], values["APP_BACKUP_S3_REGION"]) = (access.Text.Trim(), secret.Password.Trim(), region.Text.Trim());
+            try
+            {
+                // in die Konfiguration, nie in eine Befehlszeile: dort könnte jedes Programm die Schlüssel lesen
+                var path = AppState.Cfg.ActiveConfig;
+                ConfigHistory.Backup(path);
+                EnvFile.Write(path, Pk.SetEnvValues(EnvFile.Read(path), values));
+            }
+            catch (Exception ex) { AppState.Toast("Konfiguration konnte nicht geändert werden: " + ex.Message, InfoBarSeverity.Error); return; }
+            RunSteps("Sicherung der Apps einrichten", new List<Step> { Pk.JobStep("Sicherung der Apps einrichten", "app", "app-backup setup") }, _ => LoadApps(), refreshAfter: false);
         }
 
         // ── Zeitpläne ───────────────────────────────────────────────────────
@@ -312,6 +484,16 @@ namespace ProxkubeDesktop.Pages
         {
             long T(int days) => DateTimeOffset.Now.AddDays(-days).ToUnixTimeSeconds();
             JsonElement J(object o) => JsonSerializer.SerializeToElement(o);
+            ShowApps(J(new
+            {
+                set = true, on = true, settings = new { target = new { server = "192.168.1.5" }, apps = new[] { "immich", "paperless-ngx", "vaultwarden" } },
+                last = new { apps = new Dictionary<string, object>
+                {
+                    ["immich"] = new { ok = true, lastGood = DateTime.Now.Date.AddHours(2.6).ToString("o"), bytes = 84_300_000_000L, stoppedSeconds = 24 },
+                    ["paperless-ngx"] = new { ok = true, lastGood = DateTime.Now.Date.AddHours(2.7).ToString("o"), bytes = 3_200_000_000L, stoppedSeconds = 16 },
+                    ["vaultwarden"] = new { ok = true, lastGood = DateTime.Now.Date.AddHours(2.8).ToString("o"), bytes = 12_000_000L, stoppedSeconds = 9 },
+                } },
+            }));
             ShowPlans(J(new[] { new { kind = "etcd", installed = true, schedule = "0 3 * * *", keep = 7, error = "" }, new { kind = "vm", installed = true, schedule = "0 4 * * 0", keep = 4, error = "" } }));
             ShowEtcd(J(new[] { 0, 1, 2 }.Select(d => new { name = $"etcd-{DateTime.Now.AddDays(-d):yyyyMMdd}-030000.db", size = 48_300_000 + d * 700_000, time = T(d), copies = 3 })));
             ShowVms(J(new { vms = new[] { 1, 2, 3 }.Select(_ => new { snapshots = new[] { new { name = "pre-traefik-261225-1549", snaptime = T(1), description = "" }, new { name = "auto-20261220", snaptime = T(5), description = "" } } }) }));

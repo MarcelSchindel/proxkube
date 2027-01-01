@@ -163,7 +163,7 @@ var openSchedule = browse("Back up automatically", "Looking at the schedules …
 		return browserData{}, err
 	}
 	d := browserData{sub: "Runs on the servers, also when this computer is off", columns: []ui.Column{{Title: "What"}, {Title: "State"}, {Title: "When"}, {Title: "Keeps", Right: true}, {Title: "Where", Drop: 1}},
-		notice: "These backups do not contain the data of the apps: that needs Velero and a storage outside the cluster (Apps → Add-ons)."}
+		notice: "These backups do not contain the data of the apps: Backups → Backup of the apps."}
 	for _, s := range list {
 		what, kind, cron, keep := "Cluster backups", "etcd", "0 3 * * *", "7"
 		if s.Kind == backupKindVM {

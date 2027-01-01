@@ -34,7 +34,7 @@ Du bedienst es als Windows-App oder im Terminal, beide können dasselbe. Unterwe
 
 | Cluster | Apps | Betrieb | Sicherheit |
 |---|---|---|---|
-| VMs aus einer Vorlage | 29 Add-ons, fertig verbunden | Kubernetes-Upgrade, Node für Node | Sicherungen mit Probe-Wiederherstellung |
+| VMs aus einer Vorlage | 29 Add-ons, fertig verbunden | Kubernetes-Upgrade, Node für Node | Deine Daten jede Nacht auf NAS, Platte oder S3, verschlüsselt |
 | 1 oder 3 Control-Planes | App-Katalog: Jellyfin, Immich, Nextcloud … | Worker hinzufügen, vergrößern, entfernen | Zertifikate, die sich selbst erneuern |
 | Load-Balancer-Paar | Eigene `docker-compose.yml` | Probleme mit Lösungsvorschlag | Zentrale Anmeldung mit Authentik |
 | Flannel, Calico oder Cilium | Eigene Helm-Werte | GitOps mit Argo CD | Sicherheits-Scan aller Images |
@@ -75,6 +75,8 @@ Du brauchst Proxmox VE 7 oder neuer mit root-Zugang über SSH und freie IP-Adres
     proxkube addon install traefik       # Add-on installieren
     proxkube addon values traefik        # Helm-Werte ansehen oder ändern
     proxkube etcd-snap create            # Cluster-Zustand sichern
+    proxkube app-backup setup --nas 192.168.1.5:/volume1/backup   # die Daten der Apps, jede Nacht
+    proxkube app-backup restore immich   # eine einzelne App zurückholen
     proxkube upgrade --plan              # was ein Kubernetes-Upgrade tun würde
     proxkube os-upgrade                  # neueste Systempakete, Node für Node
     proxkube node drain worker-1         # alle Apps umziehen, für Arbeiten am Node
@@ -84,6 +86,21 @@ Du brauchst Proxmox VE 7 oder neuer mit root-Zugang über SSH und freie IP-Adres
 `--config <Datei>` wählt einen anderen Cluster. Alle Optionen erklärt [`configs/proxkube.env.example`](configs/proxkube.env.example).
 
 </details>
+
+## Sicherungen
+
+Drei Arten, für drei Arten von Ärger:
+
+| Was | Hilft, wenn | Wohin |
+|---|---|---|
+| **Daten der Apps** | Fotos, Dokumente oder eine ganze App weg sind, oder die Server | auf ein NAS, eine Platte in einem Proxmox-Server, S3 oder einen Server mit SSH, verschlüsselt |
+| **Cluster-Zustand** (etcd) | Einstellungen in Kubernetes verloren gingen | auf die Control-Planes und als Datei auf deinen PC |
+| **VM-Snapshots** | ein Upgrade schiefging | auf dieselben Platten wie die VMs, deshalb ersetzen sie keine Sicherung |
+
+Die Apps werden im laufenden Betrieb kopiert. Am Ende wird jede für einige Sekunden angehalten, damit Datenbank und Dateien zusammenpassen. Jede App lässt sich einzeln zurückholen, auch auf einem neuen Cluster.
+
+> [!IMPORTANT]
+> Ohne das Passwort kann niemand die Sicherung lesen, auch du nicht. Es steht in der Konfiguration auf deinem PC. Bewahre eine Kopie woanders auf, zum Beispiel im Passwort-Manager.
 
 ## Hochverfügbarkeit
 

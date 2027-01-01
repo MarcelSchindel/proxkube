@@ -57,7 +57,7 @@ Die Ausgaben stehen in `%LOCALAPPDATA%\ProxkubeDesktop\jobs\*.log`.
 | **GitOps** | Gitea und Argo CD einrichten, Stand jeder App, pausieren, Rückkehr zu einem früheren Stand |
 | **Zugänge** | Adressen, Benutzer und Passwörter aller Apps und Add-ons |
 | **Zustand** | „Alles prüfen“ mit Lösungsvorschlägen, Zertifikate, Speicherplatz, Ausfallsicherheit mit Ausfalltest, Add-on-Updates, Sicherheits-Scan |
-| **Sicherung** | Zeitpläne, Cluster-Zustand (etcd) sichern, testen, herunterladen und zurücksetzen, VM-Snapshots, Wartungsfenster, Velero-Test, Vault |
+| **Sicherung** | Daten der Apps jede Nacht auf NAS, Platte oder S3 und einzeln zurück, Zeitpläne, Cluster-Zustand (etcd) sichern, testen, herunterladen und zurücksetzen, VM-Snapshots, Wartungsfenster, Velero-Test, Vault |
 | **Logs** | Logs eines Add-ons live, mit Filter |
 | **Einrichtung** | Vom leeren Proxmox, von mehreren Hosts oder von gemieteten Hetzner-Servern zum Cluster. **Spielwiese**: ein zweiter kleiner Test-Cluster |
 | **Hetzner** | Laufende Kosten, automatische Kündigung, Bestellungen, Zustand der Server |

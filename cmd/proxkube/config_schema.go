@@ -319,6 +319,22 @@ var configGroups = []cfgGroup{
 		},
 	},
 	{
+		Title: "APP BACKUP",
+		Fields: []cfgFieldDef{
+			{Key: "APP_BACKUP_TARGET", Type: cfgSelect, Label: "Where to", Desc: "disk = a disk in a Proxmox server; nfs = a NAS; sftp = any server with SSH; s3 = a storage on the internet. Applied with: app-backup setup", Options: []string{"", "disk", "nfs", "sftp", "s3"}},
+			{Key: "APP_BACKUP_ADDRESS", Type: cfgString, Label: "Address", Desc: "disk: /mnt/usb or pve2:/mnt/usb; nfs: 192.168.1.5:/volume1/backup; sftp: user@host:/path; s3: https://host/bucket"},
+			{Key: "APP_BACKUP_S3_ACCESS_KEY", Type: cfgString, Label: "S3 access key", Desc: "S3 access key ID"},
+			{Key: "APP_BACKUP_S3_SECRET_KEY", Type: cfgPassword, Label: "S3 secret key", Desc: "S3 secret access key"},
+			{Key: "APP_BACKUP_S3_REGION", Type: cfgString, Label: "S3 region", Desc: "Only if your provider asks for one"},
+			{Key: "APP_BACKUP_SCHEDULE", Type: cfgString, Label: "When", Desc: "cron expression (default: 30 2 * * *, every night at 02:30)"},
+			{Key: "APP_BACKUP_KEEP", Type: cfgString, Label: "How many to keep", Desc: "days, weeks and months (default: 7 4 6)"},
+			{Key: "APP_BACKUP_SKIP", Type: cfgString, Label: "Leave out", Desc: "Apps that are not backed up, separated by commas"},
+			{Key: "APP_BACKUP_PASSWORD", Type: cfgPassword, Label: "Password", Desc: "Generated. Without it nobody can read the backups: keep a copy of it somewhere else"},
+			{Key: "APP_BACKUP_SSH_KEY", Type: cfgPassword, Label: "SSH key", Desc: "Generated, for disk and sftp"},
+			{Key: "APP_BACKUP_IMAGE", Type: cfgString, Label: "Image", Desc: "empty = the one of proxkube"},
+		},
+	},
+	{
 		Title: "VELERO",
 		Fields: []cfgFieldDef{
 			{Key: "ADDON_VELERO", Type: cfgBool, Label: "Enable Velero", Desc: "Cluster state + PVC backup"},
