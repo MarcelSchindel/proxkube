@@ -89,7 +89,7 @@ func TestTheKeyIsOnlyInTheFile(t *testing.T) {
 		t.Error("the key is in a command")
 	}
 	for path, text := range vm.written {
-		if !strings.Contains(all, "rm -f "+path) {
+		if !strings.Contains(all, "sudo rm -f "+path) {
 			t.Errorf("%s stays (%d bytes)", path, len(text))
 		}
 	}
