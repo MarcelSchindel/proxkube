@@ -71,10 +71,6 @@ func ensureHelmRepo(ctx context.Context, chart string) error {
 	return lc.EnsureHelmRepo(ctx, chart)
 }
 
-func runHelm(ctx context.Context, args ...string) error {
-	return lc.RunHelm(ctx, args...)
-}
-
 func runHelmCapture(ctx context.Context, args []string, printOutput bool) (string, error) {
 	return lc.RunHelmCapture(ctx, args, printOutput)
 }

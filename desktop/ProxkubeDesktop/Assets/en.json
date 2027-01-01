@@ -2035,6 +2035,7 @@
  "startet ({0})": "starting ({0})",
  "startet gerade": "starting",
  "startet neu": "restarting",
+ "startet noch, seit {0}: {1}": "still starting after {0}: {1}",
  "statischer Pod": "static pod",
  "tailscale (Standard, nur im eigenen Tailnet) oder domain (app.<Cluster-Domain> mit Authentik-Login)": "tailscale (default, only inside your tailnet) or domain (app.<cluster domain> with Authentik login)",
  "trivy.exe fehlt im Archiv.": "trivy.exe is missing in the archive.",

@@ -88,9 +88,6 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 	if err := ensureHelmRepo(ctx, chart); err != nil {
 		return err
 	}
-	if err := runHelm(ctx, "repo", "update"); err != nil {
-		return err
-	}
 
 	fmt.Printf("Upgrading addon: %s\n", addon)
 	args := []string{

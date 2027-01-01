@@ -70,9 +70,6 @@ func PrepareHelmInstallArgs(deps *Deps, ctx context.Context, cfg core.Config, ad
 	if err = EnsureHelmRepo(ctx, chart); err != nil {
 		return nil, nil, err
 	}
-	if err = RunHelm(ctx, "repo", "update"); err != nil {
-		return nil, nil, err
-	}
 	if err = deps.AddonPreInstall(cfg, addonName); err != nil {
 		return nil, nil, err
 	}
@@ -137,7 +134,7 @@ func appendHelmValuesFile(args []string, valuesYAML string) ([]string, func(), e
 }
 
 func installAddonViaHelmStream(deps *Deps, ctx context.Context, cfg core.Config, addonName, ns string, args []string) error {
-	if err := RunHelmStream(ctx, args); err != nil {
+	if err := runHelmWatched(ctx, args, func() string { return waitingFor(cfg, ns) }); err != nil {
 		return err
 	}
 	if err := AfterHelm(deps, cfg, addonName, ns); err != nil {
@@ -228,7 +225,7 @@ func EnsureHelmRepo(ctx context.Context, chart string) error {
 	if strings.TrimSpace(url) == "" {
 		return fmt.Errorf("missing repo URL mapping for helm repo '%s'", repo)
 	}
-	return RunHelm(ctx, "repo", "add", repo, url)
+	return readRepo(ctx, repo, url)
 }
 
 // RunHelm runs `helm <args>` with stdout/stderr forwarded to os.Stdout.
@@ -246,13 +243,8 @@ func RunHelm(ctx context.Context, args ...string) error {
 	return err
 }
 
-// RunHelmStream runs helm and writes stdout+stderr directly to os.Stdout.
-func RunHelmStream(ctx context.Context, args []string) error {
-	cmd := exec.CommandContext(ctx, "helm", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stdout
-	return cmd.Run()
-}
+// RunHelmStream runs helm and shows what matters of its output.
+func RunHelmStream(ctx context.Context, args []string) error { return runHelmWatched(ctx, args, nil) }
 
 // RunHelmCapture runs helm and captures combined stdout+stderr.
 func RunHelmCapture(ctx context.Context, args []string, printOutput bool) (string, error) {
