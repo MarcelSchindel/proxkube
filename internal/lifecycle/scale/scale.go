@@ -629,13 +629,6 @@ func nodeOr(node, def string) string {
 	return node
 }
 
-// vmNode finds the Proxmox node of vmid (PROXMOX_NODE when not found).
-func vmNode(ctx context.Context, cfg core.Config, pc proxmox.Client, vmid int) string {
-	nodes := proxmox.SearchNodes(ctx, pc, cfg.ProxmoxNode, cfg.ProxmoxNodes, cfg.WorkerPveNodes, cfg.CPPveNodes)
-	vms, _ := proxmox.ListAllVMs(ctx, pc, nodes)
-	return proxmox.NodeOf(vms, vmid, cfg.ProxmoxNode)
-}
-
 // setSSHKeyOn sets the key on a VM of any cluster node (pvesh for remote nodes).
 func setSSHKeyOn(pve sshpkg.PVERunner, cfg core.Config, node string, vmid int, pubKey string) error {
 	if node == "" || node == cfg.ProxmoxNode {

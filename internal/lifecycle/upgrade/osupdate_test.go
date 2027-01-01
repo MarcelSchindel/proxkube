@@ -59,7 +59,7 @@ func TestOSUpdateOrder(t *testing.T) {
 	if err := l.update(); err != nil {
 		t.Fatal(err)
 	}
-	want := "copies, packages w1, drain w1, restart w1, ready w1, copies, uncordon w1, packages w2, packages cp1, restart cp1, control-plane cp1, ready cp1, copies"
+	want := "copies, packages w1, drain w1, restart w1, ready w1, copies, uncordon w1, packages w2, packages cp1, drain cp1, restart cp1, control-plane cp1, ready cp1, copies, uncordon cp1"
 	if got := strings.Join(l.log, ", "); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
 	}
