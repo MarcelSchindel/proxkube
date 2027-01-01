@@ -299,7 +299,7 @@ func runScaleCLI(cfg runtimeConfig, _ string, args []string) error {
 	case "prune":
 		return runScalePrune(cfg, rest)
 	default:
-		return fmt.Errorf("usage: proxkube scale add <count> | proxkube scale remove <name> | proxkube scale prune [--dry-run] [--yes]")
+		return fmt.Errorf("usage: proxkube scale add <count> | proxkube scale remove <name> [--force] | proxkube scale prune [--dry-run] [--yes]")
 	}
 }
 
@@ -313,7 +313,7 @@ func runScaleAdd(cfg runtimeConfig, rest []string) error {
 
 func runScaleRemove(cfg runtimeConfig, rest []string) error {
 	if len(rest) < 2 {
-		return fmt.Errorf("usage: proxkube scale remove <worker-name>")
+		return fmt.Errorf("usage: proxkube scale remove <worker-name> [--force]")
 	}
 	workerName := rest[1]
 	data, err := gatherScaleData(cfg)
@@ -322,7 +322,7 @@ func runScaleRemove(cfg runtimeConfig, rest []string) error {
 	}
 	for _, w := range data.Workers {
 		if w.Name == workerName {
-			return scaleInWorker(cfg, w, func(l string) { fmt.Println(l) })
+			return scaleInWorker(cfg, w, hasFlag(rest, "--force"), func(l string) { fmt.Println(l) })
 		}
 	}
 	return fmt.Errorf("worker %q not found", workerName)

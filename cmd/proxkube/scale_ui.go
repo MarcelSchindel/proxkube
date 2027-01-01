@@ -156,7 +156,7 @@ func scalePruneRunCmd(cfg runtimeConfig) tea.Cmd {
 func scaleRemoveCmd(cfg runtimeConfig, worker workerNodeInfo) tea.Cmd {
 	return func() tea.Msg {
 		var lines []string
-		err := scaleInWorker(cfg, worker, func(l string) {
+		err := scaleInWorker(cfg, worker, false, func(l string) {
 			lines = append(lines, l)
 		})
 		title := "Worker Removed: " + worker.Name
@@ -170,9 +170,11 @@ func scaleRemoveCmd(cfg runtimeConfig, worker workerNodeInfo) tea.Cmd {
 func scaleReplaceCmd(cfg runtimeConfig, worker workerNodeInfo) tea.Cmd {
 	return func() tea.Msg {
 		var lines []string
-		err := replaceWorker(cfg, worker, func(l string) {
-			lines = append(lines, l)
-		})
+		say := func(l string) { lines = append(lines, l) }
+		err := scaleInWorker(cfg, worker, false, say)
+		if err == nil {
+			err = scaleOutWorkers(cfg, 1, say)
+		}
 		title := "Worker Replaced: " + worker.Name
 		if err != nil {
 			title = "Replace Failed"

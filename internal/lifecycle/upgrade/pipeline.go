@@ -151,6 +151,7 @@ type actions struct {
 	kubectl func(args ...string) error
 	run     func(ip, script string, timeout time.Duration, onLine func(string)) error
 	ready   func(name, version string) error
+	copies  func() error // waits until all volumes have all their copies again
 	pause   func(time.Duration)
 }
 
@@ -174,7 +175,12 @@ func RunUpgrade(cfg core.Config, targetVersion string, onLine func(string), emit
 	if emit == nil {
 		emit = func(Event) {}
 	}
-	p := &pipeline{onLine: onLine, emit: emit, target: strings.TrimSpace(targetVersion), actions: actions{
+	p := &pipeline{onLine: onLine, emit: emit, target: strings.TrimSpace(targetVersion), actions: realActions(cfg)}
+	return p.execute()
+}
+
+func realActions(cfg core.Config) actions {
+	return actions{
 		nodes: func() ([]NodeInfo, error) { return gatherNodes(cfg) },
 		kubectl: func(args ...string) error {
 			out, err := kctl.Run(cfg, args...)
@@ -188,10 +194,10 @@ func RunUpgrade(cfg core.Config, targetVersion string, onLine func(string), emit
 			defer cancel()
 			return sshpkg.VMStream(ctx, cfg, ip, core.BashCommand(script)+" 2>&1", onLine)
 		},
-		ready: func(name, version string) error { return waitNode(cfg, name, version, 5*time.Minute) },
-		pause: time.Sleep,
-	}}
-	return p.execute()
+		ready:  func(name, version string) error { return waitNode(cfg, name, version, 5*time.Minute) },
+		copies: func() error { return waitCopies(cfg, 30*time.Minute) },
+		pause:  time.Sleep,
+	}
 }
 
 func isControlPlane(n NodeInfo) bool { return n.Role == "control-plane" || n.Role == "master" }
@@ -283,6 +289,9 @@ func (p *pipeline) node(n NodeInfo, all []NodeInfo, apply bool, state func(strin
 		return fmt.Errorf("kubelet: %w", err)
 	}
 	if err := p.ready(n.Name, p.target); err != nil {
+		return err
+	}
+	if err := p.copies(); err != nil { // the next node may hold the only other copy
 		return err
 	}
 	p.onLine(fmt.Sprintf("  ✓ %s runs %s", n.Name, p.target))

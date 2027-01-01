@@ -241,7 +241,7 @@ Cluster Management:
   install      Create a new cluster
   reinstall    Tear down and recreate cluster
   destroy      Delete all cluster VMs
-  scale        Add or remove worker nodes  (add <n> | remove <name> | prune [--dry-run] [--yes])
+  scale        Add or remove worker nodes  (add <n> | remove <name> [--force] | prune [--dry-run] [--yes])
   upgrade            Kubernetes upgrade, node by node  (--plan [--json] | --to v1.38.0 [--yes])
   upgrade-preflight  Scan for deprecated APIs, node readiness, kubelet version skew
 

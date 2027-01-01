@@ -254,9 +254,10 @@ func (m vmSnapUIModel) handleConfirmKey(msg tea.KeyMsg) (vmSnapUIModel, tea.Cmd)
 			return m, nil
 		}
 		snap := vm.Snapshots[m.snapCursor]
+		rollback := m.sub == vmSnapConfirmRollback
 		m.sub = vmSnapRunning
 		m.liveLines = nil
-		if m.sub == vmSnapConfirmRollback {
+		if rollback {
 			m.outTitle = "Rolling Back…"
 			return m, vmSnapRunRollback(m.cfg, vm.VMID, snap.Name)
 		}

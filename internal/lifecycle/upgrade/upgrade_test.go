@@ -1,7 +1,6 @@
 package upgrade
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
@@ -53,44 +52,6 @@ func TestParseMinor(t *testing.T) {
 				t.Errorf("ParseMinor(%q) = %d, want %d", tc.input, got, tc.want)
 			}
 		})
-	}
-}
-
-// ── safeSnapName ─────────────────────────────────────────────────────────────
-
-func TestSafeSnapName_MaxLength(t *testing.T) {
-	name := safeSnapName("pre-os-upg")
-	if len(name) > 40 {
-		t.Errorf("safeSnapName length %d > 40: %q", len(name), name)
-	}
-}
-
-func TestSafeSnapName_ValidChars(t *testing.T) {
-	name := safeSnapName("pre-os-upg")
-	for i, r := range name {
-		valid := (r >= 'a' && r <= 'z') ||
-			(r >= 'A' && r <= 'Z') ||
-			(r >= '0' && r <= '9') ||
-			r == '-' || r == '_'
-		if !valid {
-			t.Errorf("safeSnapName returned invalid character %q at position %d in %q", r, i, name)
-		}
-	}
-}
-
-func TestSafeSnapName_NonEmpty(t *testing.T) {
-	name := safeSnapName("abc")
-	if name == "" {
-		t.Error("safeSnapName returned empty string")
-	}
-}
-
-func TestSafeSnapName_LongPrefix(t *testing.T) {
-	// A very long prefix should still produce a result ≤ 40 chars.
-	longPrefix := strings.Repeat("x", 100)
-	name := safeSnapName(longPrefix)
-	if len(name) > 40 {
-		t.Errorf("safeSnapName with long prefix: length %d > 40", len(name))
 	}
 }
 

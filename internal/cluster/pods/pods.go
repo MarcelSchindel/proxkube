@@ -159,8 +159,8 @@ func DescribePod(cfg core.Config, deps *Deps, namespace, name string) ([]string,
 	return strings.Split(strings.TrimRight(out, "\n"), "\n"), nil
 }
 
-// RestartPod deletes the pod with a zero grace period so its controller
-// recreates it immediately.
+// RestartPod deletes the pod so that its controller creates a new one. The
+// program gets its normal time to end: a database must be able to save.
 func RestartPod(cfg core.Config, deps *Deps, namespace, name string) error {
 	client, err := deps.NewK8sClient(cfg)
 	if err != nil {
@@ -168,8 +168,7 @@ func RestartPod(cfg core.Config, deps *Deps, namespace, name string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	zero := int64(0)
-	return client.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{GracePeriodSeconds: &zero})
+	return client.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{})
 }
 
 // ── maintenance node info ─────────────────────────────────────────────────────

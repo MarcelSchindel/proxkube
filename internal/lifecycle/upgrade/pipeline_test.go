@@ -31,8 +31,9 @@ func (f *fakeCluster) run(t *testing.T, target string) error {
 	t.Helper()
 	f.cordoned = map[string]bool{}
 	p := &pipeline{target: target, onLine: func(string) {}, emit: func(e Event) { f.events = append(f.events, e) }, actions: actions{
-		nodes: func() ([]NodeInfo, error) { return append([]NodeInfo(nil), f.nodes...), nil },
-		pause: func(time.Duration) {},
+		nodes:  func() ([]NodeInfo, error) { return append([]NodeInfo(nil), f.nodes...), nil },
+		pause:  func(time.Duration) {},
+		copies: func() error { return nil },
 		kubectl: func(args ...string) error {
 			f.cordoned[args[1]] = args[0] == "drain"
 			return f.do(args[0] + " " + args[1])
