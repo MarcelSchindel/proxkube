@@ -14,7 +14,6 @@ import (
 	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	kctl "github.com/MarcelSchindel/proxkube/internal/kubectl"
-	"github.com/MarcelSchindel/proxkube/internal/manifest"
 	health "github.com/MarcelSchindel/proxkube/internal/observability/health"
 	certv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -237,75 +236,6 @@ func labelNamespaceIfExists(cfg core.Config, ns, enforce string) {
 }
 
 // ── network policies ──────────────────────────────────────────────────────────
-
-// networkPolicySkipNamespaces lists namespaces that must NOT receive the
-// default-deny + allow-same-namespace baseline.
-var networkPolicySkipNamespaces = map[string]bool{
-	"kube-system":      true,
-	"kube-public":      true,
-	"kube-node-lease":  true,
-	"default":          true,
-	"cilium":           true,
-	"calico-system":    true,
-	"calico-apiserver": true,
-	"tigera-operator":  true,
-	"kube-flannel":     true,
-	"flannel-system":   true,
-	"metallb-system":   true,
-	"longhorn-system":  true,
-	"monitoring":       true,
-	"loki":             true,
-	"falco":            true,
-	"tailscale":        true,
-	"hubble-ui":        true,
-	"cert-manager":     true,
-	"argocd":           true,
-	"external-secrets": true,
-	"vault":            true,
-	"sealed-secrets":   true,
-	"kyverno":          true,
-}
-
-// ApplyNetworkPolicies installs the proxkube default-deny-ingress baseline in
-// an application namespace. Gated by NETWORK_POLICIES_ENABLED (default true).
-// Best-effort: failures are logged but do not abort the install flow.
-func ApplyNetworkPolicies(deps *Deps, cfg core.Config, ns, addonName string) {
-	if !envBool(cfg, "NETWORK_POLICIES_ENABLED", true) {
-		return
-	}
-	if networkPolicySkipNamespaces[ns] {
-		return
-	}
-	_ = addonName // reserved for future per-addon opt-out hooks
-
-	baseline := []string{
-		manifest.AllowDNSEgress,
-		manifest.AllowKubeAPIEgress,
-		manifest.AllowSameNamespace,
-	}
-	if envBool(cfg, "NETWORK_POLICIES_STRICT_EGRESS", false) {
-		baseline = append(baseline, manifest.DefaultDenyAll)
-	} else {
-		baseline = append(baseline, manifest.DefaultDenyIngress)
-	}
-	if isAddonInstalled(deps, cfg, "traefik") {
-		baseline = append(baseline, manifest.AllowTraefikIngress)
-	}
-	if isAddonInstalled(deps, cfg, "monitoring") {
-		baseline = append(baseline, manifest.AllowPrometheusScrape)
-	}
-
-	for _, name := range baseline {
-		rendered, err := manifest.Render(name, nil)
-		if err != nil {
-			fmt.Printf("  warn: could not render NetworkPolicy %s: %v\n", name, err)
-			continue
-		}
-		if err := kctl.Apply(cfg, rendered); err != nil {
-			fmt.Printf("  warn: could not apply NetworkPolicy %s to %s: %v\n", name, ns, err)
-		}
-	}
-}
 
 // ── annotation / domain helpers ───────────────────────────────────────────────
 

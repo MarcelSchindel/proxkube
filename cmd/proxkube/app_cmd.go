@@ -291,6 +291,17 @@ func runAppInstall(cfg runtimeConfig, name string) error {
 	return installApp(cfg, a)
 }
 
+// openForNodes: an isolated app must still answer when proxkube asks it through
+// the API server, for example after an update.
+func openForNodes(cfg runtimeConfig, app string, isolated bool) {
+	if !isolated {
+		return
+	}
+	if err := pi.AllowNodes(cfg); err != nil {
+		fmt.Printf("  %s: warn: network rule for the nodes: %v\n", app, err)
+	}
+}
+
 func installApp(cfg runtimeConfig, a apps.App) error {
 	if err := apps.Validate(a); err != nil {
 		return err
@@ -319,6 +330,7 @@ func installApp(cfg runtimeConfig, a apps.App) error {
 	if err := pi.KubectlApply(cfg, out); err != nil {
 		return fmt.Errorf("apply %s: %w", a.Name, err)
 	}
+	openForNodes(cfg, a.Name, opts.Isolate)
 	if opts.FQDN != "" {
 		applyAppIngress(cfg, deps, a, opts.FQDN)
 	}
