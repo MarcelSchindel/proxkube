@@ -284,6 +284,48 @@ func service(a App, c Component) *corev1.Service {
 	return svc
 }
 
+// WithImages returns the app with other images, by component.
+func WithImages(a App, images map[string]string) App {
+	a.Components = append([]Component(nil), a.Components...)
+	for i := range a.Components {
+		if img := images[a.Components[i].Name]; img != "" {
+			a.Components[i].Image = img
+		}
+	}
+	return a
+}
+
+// Path is every image a component goes through from the major version it has
+// now to the one of the catalog. Most have only the last step.
+func Path(c Component, major string) []string {
+	if len(c.Majors) == 0 || major == "" {
+		return []string{c.Image}
+	}
+	repo := c.Image[:strings.LastIndex(c.Image, ":")+1]
+	var out []string
+	found := false
+	for _, tag := range c.Majors {
+		if found {
+			out = append(out, repo+tag)
+		}
+		found = found || strings.HasPrefix(tag, major+"-")
+	}
+	if !found || len(out) == 0 { // older than we know, or the newest already
+		return []string{c.Image}
+	}
+	return out
+}
+
+// Pinned is the image of the major version that runs now.
+func Pinned(c Component, major string) string {
+	for _, tag := range c.Majors {
+		if major != "" && strings.HasPrefix(tag, major+"-") {
+			return c.Image[:strings.LastIndex(c.Image, ":")+1] + tag
+		}
+	}
+	return c.Image
+}
+
 // Deployments returns the deployment names of the app (for waiting and status).
 func Deployments(a App) []string {
 	out := make([]string, 0, len(a.Components))

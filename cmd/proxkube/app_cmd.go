@@ -30,6 +30,8 @@ const appUsage = `usage:
   proxkube app install <name> [--yes]
   proxkube app deploy --name <name> --image <image> [--port 80]... [--volume /data[=5Gi]]... [--env KEY=VALUE]... [--yes]
   proxkube app deploy --name <name> --compose docker-compose.yml [--size 5Gi] [--yes]
+  proxkube app updates [--json]              apps with a newer version
+  proxkube app update <name> [--without-backup]   saves it first and goes back if the new version does not work
   proxkube app login <name> [--json]
   proxkube app remove <name> [--keep-data]`
 
@@ -48,6 +50,13 @@ func runAppCLI(cfg runtimeConfig, _ string, args []string) error {
 			return fmt.Errorf("%s", appUsage)
 		}
 		return runAppInstall(cfg, name)
+	case "updates":
+		return runAppUpdates(cfg, hasFlag(rest, "--json"))
+	case "update":
+		if name == "" {
+			return fmt.Errorf("%s", appUsage)
+		}
+		return runAppUpdate(cfg, name, hasFlag(rest, "--without-backup"))
 	case "deploy":
 		a, err := customAppFromFlags(rest)
 		if err != nil {
@@ -289,6 +298,7 @@ func installApp(cfg runtimeConfig, a apps.App) error {
 		return err
 	}
 
+	a = keepMajor(cfg, a)
 	deps := buildPostInstallDeps()
 	opts := apps.Options{StorageClass: pi.StorageClassForAddon(deps, cfg, "APPS_STORAGE_CLASS")}
 	if domain := pi.ClusterDomain(cfg); domain != "" && a.Web != "" {

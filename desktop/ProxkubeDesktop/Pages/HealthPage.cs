@@ -213,12 +213,20 @@ namespace ProxkubeDesktop.Pages
 
         public static List<(string addon, string installed, string latest, string app, bool outdated)> Updates { get; private set; }
 
+        static List<(string app, string label, string from, string to, bool isNew, string error)> _appUpdates = new();
+
         async void CheckUpdates()
         {
             if (!AppState.EnsureReady()) return;
             _updates.Children.Clear();
             _updates.Children.Add(Ui.Hint("Frage die Chart-Repositories ab … (bis zu einer Minute)"));
+            var appTask = Json("app updates --json", 300000);
             var (code, json) = await Task.Run(() => Pk.RunQuick("addon-outdated", 300000));
+            try
+            {
+                _appUpdates = (await appTask).EnumerateArray().Select(a => (Str(a, "app"), Str(a, "label"), Str(a, "from"), Str(a, "to"), HetznerApi.B(a, "new"), Str(a, "error"))).ToList();
+            }
+            catch (Exception ex) { _appUpdates = new(); App.Log("App-Updates", ex); }
             var list = new List<(string, string, string, string, bool)>();
             try
             {
@@ -246,6 +254,18 @@ namespace ProxkubeDesktop.Pages
             _updates.Children.Clear();
             if (Updates == null) { _updates.Children.Add(Ui.Hint("Noch nicht gesucht.")); return; }
             var outdated = Updates.Where(u => u.outdated).ToList();
+            foreach (var u in _appUpdates.Where(u => u.isNew && Pk.SafeName(u.app)))
+            {
+                var row = new Grid { ColumnSpacing = 10 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(Line("warn", u.label, $"{u.from} → {u.to}", null));
+                var b = Act("Aktualisieren", "\uE895", () => UpgradeApp(u.app, u.label));
+                Grid.SetColumn(b, 1);
+                row.Children.Add(b);
+                _updates.Children.Add(row);
+            }
+            foreach (var u in _appUpdates.Where(u => !u.isNew && u.error.Length > 0)) _updates.Children.Add(Line("warn", u.label, "Version konnte nicht verglichen werden", Lang.FromEngine(u.error)));
             if (outdated.Count == 0) _updates.Children.Add(Line("ok", "Alle Add-ons sind aktuell", $"{Updates.Count} geprüft", null));
             foreach (var u in outdated)
             {
@@ -259,6 +279,12 @@ namespace ProxkubeDesktop.Pages
                 row.Children.Add(b);
                 _updates.Children.Add(row);
             }
+        }
+
+        async void UpgradeApp(string app, string label)
+        {
+            if (!await Confirm($"{label} aktualisieren", $"{label} wird zuerst gesichert, bekommt die neue Version und wird danach beobachtet. Funktioniert sie nicht, kommen Version und Daten von vorher zurück. Die App ist einige Minuten nicht erreichbar. Dafür muss die Sicherung der Apps eingerichtet sein.", "Aktualisieren")) return;
+            RunSteps($"{label} aktualisieren", new List<Step> { Pk.JobStep($"{label} aktualisieren", "app", $"app update {app}") }, ok => { if (ok) CheckUpdates(); });
         }
 
         async void Upgrade(string addon, string label)

@@ -157,12 +157,15 @@ func StepEnsureSSHKey(deps Deps) func(context.Context, core.Config, proxmox.Clie
 
 // StepPreflightVMIDConflicts checks for VMID conflicts on the Proxmox node.
 func StepPreflightVMIDConflicts(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
-	return func(ctx context.Context, cfg core.Config, pc proxmox.Client, _ Options, r Reporter) error {
+	return func(ctx context.Context, cfg core.Config, pc proxmox.Client, opts Options, r Reporter) error {
 		nodes := proxmox.SearchNodes(ctx, pc, cfg.ProxmoxNode, cfg.ProxmoxNodes, cfg.CPPveNodes, cfg.WorkerPveNodes, cfg.LBPveNodes)
 		r.StepEvent(fmt.Sprintf("  - querying existing VMs on %s", strings.Join(nodes, ", ")))
 		Emit(r, Event{T: "hosts", Nodes: nodes})
 		vms, err := proxmox.ListAllVMs(ctx, pc, nodes)
 		if err != nil {
+			return err
+		}
+		if vms, err = removeUnfinished(ctx, deps, cfg, pc, opts.unfinished, vms, r); err != nil {
 			return err
 		}
 		used, names := map[int]string{}, map[string]int{}
@@ -460,7 +463,7 @@ func CloneToNode(ctx context.Context, r Reporter, pc proxmox.Client, cfg core.Co
 			// a new server still mirrors its disks, which slows cloning down a lot
 			cctx, cancel := context.WithTimeout(rctx, 30*time.Minute)
 			defer cancel()
-			return pc.CloneVM(cctx, src, cfg.TemplateVMID, vmid, name, cfg.ProxmoxStorage, cfg.DiskFormat, target)
+			return pc.CloneVM(cctx, src, cfg.TemplateVMID, vmid, name, cfg.ProxmoxStorage, cfg.DiskFormat, target, cfg.BuildMark)
 		})
 	}
 	if node == "" || node == src {

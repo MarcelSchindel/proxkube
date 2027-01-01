@@ -97,6 +97,7 @@ type Config struct {
 	AddonsTailscaleTag    string
 	AddonsTailnetHostname string
 	RawEnv                map[string]string
+	BuildMark             string // notes of the VMs an installation makes, see install/unfinished.go
 }
 
 // EnvString returns the raw env value for key (or empty when unset).

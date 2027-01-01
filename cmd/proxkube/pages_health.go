@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"slices"
@@ -120,8 +121,14 @@ var openCerts = browse("Certificates", "Reading the certificates …", func(cfg 
 })
 
 var openUpdates = browse("Updates", "Comparing with the newest versions …", func(cfg runtimeConfig, _ string) (browserData, error) {
-	list, err := gatherOutdated(cfg)
-	if err != nil {
+	var list []outdatedEntry
+	var appList []appUpdate
+	var err, aerr error
+	var wg sync.WaitGroup
+	wg.Go(func() { list, err = gatherOutdated(cfg) })
+	wg.Go(func() { appList, aerr = gatherAppUpdates(cfg) })
+	wg.Wait()
+	if err = errors.Join(err, aerr); err != nil {
 		return browserData{}, err
 	}
 	slices.SortStableFunc(list, func(a, b outdatedEntry) int {
@@ -130,8 +137,16 @@ var openUpdates = browse("Updates", "Comparing with the newest versions …", fu
 		}
 		return strings.Compare(a.Addon, b.Addon)
 	})
-	d := browserData{empty: "No add-ons are installed.", columns: []ui.Column{{Title: "Add-on"}, {Title: "State"}, {Title: "Installed"}, {Title: "Newest"}}}
+	d := browserData{empty: "Nothing is installed yet.", columns: []ui.Column{{Title: "Name"}, {Title: "State"}, {Title: "Installed"}, {Title: "Newest"}}}
 	var all []string
+	apps := 0
+	for _, u := range appList {
+		if u.New {
+			apps++
+		}
+		d.rows = append(d.rows, appUpdateRow(u))
+	}
+	slices.SortStableFunc(d.rows, func(a, b browserRow) int { return len(b.actions) - len(a.actions) })
 	for _, e := range list {
 		state := ui.Dot(ui.OK) + " " + ui.C(ui.Text, "up to date")
 		row := browserRow{}
@@ -153,9 +168,11 @@ var openUpdates = browse("Updates", "Comparing with the newest versions …", fu
 		d.rows = append(d.rows, row)
 	}
 	d.sub = "everything is up to date"
+	if n := len(all) + apps; n > 0 {
+		d.sub = plural(n, "update")
+	}
 	if len(all) > 0 {
-		d.sub = plural(len(all), "update")
-		d.actions = []rowAction{{key: "a", label: "update all", do: func() tea.Cmd {
+		d.actions = []rowAction{{key: "a", label: "update all add-ons", do: func() tea.Cmd {
 			spec := jobSpec{title: "Update all add-ons", snap: "updates", ask: "One after the other: " + strings.Join(all, ", ") + ". If one does not work, it stops there."}
 			for i, n := range all {
 				if args := []string{"addon", "upgrade", n}; i == 0 {
@@ -169,6 +186,28 @@ var openUpdates = browse("Updates", "Comparing with the newest versions …", fu
 	}
 	return d, nil
 })
+
+func appUpdateRow(u appUpdate) browserRow {
+	state := ui.Dot(ui.OK) + " " + ui.C(ui.Text, "up to date")
+	row := browserRow{}
+	switch {
+	case u.New:
+		state = ui.Dot(ui.Warn) + " " + ui.C(ui.Amber, "update")
+		row.actions = []rowAction{updateApp(u.App, u.Label)}
+	case u.Error != "":
+		state = ui.Dot(ui.Warn) + " " + ui.C(ui.Amber, "no answer")
+		row.detail = ui.C(ui.Dim, u.Error)
+	}
+	row.cells = []string{ui.AppTile(u.App) + " " + ui.C(ui.White, u.Label), state, u.From, u.To}
+	return row
+}
+
+func updateApp(name, label string) rowAction {
+	return rowAction{label: "Update it", note: "saved first, goes back if it fails", do: func() tea.Cmd {
+		return openJob(jobSpec{title: "Update " + label, args: []string{"app", "update", name},
+			ask: label + " is saved, gets the new version and is then watched. If it does not work, the version and the data from before come back. It is not reachable for some minutes. This needs the backup of the apps (Backups)."})
+	}}
+}
 
 func openKuma(cfg runtimeConfig, path string) (screen, tea.Cmd) {
 	return job(jobSpec{title: "Monitors in Uptime Kuma", args: []string{"uptime-kuma-sync"}, ask: "Every add-on with an address gets a monitor in Uptime Kuma if it has none yet. Uptime Kuma must be installed."})(cfg, path)

@@ -29,9 +29,10 @@ type Reporter interface {
 
 // Options carries the parsed CLI flags for the install command.
 type Options struct {
-	Debug     bool
-	Trace     bool
-	Reinstall bool
+	unfinished string // mark of an installation that was cut off
+	Debug      bool
+	Trace      bool
+	Reinstall  bool
 }
 
 // State is persisted to disk after each completed step so that a re-run can
@@ -39,6 +40,9 @@ type Options struct {
 type State struct {
 	LastCompletedStep string    `json:"last_completed_step"`
 	UpdatedAt         time.Time `json:"updated_at"`
+	// Building is the mark of the VMs while an installation is running. It
+	// stays if the computer goes off in the middle.
+	Building string `json:"building,omitempty"`
 }
 
 // VMPlan describes a single VM that the installer will create.

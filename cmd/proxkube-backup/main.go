@@ -66,6 +66,8 @@ func run(ctx context.Context, args []string) error {
 	switch args[0] {
 	case "run":
 		return r.Run(ctx, args[1:len(args)-3])
+	case "save": // one app, before something risky
+		return r.Save(ctx, args[1], args[2], args[3])
 	case "restore":
 		return r.Restore(ctx, args[1], args[2], true)
 	case "replace": // without saving the present state, for a fresh installation

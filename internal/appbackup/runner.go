@@ -217,6 +217,12 @@ func backupArgs(app, vol, run, extra string) []string {
 	return append(args, "/data", "/meta/app.json")
 }
 
+// Save backs up one app under a name given from outside, with the reason.
+func (r *Runner) Save(ctx context.Context, app, run, before string) error {
+	_, err := r.Backup(ctx, app, run, before)
+	return err
+}
+
 // ── bring back ────────────────────────────────────────────────────────────────
 
 // Restore brings an app back to the state of a run, the newest if none is

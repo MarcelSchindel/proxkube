@@ -77,6 +77,7 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
     proxkube etcd-snap create            # back up the cluster state
     proxkube app-backup setup --nas 192.168.1.5:/volume1/backup   # the data of the apps, every night
     proxkube app-backup restore immich   # bring one app back
+    proxkube app update nextcloud        # saves it first, and goes back if the new version does not work
     proxkube upgrade --plan              # what a Kubernetes upgrade would do
     proxkube os-upgrade                  # newest system packages, node by node
     proxkube node drain worker-1         # move all apps away, for work on a node
@@ -161,7 +162,7 @@ It acts only while the Windows app or the terminal interface is open.
 ## If something does not work
 
 - **"Problems and solutions"** names the cause and what helps: in the Windows app on the overview, in the terminal under "Health".
-- The installation of the cluster failed: start it again, proxkube has removed its new VMs. If the computer went off in the middle, the VMs are still there. Then use `proxkube install --reinstall`, which deletes this cluster and starts over.
+- The installation of the cluster failed: start it again, proxkube has removed its new VMs. If the computer went off in the middle, the next start finds the unfinished VMs, removes them and begins again. It only touches VMs that it made itself in that attempt.
 - The setup of a rented server or an upgrade was interrupted: start it again, it continues where it stopped.
 - `proxkube doctor` checks access, storage, addresses and DNS before an installation.
 

@@ -198,10 +198,10 @@ func TestMaintenanceSteps(t *testing.T) {
 		return out
 	}
 	base := []string{"vm-snap create", "etcd-snap create", "etcd-snap verify"}
-	if got := names(maintenanceSteps(time.Now(), []certStatusEntry{{Kind: "kubeadm", Days: 200}, {Kind: "tls", Days: 3}, {Kind: "kubeadm", Days: -1}}, []outdatedEntry{{Addon: "x"}})); !slices.Equal(got, base) {
+	if got := names(maintenanceSteps(time.Now(), []certStatusEntry{{Kind: "kubeadm", Days: 200}, {Kind: "tls", Days: 3}, {Kind: "kubeadm", Days: -1}}, []outdatedEntry{{Addon: "x"}}, []appUpdate{{App: "a"}})); !slices.Equal(got, base) {
 		t.Error(got)
 	}
-	if got := names(maintenanceSteps(time.Now(), []certStatusEntry{{Kind: "kubeadm", Days: 9}, {Kind: "kubeadm", Days: 9}}, []outdatedEntry{{Addon: "x", Outdated: true}})); !slices.Equal(got, append(base, "cert-rotate --yes", "addon upgrade")) {
+	if got := names(maintenanceSteps(time.Now(), []certStatusEntry{{Kind: "kubeadm", Days: 9}, {Kind: "kubeadm", Days: 9}}, []outdatedEntry{{Addon: "x", Outdated: true}}, []appUpdate{{App: "a", New: true}})); !slices.Equal(got, append(base, "cert-rotate --yes", "addon upgrade", "app update")) {
 		t.Error(got)
 	}
 }
