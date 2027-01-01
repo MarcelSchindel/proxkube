@@ -853,7 +853,7 @@ func (r *Runner) jobFor(w *workspace, v volume, live bool, args []string) *batch
 			Name: "copy", Image: r.Settings.Image, ImagePullPolicy: pullPolicy(r.Settings.Image), Args: append([]string{"volume"}, args...), Env: resticEnv(w.name),
 			TerminationMessagePolicy: corev1.TerminationMessageFallbackToLogsOnError,
 			Resources:                corev1.ResourceRequirements{Requests: corev1.ResourceList{"cpu": resource.MustParse("50m"), "memory": resource.MustParse("128Mi")}},
-			SecurityContext: &corev1.SecurityContext{RunAsUser: &root, AllowPrivilegeEscalation: &no,
+			SecurityContext: &corev1.SecurityContext{RunAsUser: &root, SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}, AllowPrivilegeEscalation: &no,
 				Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}, Add: []corev1.Capability{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID"}}},
 			VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: "/data", ReadOnly: args[0] == "backup"}, {Name: "meta", MountPath: "/meta/app.json", SubPath: "app.json", ReadOnly: true}},
 		}},

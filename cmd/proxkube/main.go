@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/addon/values"
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"k8s.io/client-go/rest"
 )
 
 // version and commit are set at build time (-ldflags "-X main.version=… -X main.commit=…").
@@ -25,6 +26,8 @@ func versionString() string {
 }
 
 func main() {
+	// hints of the API server about stricter levels look like errors
+	rest.SetDefaultWarningHandler(rest.NoWarnings{})
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "proxkube: %v\n", err)
 		os.Exit(1)
