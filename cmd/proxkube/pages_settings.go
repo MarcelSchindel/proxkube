@@ -80,7 +80,7 @@ var openMobile = report("iPhone app", "Looking for its address …", func(cfg ru
 			return openJob(jobSpec{title: "New access code", args: []string{"mobile", "new-code"}, danger: true, ask: "All phones that use the app are logged out and need the new code."})
 		}}}, draw: func(w int) []string {
 		return qrWith(url, w, func(w int) []string {
-			out := []string{ui.C(ui.Dim, "Address"), ui.B(ui.White, url), "", ui.C(ui.Dim, "Access code"), ui.B(ui.White, code), ""}
+			out := []string{ui.C(ui.Dim, "Address"), ui.Raw(ui.White, url), "", ui.C(ui.Dim, "Access code"), ui.Raw(ui.White, code), ""}
 			return append(out, steps(w, first, "Open the address in Safari, then Share → Add to Home Screen", "Open proxkube from the home screen and enter the access code")...)
 		})
 	}}, nil

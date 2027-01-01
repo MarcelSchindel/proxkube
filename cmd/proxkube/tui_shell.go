@@ -119,6 +119,11 @@ func (s *shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return s, s.say(err.Error(), true)
 			}
 		}
+	case languageMsg:
+		ui.SetLanguage(msg.to)
+		if p := s.find1(s.active); p != nil {
+			return s, s.send(p, resumedMsg{})
+		}
 	case claudeMsg:
 		return s, s.setClaude(msg.level)
 	case overviewMsg:
@@ -173,7 +178,7 @@ const notifyAfter = 20 * time.Second
 // notify shows a message of the desktop, if the terminal can do that and the
 // user looks at something else.
 func notify(title, text string, urgent bool) tea.Cmd {
-	n := tea.Notification{Title: "proxkube: " + title, Body: text, OnlyWhenUnfocused: true}
+	n := tea.Notification{Title: "proxkube: " + ui.T(title), Body: ui.T(text), OnlyWhenUnfocused: true}
 	if urgent {
 		n.Urgency = tea.UrgencyHigh
 	}
@@ -504,6 +509,7 @@ You can also click. To select text with the mouse, hold Shift (Option on a Mac).
 
 // runMainMenu shows the interactive interface until the user quits.
 func runMainMenu(cfg runtimeConfig, cfgPath string, cfgLoaded bool) error {
+	ui.SetLanguage(chosenLanguage())
 	_, err := tea.NewProgram(newShell(cfg, cfgPath, cfgLoaded)).Run()
 	return err
 }
@@ -511,6 +517,7 @@ func runMainMenu(cfg runtimeConfig, cfgPath string, cfgLoaded bool) error {
 // runPage opens one page at once. An error of a command that was run there is
 // the error of the program, so that scripts notice it.
 func runPage(cfg runtimeConfig, cfgPath string, section int, name string, mk openFunc) error {
+	ui.SetLanguage(chosenLanguage())
 	s := newShell(cfg, cfgPath, true)
 	s.section = section
 	s.first = func() tea.Cmd { return s.push(name, mk, 0) }

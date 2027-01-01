@@ -84,7 +84,7 @@ Du brauchst Proxmox VE 7 oder neuer mit root-Zugang über SSH und freie IP-Adres
     proxkube maintenance on --day 0 --hour 3   # jeden Sonntag: Snapshot, geprüfte Sicherung, Zertifikate
     proxkube help                        # alle Befehle
 
-`--config <Datei>` wählt einen anderen Cluster. Alle Optionen erklärt [`configs/proxkube.env.example`](configs/proxkube.env.example).
+`--config <Datei>` wählt einen anderen Cluster. Die Oberfläche gibt es auf Deutsch und Englisch (Einstellungen → Sprache), Befehle antworten auf Englisch. Alle Optionen erklärt [`configs/proxkube.env.example`](configs/proxkube.env.example).
 
 </details>
 

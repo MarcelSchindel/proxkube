@@ -84,7 +84,7 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
     proxkube maintenance on --day 0 --hour 3   # every Sunday: snapshot, tested backup, certificates
     proxkube help                        # all commands
 
-`--config <file>` selects another cluster. All options are explained in [`configs/proxkube.env.example`](configs/proxkube.env.example).
+`--config <file>` selects another cluster. The interface speaks English and German (Settings → Language). All options are explained in [`configs/proxkube.env.example`](configs/proxkube.env.example).
 
 </details>
 

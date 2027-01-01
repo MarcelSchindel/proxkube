@@ -90,7 +90,7 @@ func textPage(lines []string) func(int) []string {
 	return func(w int) []string {
 		out := make([]string, len(lines))
 		for i, l := range lines {
-			out[i] = ui.C(ui.Text, ui.Cut(strings.ReplaceAll(stripANSI(l), "\t", "    "), w))
+			out[i] = ui.Raw(ui.Text, ui.Cut(strings.ReplaceAll(stripANSI(l), "\t", "    "), w))
 		}
 		return out
 	}

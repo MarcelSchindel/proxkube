@@ -91,7 +91,7 @@ var openHetzner = browse("Rented servers", "Asking Hetzner …", func(cfg runtim
 		case c.CancelAt != nil:
 			state = ui.Dot(ui.Warn) + " " + ui.C(ui.Amber, "ends "+c.CancelAt.Local().Format("2006-01-02 15:04"))
 		}
-		row := browserRow{cells: []string{ui.C(ui.White, name), state, c.IP, "?", "?", "?", c.Location}, detail: ui.C(ui.Dim, c.Name)}
+		row := browserRow{cells: []string{ui.Raw(ui.White, name), state, c.IP, "?", "?", "?", c.Location}, detail: ui.C(ui.Dim, c.Name)}
 		if c.Known {
 			month, cur = month+c.Month, c.Currency
 			row.cells[3], row.cells[4], row.cells[5] = fmt.Sprintf("%.4f", c.Hourly), fmt.Sprintf("%.2f %s", c.Month, c.Currency), fmt.Sprintf("%.2f %s", c.Total, c.Currency)
@@ -271,7 +271,7 @@ var openOrders = browse("Orders", "Asking Hetzner …", func(cfg runtimeConfig, 
 	d := browserData{sub: "From this computer", empty: "No orders from this computer.", columns: []ui.Column{{Title: "When"}, {Title: "Server"}, {Title: "State"}, {Title: "Address"}, {Title: "Month", Right: true, Drop: 1}}}
 	for i := len(list) - 1; i >= 0; i-- {
 		r := list[i]
-		d.rows = append(d.rows, browserRow{cells: []string{r.Time.Local().Format("2006-01-02 15:04"), ui.C(ui.White, r.Name), strings.TrimSpace(r.State + " " + r.Status), r.IP, fmt.Sprintf("%.2f %s", r.Monthly, r.Currency)}})
+		d.rows = append(d.rows, browserRow{cells: []string{r.Time.Local().Format("2006-01-02 15:04"), ui.Raw(ui.White, r.Name), strings.TrimSpace(r.State + " " + r.Status), r.IP, fmt.Sprintf("%.2f %s", r.Monthly, r.Currency)}})
 	}
 	return d, err
 })

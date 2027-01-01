@@ -56,7 +56,7 @@ func programs(ns string) openFunc {
 				st = ui.Dot(ui.Off) + " " + ui.C(ui.Dim, "done")
 			}
 			pns, name := p.Namespace, p.Name
-			d.rows = append(d.rows, browserRow{cells: []string{ui.AppTile(pns) + " " + ui.C(ui.White, pns), name, st, p.Spec.NodeName}, actions: []rowAction{{label: "follow", do: func() tea.Cmd { return open("log", followLog(pns, name)) }}}})
+			d.rows = append(d.rows, browserRow{cells: []string{ui.AppTile(pns) + " " + ui.Raw(ui.White, pns), name, st, p.Spec.NodeName}, actions: []rowAction{{label: "follow", do: func() tea.Cmd { return open("log", followLog(pns, name)) }}}})
 		}
 		return d, nil
 	})
@@ -93,10 +93,10 @@ var openEvents = report("What happened", "Asking Kubernetes …", func(cfg runti
 			if e.Type == corev1.EventTypeWarning {
 				st = ui.Warn
 			}
-			head := ui.C(ui.Dim, when(e).Local().Format("15:04:05")) + "  " + ui.Dot(st) + "  " + ui.C(ui.White, e.InvolvedObject.Namespace+"/"+e.InvolvedObject.Name) + "  " + ui.C(st.Color(), e.Reason)
+			head := ui.C(ui.Dim, when(e).Local().Format("15:04:05")) + "  " + ui.Dot(st) + "  " + ui.Raw(ui.White, e.InvolvedObject.Namespace+"/"+e.InvolvedObject.Name) + "  " + ui.Raw(st.Color(), e.Reason)
 			out = append(out, ui.Cut(head, w))
-			for _, l := range ui.Wrap(e.Message, w-13) {
-				out = append(out, strings.Repeat(" ", 13)+ui.C(ui.Dim, l))
+			for _, l := range ui.WrapRaw(e.Message, w-13) {
+				out = append(out, strings.Repeat(" ", 13)+ui.Raw(ui.Dim, l))
 			}
 		}
 		return out
@@ -113,7 +113,7 @@ var openLastInstall = report("The last installation", "", func(runtimeConfig, st
 	return reportData{sub: installLogFile, plain: true, draw: func(w int) []string {
 		var out []string
 		for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
-			for _, p := range ui.Wrap(stripANSI(l), w) {
+			for _, p := range ui.WrapRaw(stripANSI(l), w) {
 				out = append(out, ui.LogLine(p))
 			}
 		}
@@ -273,7 +273,7 @@ func (m logUIModel) page() ui.Page {
 		h -= 2
 		field := ui.Input(m.filter, len([]rune(m.filter)), min(40, m.width-10))
 		if !m.asking {
-			field = ui.B(ui.White, m.filter)
+			field = ui.Raw(ui.White, m.filter)
 		}
 		top = ui.C(ui.Dim, "Search  ") + field + "  " + ui.C(ui.Dim, fmt.Sprintf("%d of %d lines", len(m.shown()), len(m.lines))) + "\n\n"
 	}

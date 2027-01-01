@@ -52,6 +52,9 @@ func Layout(w, h int) Geometry {
 	switch {
 	case w >= 96:
 		g.Bar = 18
+		if current != nil { // longer words
+			g.Bar = 20
+		}
 	case w >= 64:
 		g.Bar = 5
 	}
@@ -89,7 +92,7 @@ func (f Frame) Render() string {
 	name := B(White, "◈ proxkube")
 	c.Draw(2, row, name)
 	if f.Cluster != "" {
-		c.Draw(max(g.Bar, 13)+2, row, C(Soft, Cut(f.Cluster, max(f.W-50, 8))))
+		c.Draw(max(g.Bar, 13)+2, row, Raw(Soft, Cut(f.Cluster, max(f.W-50, 8))))
 	}
 	if f.State != "" {
 		s := Cut(f.State, max(f.W-36, 10))
