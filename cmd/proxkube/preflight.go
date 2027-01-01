@@ -1,28 +1,25 @@
 package main
 
-// preflight.go — thin shim; all logic lives in internal/observability/preflight.
-
 import (
-	pf "github.com/MarcelSchindel/proxkube/internal/observability/preflight"
+	"fmt"
+
+	"github.com/MarcelSchindel/proxkube/internal/observability/preflight"
 )
 
-type pfResult = pf.Result
-
-const (
-	pfOK      = pf.StatusOK
-	pfMissing = pf.StatusMissing
-	pfInvalid = pf.StatusInvalid
-	pfError   = pf.StatusError
-)
-
-func runPreflightChecks(cfg runtimeConfig, items []hlItem) []pfResult {
-	pfItems := make([]pf.Item, 0, len(items))
-	for _, it := range items {
-		pfItems = append(pfItems, pf.Item{
-			Name:      it.name,
-			Selected:  it.selected,
-			Installed: it.installed,
-		})
+// checkAddonKeys tries the keys an add-on needs at Cloudflare or Tailscale and
+// says what it finds. It does not stop the installation: Cloudflare refuses this
+// question for keys of an account (not of a user), although they work.
+func checkAddonKeys(cfg runtimeConfig, name string) {
+	switch name {
+	case "cert-manager", "external-dns", "tailscale":
+	default:
+		return
 	}
-	return pf.RunChecks(cfg, pfItems)
+	for _, r := range preflight.RunChecks(cfg, []preflight.Item{{Name: name, Selected: true}}) {
+		mark := "⚠"
+		if r.Status == preflight.StatusOK {
+			mark = "✓"
+		}
+		fmt.Printf("  %s %s: %s\n", mark, r.Name, r.Detail)
+	}
 }

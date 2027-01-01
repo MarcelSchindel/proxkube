@@ -5,7 +5,11 @@ package main
 
 import (
 	"context"
+	"os"
+	"strings"
 	"time"
+
+	"golang.org/x/term"
 
 	"github.com/MarcelSchindel/proxkube/internal/install"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
@@ -19,6 +23,21 @@ type installStep struct {
 	Name    string
 	Timeout time.Duration
 	Run     func(context.Context, runtimeConfig, ProxmoxClient, installOptions) error
+}
+
+// runInstallCLI shows the installation as a picture when somebody watches.
+func runInstallCLI(cfg runtimeConfig, cfgPath string, args []string) error {
+	opts := parseInstallOptions(args)
+	if !term.IsTerminal(int(os.Stdout.Fd())) || !stdinIsTerminal() || strings.EqualFold(strings.TrimSpace(os.Getenv("PKGO_TUI")), "false") {
+		return runInstallNative(cfg, cfgPath, opts)
+	}
+	spec := jobSpec{title: "Install " + cfg.ClusterName, args: []string{"install"}, done: "⏎ opens proxkube"}
+	for flag, on := range map[string]bool{"--reinstall": opts.Reinstall, "--debug": opts.Debug, "--trace": opts.Trace} {
+		if on {
+			spec.args = append(spec.args, flag)
+		}
+	}
+	return runPage(cfg, cfgPath, secCluster, "install", job(spec))
 }
 
 func runInstallNative(cfg runtimeConfig, cfgPath string, opts installOptions) error {

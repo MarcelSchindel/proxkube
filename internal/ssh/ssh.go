@@ -144,6 +144,17 @@ func Upload(cfg core.Config, ip, remoteCommand string, content io.Reader) error 
 	return nil
 }
 
+// Download writes the output of remoteCommand on a VM to w.
+func Download(cfg core.Config, ip, remoteCommand string, w io.Writer) error {
+	cmd := exec.Command("ssh", append(VMOptions(cfg, ip), remoteCommand)...)
+	var msg strings.Builder
+	cmd.Stdout, cmd.Stderr = w, &msg
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w: %s", ip, err, strings.TrimSpace(msg.String()))
+	}
+	return nil
+}
+
 // Pipe streams the output of fromCmd on one VM into toCmd on another one. The
 // VMs have no access to each other, the data takes the way over this computer.
 func Pipe(cfg core.Config, fromIP, fromCmd, toIP, toCmd string) error {

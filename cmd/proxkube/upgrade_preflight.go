@@ -9,9 +9,6 @@ import (
 	doc "github.com/MarcelSchindel/proxkube/internal/observability/doctor"
 )
 
-// upgradePreflightData is a type alias so upgrade_preflight_ui.go can name it.
-type upgradePreflightData = upgradepkg.PreflightData
-
 // gatherUpgradePreflight is the entry point used by the TUI health view.
 func gatherUpgradePreflight(cfg runtimeConfig) (upgradepkg.PreflightData, error) {
 	return upgradepkg.GatherPreflight(cfg)

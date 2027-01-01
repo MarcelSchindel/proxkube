@@ -17,5 +17,7 @@ func NewK8sClient(cfg Config) (*kubernetes.Clientset, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load kubeconfig %s: %w", kubeconfig, err)
 	}
+	// the default of 5 requests a second makes every page wait
+	restCfg.QPS, restCfg.Burst = 50, 100
 	return kubernetes.NewForConfig(restCfg)
 }

@@ -26,7 +26,11 @@ func (l *osLab) do(s string) error {
 
 func (l *osLab) update() error {
 	l.boots = map[string]int{}
-	p := &pipeline{onLine: func(string) {}, emit: func(Event) {}, actions: actions{
+	return l.pipeline().updateOS()
+}
+
+func (l *osLab) pipeline() *pipeline {
+	return &pipeline{onLine: func(string) {}, emit: func(Event) {}, actions: actions{
 		nodes: func() ([]NodeInfo, error) {
 			return []NodeInfo{{Name: "cp1", IP: "cp1", Role: "control-plane", Version: "v1"}, {Name: "w1", IP: "w1", Role: "worker", Version: "v1"}, {Name: "w2", IP: "w2", Role: "worker", Version: "v1"}}, nil
 		},
@@ -51,7 +55,6 @@ func (l *osLab) update() error {
 		copies: func() error { return l.do("copies") },
 		pause:  func(time.Duration) {},
 	}}
-	return p.updateOS()
 }
 
 func TestOSUpdateOrder(t *testing.T) {

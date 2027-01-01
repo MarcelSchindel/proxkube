@@ -307,11 +307,6 @@ func runAddonURLHealth(cfg runtimeConfig, client *kubernetes.Clientset) (failCou
 	return failCount, total
 }
 
-// truncate delegates to the internal health package.
-func truncate(s string, n int) string {
-	return healthpkg.Truncate(s, n)
-}
-
 // envString reads a string from cfg.RawEnv.
 func envString(cfg runtimeConfig, key string) string {
 	return healthpkg.EnvString(cfg.RawEnv, key)

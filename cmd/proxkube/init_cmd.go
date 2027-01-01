@@ -29,7 +29,7 @@ func runInit(args []string) error {
 	}
 	fmt.Printf("Created %s\n\n", path)
 	fmt.Println("Next: fill in at least PROXMOX_HOST, the API token and the IP ranges –")
-	fmt.Println("  proxkube            → Settings › Config Editor")
+	fmt.Println("  proxkube            → Settings → Configuration")
 	fmt.Println("  or any editor:        " + path)
 	if path != core.DefaultConfigPath() {
 		fmt.Printf("Then run commands with: proxkube --config %s <command>\n", path)

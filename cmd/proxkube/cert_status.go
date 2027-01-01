@@ -30,6 +30,15 @@ type certStatusEntry struct {
 }
 
 func runCertStatus(cfg runtimeConfig) error {
+	b, err := json.MarshalIndent(map[string]any{"certs": gatherCertStatus(cfg)}, "", "  ")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(b))
+	return nil
+}
+
+func gatherCertStatus(cfg runtimeConfig) []certStatusEntry {
 	var out []certStatusEntry
 	snaps, _ := certpkg.GatherExpirySnapshot(cfg)
 	for _, s := range snaps {
@@ -46,12 +55,7 @@ func runCertStatus(cfg runtimeConfig) error {
 			out = append(out, tlsSecretExpiry(list.Items, time.Now())...)
 		}
 	}
-	b, err := json.MarshalIndent(map[string]any{"certs": out}, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(b))
-	return nil
+	return out
 }
 
 // tlsSecretExpiry reads the leaf certificate of every TLS secret and returns

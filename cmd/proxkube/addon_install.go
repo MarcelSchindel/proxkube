@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -23,6 +24,7 @@ func runAddonInstall(cfg runtimeConfig, addonName string, hasAddon bool) error {
 		if err := checkAddonMemory(cfg, addonName); err != nil {
 			return err
 		}
+		checkAddonKeys(cfg, addonName)
 	}
 	approvePendingKubeletCSRs(cfg)
 	if err := lc.RunAddonInstall(buildLifecycleDeps(), cfg, addonName, hasAddon); err != nil {
@@ -96,6 +98,15 @@ func installManifestOnlyAddon(cfg runtimeConfig, name string) (bool, error) {
 		err = renovatePostInstall(cfg)
 	case "vaultwarden":
 		err = vaultwardenPostInstall(cfg)
+	case "alertmanager":
+		// it comes with monitoring, here its receivers are set up again
+		if out, err := kubectlRun(cfg, "get", "deployment", "kube-prometheus-stack-grafana", "-n", "monitoring", "--ignore-not-found", "-o", "name"); err != nil || strings.TrimSpace(out) == "" {
+			return true, errors.New("alertmanager is part of monitoring, install that: proxkube addon install monitoring")
+		}
+		return true, pi.AlertmanagerPostInstall(cfg)
+	case "flux":
+		// not onboarded to GitOps: it is a GitOps tool itself
+		return true, pi.FluxInstall(cfg)
 	case "mobile":
 		// not onboarded to GitOps: its Secrets and Proxmox user come from the installer
 		return true, pi.MobileInstall(buildPostInstallDeps(), cfg, versionString())

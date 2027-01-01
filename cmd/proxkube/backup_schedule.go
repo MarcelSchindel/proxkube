@@ -11,8 +11,6 @@ import (
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
 
-// BackupKind / BackupStatus are re-exported for any remaining cmd callers.
-type backupKind = bkup.Kind
 type backupStatus = bkup.Status
 
 const (
@@ -43,20 +41,4 @@ func runBackupScheduleCLI(cfg runtimeConfig, args []string) error {
 
 func gatherBackupSchedule(cfg runtimeConfig) ([]backupStatus, error) {
 	return bkup.GatherSchedule(buildBackupDeps(), cfg)
-}
-
-func applyEtcdBackupSchedule(cfg runtimeConfig, schedule string, retention int, onLine func(string)) error {
-	return bkup.ApplyEtcdSchedule(buildBackupDeps(), cfg, schedule, retention, onLine)
-}
-
-func removeEtcdBackupSchedule(cfg runtimeConfig, onLine func(string)) error {
-	return bkup.RemoveEtcdSchedule(buildBackupDeps(), cfg, onLine)
-}
-
-func applyVMBackupSchedule(cfg runtimeConfig, schedule string, retention int, prefix string, onLine func(string)) error {
-	return bkup.ApplyVMSchedule(buildBackupDeps(), cfg, schedule, retention, prefix, onLine)
-}
-
-func removeVMBackupSchedule(cfg runtimeConfig, onLine func(string)) error {
-	return bkup.RemoveVMSchedule(buildBackupDeps(), cfg, onLine)
 }

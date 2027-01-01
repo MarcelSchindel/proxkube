@@ -121,7 +121,7 @@ func (h liveHost) ListQemuVMs(context.Context, string) ([]proxmox.VMStatus, erro
 // the numbers, must not touch anything. It used to delete all of them.
 func TestInstallNeverDeletesWhatWasThereBefore(t *testing.T) {
 	cfg := core.Config{ClusterName: "k", ProxmoxNode: "pve", CPCount: 1, CPVMIDStart: 200, CPIPStart: "10.0.0.1", TemplateVMID: 9000,
-		KubeconfigPath: t.TempDir() + "/kubeconfig"}
+		KubeconfigPath: t.TempDir() + "/kubeconfig", RawEnv: map[string]string{"TEMPLATE_AUTO_CREATE": "false"}}
 	for name, vms := range map[string][]proxmox.VMStatus{
 		"running cluster": {{VMID: 200, Name: "k-cp-1", Status: "running"}},
 		"foreign VM":      {{VMID: 200, Name: "nas", Status: "running"}},

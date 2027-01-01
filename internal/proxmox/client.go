@@ -38,6 +38,8 @@ type Client interface {
 	GetVMDiskSize(ctx context.Context, node string, vmid int, disk string) (string, error)
 	StartVM(ctx context.Context, node string, vmid int) error
 	StopVM(ctx context.Context, node string, vmid int) error
+	// ShutdownVM asks the system in the VM to shut down and waits for it. After timeout it is switched off.
+	ShutdownVM(ctx context.Context, node string, vmid int, timeout time.Duration) error
 	DeleteVM(ctx context.Context, node string, vmid int) error
 	GetVMCurrentStatus(ctx context.Context, node string, vmid int) (VMCurrentStatus, error)
 	GetVMFsInfo(ctx context.Context, node string, vmid int) ([]FsInfoEntry, error)
@@ -67,12 +69,17 @@ type StorageStatus struct {
 	Total   int64  `json:"total,omitempty"`
 	Used    int64  `json:"used,omitempty"`
 	Avail   int64  `json:"avail,omitempty"`
+	Shared  int    `json:"shared,omitempty"`
 }
 
 // NodeStatus is the summary status of a Proxmox cluster node.
 type NodeStatus struct {
-	Node   string `json:"node"`
-	Status string `json:"status"`
+	Node   string  `json:"node"`
+	Status string  `json:"status"`
+	CPU    float64 `json:"cpu,omitempty"` // share in use, 0…1
+	MaxCPU int     `json:"maxcpu,omitempty"`
+	Mem    int64   `json:"mem,omitempty"`
+	MaxMem int64   `json:"maxmem,omitempty"`
 }
 
 // VMCurrentStatus holds live resource-usage metrics for a running VM.
@@ -260,11 +267,11 @@ func (c *client) WaitForTask(ctx context.Context, node, upid string) error {
 		"/api2/json/nodes/" + url.PathEscape(node) +
 		"/tasks/" + url.PathEscape(upid) +
 		"/status"
-	for {
+	for wait := 250 * time.Millisecond; ; wait = min(wait*2, 2*time.Second) {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(2 * time.Second):
+		case <-time.After(wait):
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, taskURL, nil)
 		if err != nil {
@@ -348,11 +355,32 @@ func (c *client) MigrateVM(ctx context.Context, node string, vmid int, targetNod
 }
 
 func (c *client) StartVM(ctx context.Context, node string, vmid int) error {
-	return c.postForm(ctx, fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/status/start", node, vmid), url.Values{}, nil)
+	return c.task(ctx, node, fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/status/start", node, vmid), url.Values{})
 }
 
 func (c *client) StopVM(ctx context.Context, node string, vmid int) error {
-	return c.postForm(ctx, fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/status/stop", node, vmid), url.Values{}, nil)
+	return c.task(ctx, node, fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/status/stop", node, vmid), url.Values{})
+}
+
+func (c *client) ShutdownVM(ctx context.Context, node string, vmid int, timeout time.Duration) error {
+	form := url.Values{"forceStop": {"1"}, "timeout": {strconv.Itoa(int(timeout.Seconds()))}}
+	return c.task(ctx, node, fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/status/shutdown", node, vmid), form)
+}
+
+// task starts something that Proxmox does in the background and waits for its
+// end: a VM that does not start, because the host has too little memory, is
+// only reported there.
+func (c *client) task(ctx context.Context, node, endpoint string, form url.Values) error {
+	var resp struct {
+		Data string `json:"data"` // UPID
+	}
+	if err := c.postForm(ctx, endpoint, form, &resp); err != nil {
+		return err
+	}
+	if strings.TrimSpace(resp.Data) == "" {
+		return nil
+	}
+	return c.WaitForTask(ctx, node, resp.Data)
 }
 
 func (c *client) DeleteVM(ctx context.Context, node string, vmid int) error {

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	upgradepkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/upgrade"
+
 	etcdpkg "github.com/MarcelSchindel/proxkube/internal/lifecycle/etcd"
 	"github.com/MarcelSchindel/proxkube/internal/lifecycle/vmsnap"
 )
@@ -79,32 +81,51 @@ func runEtcdSnapCLI(cfg runtimeConfig, _ string, args []string) error {
 		return nil
 	case "verify":
 		return etcdpkg.VerifySnapshot(cfg, firstPositional(rest), func(l string) { fmt.Println(l) })
+	case "download":
+		name := firstPositional(rest)
+		if len(rest) > 1 && strings.HasPrefix(rest[1], "-") {
+			name = "" // what follows belongs to the flag
+		}
+		return etcdpkg.Download(cfg, name, flagString(rest, "--to"), func(l string) { fmt.Println(l) })
+	case "import":
+		if firstPositional(rest) == "" {
+			return errors.New("usage: proxkube etcd-snap import <file>")
+		}
+		name, err := etcdpkg.Import(cfg, firstPositional(rest), func(l string) { fmt.Println(l) })
+		if err == nil {
+			fmt.Println("✓ It can be restored now: proxkube etcd-snap restore " + name)
+		}
+		return err
 	case "restore":
-		if len(rest) < 2 {
-			return fmt.Errorf("usage: proxkube etcd-snap restore <snapshot-name> [--yes]")
-		}
-		snapName := rest[1]
-		confirmed := false
-		for _, a := range rest[2:] {
-			if a == "--yes" || a == "-y" {
-				confirmed = true
-			}
-		}
-		if !confirmed {
-			fmt.Printf("⚠  About to RESTORE etcd from snapshot %s.\n", snapName)
-			fmt.Println("   This rolls the cluster back. All changes since the snapshot will be lost.")
-			fmt.Print("   Type 'yes' to continue: ")
-			var answer string
-			_, _ = fmt.Scanln(&answer)
-			if strings.TrimSpace(strings.ToLower(answer)) != "yes" {
-				fmt.Println("Aborted.")
-				return nil
-			}
-		}
-		return restoreEtcdSnapshot(cfg, snapName, func(l string) { fmt.Println(l) })
+		return runEtcdRestoreCLI(cfg, rest)
 	default:
-		return fmt.Errorf("unknown etcd-snap subcommand %q — use: create, list [--json], verify [name], delete <name>, restore <name>", sub)
+		return fmt.Errorf("unknown etcd-snap subcommand %q — use: create, list [--json], verify [name], download [name] [--to <file>], import <file>, delete <name>, restore <name>", sub)
 	}
+}
+
+func runEtcdRestoreCLI(cfg runtimeConfig, rest []string) error {
+	if len(rest) < 2 {
+		return fmt.Errorf("usage: proxkube etcd-snap restore <snapshot-name> [--yes]")
+	}
+	snapName := rest[1]
+	confirmed := false
+	for _, a := range rest[2:] {
+		if a == "--yes" || a == "-y" {
+			confirmed = true
+		}
+	}
+	if !confirmed {
+		fmt.Printf("⚠  About to RESTORE etcd from snapshot %s.\n", snapName)
+		fmt.Println("   This rolls the cluster back. All changes since the snapshot will be lost.")
+		fmt.Print("   Type 'yes' to continue: ")
+		var answer string
+		_, _ = fmt.Scanln(&answer)
+		if strings.TrimSpace(strings.ToLower(answer)) != "yes" {
+			fmt.Println("Aborted.")
+			return nil
+		}
+	}
+	return restoreEtcdSnapshot(cfg, snapName, func(l string) { fmt.Println(l) })
 }
 
 func listEtcdSnapshots(cfg runtimeConfig, asJSON bool) error {
@@ -283,6 +304,20 @@ func printVMSnapJSON(data clusterSnapData) error {
 	return nil
 }
 
+// ── os-upgrade ────────────────────────────────────────────────────────────────
+
+func runOSUpgradeCLI(cfg runtimeConfig, _ string, args []string) error {
+	if !hasFlag(args, "--yes") {
+		if !stdinIsTerminal() {
+			return errors.New("--yes is required without a terminal")
+		}
+		if !strings.EqualFold(ask(fmt.Sprintf("Update the system of all nodes of %q, one after the other? Type 'yes': ", cfg.ClusterName)), "yes") {
+			return errors.New("aborted, nothing was changed")
+		}
+	}
+	return upgradepkg.RollingOSUpgrade(cfg, func(l string) { fmt.Println(l) }, printUpgradeEvent)
+}
+
 // ── scale ─────────────────────────────────────────────────────────────────────
 
 func runScaleCLI(cfg runtimeConfig, _ string, args []string) error {
@@ -324,6 +359,20 @@ func runScaleRemove(cfg runtimeConfig, rest []string) error {
 		if w.Name == workerName {
 			return scaleInWorker(cfg, w, hasFlag(rest, "--force"), func(l string) { fmt.Println(l) })
 		}
+	}
+	// a machine that was added with node-join has no VM and any name
+	nodes, err := allNodeInfos(cfg)
+	if err != nil {
+		return err
+	}
+	for _, n := range nodes {
+		if n.Name != workerName {
+			continue
+		}
+		if n.Role != "worker" {
+			return fmt.Errorf("%s is a control plane, only workers can be removed", workerName)
+		}
+		return scaleInWorker(cfg, workerNodeInfo{Name: n.Name, Status: n.Status}, hasFlag(rest, "--force"), func(l string) { fmt.Println(l) })
 	}
 	return fmt.Errorf("worker %q not found", workerName)
 }

@@ -13,6 +13,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
+type statusData = statuspkg.Data
+
 func runStatus(cfg runtimeConfig, asJSON bool) error {
 	if asJSON {
 		// Für die Desktop-App: dieselben Daten wie unten, ohne Textauswertung

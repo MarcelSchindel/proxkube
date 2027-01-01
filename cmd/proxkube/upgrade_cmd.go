@@ -74,14 +74,16 @@ func runUpgradeCLI(cfg runtimeConfig, _ string, args []string) error {
 			return errors.New("aborted, nothing was changed")
 		}
 	}
-	return upgradepkg.RunUpgrade(cfg, target, func(l string) { fmt.Println(l) }, func(ev upgradepkg.Event) {
-		if os.Getenv("PROXKUBE_EVENTS") != "1" {
-			return
-		}
-		if b, err := json.Marshal(ev); err == nil {
-			fmt.Println(installpkg.EventPrefix + string(b))
-		}
-	})
+	return upgradepkg.RunUpgrade(cfg, target, func(l string) { fmt.Println(l) }, printUpgradeEvent)
+}
+
+func printUpgradeEvent(ev upgradepkg.Event) {
+	if os.Getenv("PROXKUBE_EVENTS") != "1" {
+		return
+	}
+	if b, err := json.Marshal(ev); err == nil {
+		fmt.Println(installpkg.EventPrefix + string(b))
+	}
 }
 
 func printUpgradePlan(cfg runtimeConfig, asJSON bool) error {

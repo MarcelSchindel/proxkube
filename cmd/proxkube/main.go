@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/MarcelSchindel/proxkube/internal/addon/values"
 	"github.com/MarcelSchindel/proxkube/internal/core"
@@ -93,14 +94,11 @@ var cmdRegistry = map[string]cmdDef{
 	"vm-snap":           {run: runVMSnapCLI},
 
 	// ── cluster lifecycle ──────────────────────────────────────────────────────
-	"install": {run: func(cfg runtimeConfig, cfgPath string, args []string) error {
-		return runInstallNative(cfg, cfgPath, parseInstallOptions(args))
-	}},
-	"setup": {run: func(cfg runtimeConfig, cfgPath string, args []string) error {
-		return runInstallNative(cfg, cfgPath, parseInstallOptions(args))
-	}}, // alias
-	"destroy": {run: func(cfg runtimeConfig, cfgPath string, _ []string) error { return runDestroy(cfg, cfgPath) }},
-	"scale":   {run: runScaleCLI},
+	"install":    {run: runInstallCLI},
+	"setup":      {run: runInstallCLI}, // alias
+	"destroy":    {run: func(cfg runtimeConfig, cfgPath string, _ []string) error { return runDestroy(cfg, cfgPath) }},
+	"scale":      {run: runScaleCLI},
+	"os-upgrade": {run: runOSUpgradeCLI},
 
 	// ── addon / gitops ─────────────────────────────────────────────────────────
 	"addon":  {run: runAddonCLI},
@@ -144,6 +142,14 @@ func run(args []string) error {
 	}
 
 	command := detectCommand(args)
+	switch asksHelp := slices.Contains(args, "--help") || slices.Contains(args, "-h"); {
+	case command == "help", asksHelp && command != "hetzner": // it has its own
+		printHelp()
+		return nil
+	case command == "version":
+		fmt.Println(versionString())
+		return nil
+	}
 	if command == "" {
 		return runMenuAndDispatch(args)
 	}
@@ -192,37 +198,7 @@ func runMenuAndDispatch(args []string) error {
 		exportKubeconfig(cfg)
 	}
 
-	action, err := runMainMenu(cfg, cfgPath, cfgLoaded)
-	if err != nil {
-		return err
-	}
-
-	if action == "" || action == "exit" {
-		return nil
-	}
-	if !cfgLoaded {
-		return cfgErr
-	}
-	menuActions := map[string]func() error{
-		"install":           func() error { return runInstallNative(cfg, cfgPath, installOptions{}) },
-		"reinstall":         func() error { return runInstallNative(cfg, cfgPath, installOptions{Reinstall: true}) },
-		"destroy":           func() error { return runDestroy(cfg, cfgPath) },
-		"status":            func() error { return runStatus(cfg, false) },
-		"health":            func() error { return runHealth(cfg) },
-		"list":              func() error { return runList(cfg) },
-		"addon":             func() error { return runAddonList(cfg, false) },
-		"gitops":            func() error { return runGitopsStatus(cfg, false) },
-		"logs":              func() error { return runLogs(cfg, "", 100, false) },
-		"security":          func() error { return runSecurityOverview(cfg) },
-		"doctor":            func() error { return runDoctorCLI(cfg) },
-		"cert-rotate":       func() error { return runCertRotationCLI(cfg, false) },
-		"backup-schedule":   func() error { return runBackupScheduleCLI(cfg, []string{"status"}) },
-		"upgrade-preflight": func() error { return runUpgradePreflightCLI(cfg) },
-	}
-	if fn, ok := menuActions[action]; ok {
-		return fn()
-	}
-	return fmt.Errorf("unknown menu action: %s", action)
+	return runMainMenu(cfg, cfgPath, cfgLoaded)
 }
 
 func printHelp() { fmt.Println(helpText) }
@@ -232,17 +208,17 @@ const helpText = `proxkube — Kubernetes cluster manager for Proxmox
 
 Usage:
   proxkube init                  create a config (~/.config/proxkube/proxkube.env)
-  proxkube                       open interactive TUI menu
-  proxkube --config k8s.env      open menu with specific config
+  proxkube                       open the interactive interface
+  proxkube --config k8s.env      open it with a specific config
   proxkube <command> [flags]     run command directly
 
 Cluster Management:
   init         Create a commented config
-  install      Create a new cluster
-  reinstall    Tear down and recreate cluster
+  install      Create a new cluster  (--reinstall deletes the old one first)
   destroy      Delete all cluster VMs
   scale        Add or remove worker nodes  (add <n> | remove <name> [--force] | prune [--dry-run] [--yes])
   upgrade            Kubernetes upgrade, node by node  (--plan [--json] | --to v1.38.0 [--yes])
+  os-upgrade         Newest packages for all nodes, one after the other  [--yes]
   upgrade-preflight  Scan for deprecated APIs, node readiness, kubelet version skew
 
 Monitoring:
@@ -261,7 +237,7 @@ Diagnostics:
   doctor     Pre-flight checks — Proxmox API, template, storage, VMID/IP, DNS
 
 Maintenance:
-  etcd-snap        Manage etcd snapshots  (create | list | verify [name] | delete <name> | restore <name> [--yes])
+  etcd-snap        Manage etcd snapshots  (create | list | verify [name] | download [name] [--to <file>] | import <file> | delete <name> | restore <name> [--yes])
   vm-snap          Manage VM snapshots    (list | create [name])
   cert-rotate      Renew kubeadm certificates on all control planes  [--yes]  (alias: cert-renew)
   backup-schedule  Schedule etcd + VM snapshots via cron  (status | enable-etcd | disable-etcd | enable-vm | disable-vm)
