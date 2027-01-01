@@ -24,6 +24,7 @@ func buildPostInstallDeps() *pi.Deps {
 		StoreTraefikInternalHostname: storeTraefikInternalHostname,
 		WaitForTailnetHostname:       nautik.WaitForTailnetHostname,
 		AddonIngressClass:            addonIngressClass,
+		German:                       func() bool { return chosenLanguage() == "de" },
 		UKPatchCoreDNS:               ukPatchCoreDNS,
 		VMSSh:                        vmSSH,
 		PVESSH:                       pveSSH,

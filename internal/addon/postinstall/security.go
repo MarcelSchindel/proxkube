@@ -231,6 +231,12 @@ except ImportError as e:
     print("  WARN: authentik import failed:", e)
     sys.exit(1)
 
+# earlier versions of proxkube gave the admin a token that was the secret key
+from django.conf import settings
+from authentik.core.models import Token
+if Token.objects.filter(key=settings.SECRET_KEY).delete()[0]:
+    print("  removed: admin token that was the same as the secret key")
+
 flow = Flow.objects.filter(slug="default-provider-authorization-implicit-consent").first()
 if not flow:
     flow = Flow.objects.filter(designation="authorization").first()
@@ -253,6 +259,8 @@ for provider_name, app_name, app_slug, ext_host in services:
             "external_host": ext_host,
         },
     )
+    p.set_oauth_defaults()  # like the API of authentik does, without it no login comes back
+    p.save()
     provider_pks.append(p.pk)
     Application.objects.update_or_create(
         slug=app_slug,
@@ -276,6 +284,18 @@ else:
 `
 }
 
+// withoutAuthentikLog drops what authentik logs while it loads, a hundred lines
+// of JSON around the few that matter.
+func withoutAuthentikLog(out string) string {
+	var keep []string
+	for _, l := range strings.Split(out, "\n") {
+		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "{") && !strings.HasPrefix(t, "###") {
+			keep = append(keep, strings.TrimRight(l, "\r "))
+		}
+	}
+	return strings.Join(keep, "\n")
+}
+
 // authentikRunScript executes the script in the worker pod with up to 3 retries.
 func authentikRunScript(deps *Deps, cfg core.Config, script string) {
 	fmt.Println("  authentik: configuring forward auth providers…")
@@ -284,11 +304,8 @@ func authentikRunScript(deps *Deps, cfg core.Config, script string) {
 		out, stderr, err := deps.ExecInFirstPod(cfg, "authentik",
 			"app.kubernetes.io/component=worker",
 			[]string{"python", "manage.py", "shell", "-c", script}, nil)
-		if out != "" {
-			fmt.Println(out)
-		}
-		if stderr != "" {
-			fmt.Println(stderr)
+		if t := withoutAuthentikLog(out + "\n" + stderr); t != "" {
+			fmt.Println(t)
 		}
 		if err == nil && !strings.Contains(out, "WARN: no authorization flow") {
 			lastErr = nil
@@ -460,7 +477,7 @@ func AuthentikAddRedirectAndGetCreds(cfg core.Config, redirectURI string) (clien
 		"python", "-c", script,
 	)
 	if execErr != nil {
-		return "", "", fmt.Errorf("exec script: %w\n%s", execErr, out)
+		return "", "", fmt.Errorf("exec script: %w\n%s", execErr, withoutAuthentikLog(out))
 	}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
@@ -496,7 +513,7 @@ func AuthentikCreateOIDCApp(cfg core.Config, appName string, redirectURIs []stri
 		"django.setup()",
 		"from authentik.flows.models import Flow",
 		"from authentik.core.models import Application",
-		"from authentik.providers.oauth2.models import OAuth2Provider, ClientTypes, ScopeMapping",
+		"from authentik.providers.oauth2.models import OAuth2Provider, ScopeMapping",
 		"from authentik.crypto.models import CertificateKeyPair",
 		"try:",
 		"  from authentik.providers.oauth2.models import RedirectURI, RedirectURIMatchingMode",
@@ -509,9 +526,11 @@ func AuthentikCreateOIDCApp(cfg core.Config, appName string, redirectURIs []stri
 		"scopes = list(ScopeMapping.objects.filter(scope_name__in=['openid','email','profile']))",
 		"groups_scope = ScopeMapping.objects.filter(managed='goauthentik.io/providers/oauth2/scope-groups').first()",
 		"if groups_scope: scopes.append(groups_scope)",
-		"provider, _ = OAuth2Provider.objects.get_or_create(name='" + appName + "', defaults={'authorization_flow': flow, 'client_type': ClientTypes.CONFIDENTIAL, 'redirect_uris': uris, 'signing_key': cert})",
+		"provider, _ = OAuth2Provider.objects.get_or_create(name='" + appName + "', defaults={'authorization_flow': flow, 'client_type': 'confidential', 'redirect_uris': uris, 'signing_key': cert})",
 		"provider.redirect_uris = uris",
 		"provider.property_mappings.set(scopes)",
+		// since 2026.5 a provider allows nothing by itself, older ones have no such field
+		"if hasattr(provider, 'grant_types'): provider.grant_types = ['authorization_code', 'refresh_token']",
 		"provider.save()",
 		"app, _ = Application.objects.get_or_create(slug='" + appName + "', defaults={'name': '" + displayName + "', 'provider': provider})",
 		"if not app.provider: app.provider = provider; app.save()",
@@ -523,7 +542,7 @@ func AuthentikCreateOIDCApp(cfg core.Config, appName string, redirectURIs []stri
 		"python", "-c", script,
 	)
 	if execErr != nil {
-		return "", "", fmt.Errorf("exec script: %w\n%s", execErr, out)
+		return "", "", fmt.Errorf("exec script: %w\n%s", execErr, withoutAuthentikLog(out))
 	}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)

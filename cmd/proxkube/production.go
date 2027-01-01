@@ -342,12 +342,17 @@ func productionUp(cfg runtimeConfig, cfgPath string) error {
 			failed = append(failed, what)
 		}
 	}
+	unfinished := unfinishedAddons(cfg)
 	for _, a := range enabledAddons(cfg) {
-		if isAddonInstalled(cfg, a) {
+		if isAddonInstalled(cfg, a) && !unfinished[a] {
 			fmt.Println("✓ " + a + " is there already")
 			continue
 		}
-		try("Install "+a, func() error { return runAddonInstall(cfg, a, true) })
+		try("Install "+a, func() error {
+			err := runAddonInstall(cfg, a, true)
+			noteUnfinished(cfg, a, err != nil)
+			return err
+		})
 	}
 	try("Back up the cluster every night", func() error {
 		return runBackupScheduleCLI(cfg, []string{"enable-etcd", "--schedule", "0 3 * * *", "--keep", "14"})

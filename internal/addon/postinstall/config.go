@@ -12,6 +12,7 @@ import (
 
 	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"github.com/MarcelSchindel/proxkube/internal/grafana"
 )
 
 // RandPass returns a random alphanumeric password of length n.
@@ -210,12 +211,15 @@ func monitoringValuesYAML(cfg core.Config) string {
 	// time by grafanaConfigureOIDC and is NOT in the GitOps repo, so ArgoCD
 	// reconciles only what's here without ever seeing the credentials.
 	domain := clusterDomain(cfg)
-	oidcBlock := ""
+	// our own dashboard is the first page, the sidecar stores it there
+	oidcBlock := "  grafana.ini:\n    dashboards:\n      default_home_dashboard_path: " + grafana.HomePath + "\n"
 	if envBool(cfg, "ADDON_AUTHENTIK", false) && domain != "" {
 		grafanaFQDN := "grafana." + domain
 		authBase := "https://auth." + domain + "/application/o"
 		oidcBlock = fmt.Sprintf(`  envFromSecret: grafana-oidc-credentials
   grafana.ini:
+    dashboards:
+      default_home_dashboard_path: %s
     server:
       root_url: "https://%s/"
       domain: "%s"
@@ -234,7 +238,7 @@ func monitoringValuesYAML(cfg core.Config) string {
     users:
       auto_assign_org: true
       auto_assign_org_role: Viewer
-`, grafanaFQDN, grafanaFQDN, authBase, authBase, authBase)
+`, grafana.HomePath, grafanaFQDN, grafanaFQDN, authBase, authBase, authBase)
 	}
 
 	if small {
@@ -571,6 +575,10 @@ func externalDNSSetArgs(cfg core.Config) []string {
 		"--set", "env[0].name=CF_API_TOKEN",
 		"--set", "env[0].valueFrom.secretKeyRef.name=cloudflare-api-token",
 		"--set", "env[0].valueFrom.secretKeyRef.key=cloudflare_api_token",
+		// 0.22 renamed the annotations, without this it ignores the addresses of all
+		// add-ons. As a variable, because older versions do not know the option.
+		"--set", "env[1].name=EXTERNAL_DNS_ANNOTATION_PREFIX",
+		"--set", "env[1].value=external-dns.alpha.kubernetes.io/",
 		"--set", "domainFilters[0]=" + zone,
 		"--set", "policy=sync",
 		"--set", "txtOwnerId=" + clusterName,
@@ -710,7 +718,12 @@ func authentikSetArgs(deps *Deps, cfg core.Config) []string {
 		fmt.Println("  Generated an Authentik admin password – see proxkube secrets (Desktop: Zugänge); set AUTHENTIK_ADMIN_PASSWORD to choose your own.")
 	}
 	dbPass, _ := keep("AUTHENTIK_DB_PASSWORD", "AUTHENTIK_POSTGRESQL__PASSWORD", func() string { return randHex(16) })
-	bootstrapToken := secretKey
+	// never the secret key: authentik would take its own outpost, which signs in
+	// with that key, for the admin, and refuse it the list of protected apps
+	bootstrapToken, _ := keep("AUTHENTIK_BOOTSTRAP_TOKEN", "AUTHENTIK_BOOTSTRAP_TOKEN", func() string { return randHex(32) })
+	if bootstrapToken == secretKey {
+		bootstrapToken = randHex(32)
+	}
 
 	domain := clusterDomain(cfg)
 
@@ -729,13 +742,14 @@ func authentikSetArgs(deps *Deps, cfg core.Config) []string {
 			"--set", "redis.master.persistence.storageClass="+sc,
 		)
 	}
-	if domain != "" {
-		args = append(args,
-			"--set", "authentik.domain=auth."+domain,
-			"--set-json", fmt.Sprintf(`global.env=[{"name":"AUTHENTIK_HOST_BROWSER","value":"https://auth.%s"}]`, domain),
-		)
+	// since 2026.8 authentik wants to know its own address, and does not start without it
+	if domain == "" {
+		return append(args, "--set-json", `global.env=[{"name":"AUTHENTIK_WEB__BASE_URL","value":"http://authentik-server.authentik.svc.cluster.local"}]`)
 	}
-	return args
+	return append(args,
+		"--set", "authentik.domain=auth."+domain,
+		"--set-json", fmt.Sprintf(`global.env=[{"name":"AUTHENTIK_HOST_BROWSER","value":"https://auth.%[1]s"},{"name":"AUTHENTIK_WEB__BASE_URL","value":"https://auth.%[1]s"}]`, domain),
+	)
 }
 
 // ── loki ──────────────────────────────────────────────────────────────────────

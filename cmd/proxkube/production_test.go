@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -194,6 +195,10 @@ func TestJudgeHardening(t *testing.T) {
 	check([]hardenedFacts{{name: "cp-1", cp: true, kv: good}, {name: "worker-1", kv: good}}, 0, hOK)
 	check([]hardenedFacts{{name: "cp-1", cp: true, kv: plain}, {name: "worker-1", kv: good}}, 2, hFail)
 	check([]hardenedFacts{{name: "cp-1", cp: true, err: errors.New("timeout")}}, 0, hWarn)
+	silent := maps.Clone(good)
+	silent["secrets"] = ""
+	check([]hardenedFacts{{name: "cp-1", cp: true, kv: silent}}, 0, hWarn)
+	check([]hardenedFacts{{name: "cp-1", cp: true, kv: silent}, {name: "cp-2", cp: true, kv: plain}}, 2, hFail)
 }
 
 func TestMaintenanceDoesNotEndTheWait(t *testing.T) {
