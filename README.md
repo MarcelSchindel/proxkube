@@ -16,9 +16,9 @@
 ## What is this?
 
 proxkube turns your Proxmox server into a Kubernetes cluster and installs your apps on it, with addresses, certificates, storage and backups.
-You use it as a Windows app, in the terminal or from your iPhone.
+You use it as a Windows app or in the terminal, both can do the same. An iPhone app shows how things are on the way.
 
-- **Does the whole way.** VMs, load balancers, Kubernetes, network and add-ons. After an interruption it continues where it stopped.
+- **Does the whole way.** VMs, load balancers, Kubernetes, network and add-ons. If the installation fails, it removes its new VMs again and you start once more.
 - **Survives a failure.** Spread over several Proxmox hosts, the cluster keeps running when one of them fails, and one button tests that.
 - **Stays yours.** No account and no cloud service in between. proxkube talks to your Proxmox server and nothing else needs to run on it.
 
@@ -36,8 +36,9 @@ You use it as a Windows app, in the terminal or from your iPhone.
 |---|---|---|---|
 | VMs from one template | 29 add-ons, ready connected | Kubernetes upgrade, node by node | Backups with trial restore |
 | 1 or 3 control planes | App catalog: Jellyfin, Immich, Nextcloud … | Add, resize and remove workers | Certificates that renew themselves |
-| Load balancer pair | Your own `docker-compose.yml` | Health check with solutions | Single sign-on with Authentik |
+| Load balancer pair | Your own `docker-compose.yml` | Problems with their solution | Single sign-on with Authentik |
 | Flannel, Calico or Cilium | Your own Helm values | GitOps with Argo CD | Security scan of all images |
+| Raspberry Pi or mini PC as an extra worker | What still fits into the memory | System updates for all nodes | Weekly maintenance by itself |
 
 ## From the server to the app
 
@@ -75,6 +76,9 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
     proxkube addon values traefik        # show or override Helm values
     proxkube etcd-snap create            # back up the cluster state
     proxkube upgrade --plan              # what a Kubernetes upgrade would do
+    proxkube os-upgrade                  # newest system packages, node by node
+    proxkube node drain worker-1         # move all apps away, for work on a node
+    proxkube maintenance on --day 0 --hour 3   # every Sunday: snapshot, tested backup, certificates
     proxkube help                        # all commands
 
 `--config <file>` selects another cluster. All options are explained in [`configs/proxkube.env.example`](configs/proxkube.env.example).
@@ -126,21 +130,22 @@ proxkube sets up rented dedicated servers from the rescue system: Debian 13, Pro
 ## With Claude
 
 Claude on your computer can look after the cluster over the Model Context Protocol: state, logs, backups, apps.
-In the Windows app you choose under "Settings" → "Claude" what it may do.
+In the Windows app or in the terminal you choose under "Settings" → "Claude" what it may do, and get the command to connect it.
 
 | Level | What Claude can do |
 |---|---|
 | Look only | state, checks, logs, backups |
 | Install and back up too | apps, add-ons, backups, more workers |
-| Dangerous actions too | resets, upgrades, failure tests, deletions. You confirm each one in the app |
+| Dangerous actions too | resets, upgrades, failure tests, deletions. You confirm each one |
 
 It gets no passwords, and it cannot order or cancel anything at Hetzner. What Claude reads goes to Anthropic. proxkube hides passwords in it as far as it recognizes them.
-Without the Windows app, `claude mcp add proxkube -- proxkube mcp --config k8s.env` gives Claude read access.
+It acts only while the Windows app or the terminal interface is open.
 
 ## If something does not work
 
-- **"Health" → "Check everything"** in the Windows app, or `proxkube health`, names the cause and the solution.
-- The setup was interrupted: start it again, it continues where it stopped.
+- **"Problems and solutions"** names the cause and what helps: in the Windows app on the overview, in the terminal under "Health".
+- The installation of the cluster failed: start it again, proxkube has removed its new VMs. If the computer went off in the middle, the VMs are still there. Then use `proxkube install --reinstall`, which deletes this cluster and starts over.
+- The setup of a rented server or an upgrade was interrupted: start it again, it continues where it stopped.
 - `proxkube doctor` checks access, storage, addresses and DNS before an installation.
 
 ## What is where?

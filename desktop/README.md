@@ -50,20 +50,20 @@ Die Ausgaben stehen in `%LOCALAPPDATA%\ProxkubeDesktop\jobs\*.log`.
 | Seite | Was sie kann |
 |---|---|
 | **Übersicht** | Nodes mit Auslastung und den Apps darauf, Zahlen zu VMs, Pods und Add-ons, Hetzner-Kosten, Proxmox-Hosts, letzte Aktionen, Probleme mit Lösungsvorschlag |
-| **Cluster** | Installieren und neu aufbauen, Kubernetes-Upgrade Node für Node, Worker hinzufügen und entfernen, VM-Größe, Cluster löschen (mit Eingabe des Namens) |
+| **Cluster** | Installieren und neu aufbauen, Kubernetes-Upgrade Node für Node, Betriebssystem aller Nodes aktualisieren, Nodes leeren und sperren, Worker hinzufügen und entfernen, VM-Größe, Cluster löschen (mit Eingabe des Namens) |
 | **Architektur** | Welche App auf welchem Server läuft, was voneinander abhängt, und jede App im Detail: Adresse → Pods → Daten |
 | **Add-ons** | Alle 29 Add-ons mit Status: installieren, aktualisieren, entfernen, eigene Helm-Werte, öffentlich oder nur im Tailnet, Weboberfläche öffnen |
 | **Apps** | Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home, Mealie … mit Volumes, Login, Adresse und Überwachung. Fertige Pakete und eigene Container aus einem Image oder einer `docker-compose.yml` |
-| **GitOps** | Gitea und Argo CD einrichten, Stand jeder App, Rückkehr zu einem früheren Stand |
+| **GitOps** | Gitea und Argo CD einrichten, Stand jeder App, pausieren, Rückkehr zu einem früheren Stand |
 | **Zugänge** | Adressen, Benutzer und Passwörter aller Apps und Add-ons |
 | **Zustand** | „Alles prüfen“ mit Lösungsvorschlägen, Zertifikate, Speicherplatz, Ausfallsicherheit mit Ausfalltest, Add-on-Updates, Sicherheits-Scan |
-| **Sicherung** | Zeitpläne, Cluster-Zustand (etcd) sichern, testen und zurücksetzen, VM-Snapshots, Wartungsfenster, Velero-Test, Vault |
+| **Sicherung** | Zeitpläne, Cluster-Zustand (etcd) sichern, testen, herunterladen und zurücksetzen, VM-Snapshots, Wartungsfenster, Velero-Test, Vault |
 | **Logs** | Logs eines Add-ons live, mit Filter |
 | **Einrichtung** | Vom leeren Proxmox, von mehreren Hosts oder von gemieteten Hetzner-Servern zum Cluster. **Spielwiese**: ein zweiter kleiner Test-Cluster |
 | **Hetzner** | Laufende Kosten, automatische Kündigung, Bestellungen, Zustand der Server |
 | **Konfiguration** | Alle Einstellungen mit Erklärung, mehrere Cluster, ältere Stände |
 | **Updates** | Neue Versionen der App. proxkube, kubectl und helm kommen mit |
-| **Einstellungen** | Verbindung zu Proxmox, SSH-Schlüssel, Benachrichtigungen, Design und Sprache |
+| **Einstellungen** | Verbindung zu Proxmox, SSH-Schlüssel, Benachrichtigungen, Design und Sprache, Claude, Anmeldung mit Authentik, Nautik, Umzug auf einen anderen PC |
 
 **Strg+K** öffnet die Befehlspalette.
 
