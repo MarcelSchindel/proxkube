@@ -38,6 +38,12 @@ type APIError struct {
 	Path    string
 }
 
+// Maintenance reports whether Robot is down for a while. That says nothing about
+// the servers or the login.
+func (e *APIError) Maintenance() bool {
+	return e.Code == "MAINTENANCE" || e.Status == http.StatusServiceUnavailable
+}
+
 func (e *APIError) Error() string {
 	switch {
 	case e.Status == http.StatusUnauthorized && strings.HasPrefix(e.Path, "/order/"):
@@ -45,6 +51,8 @@ func (e *APIError) Error() string {
 		return "Hetzner does not allow this login to order servers yet – enable ordering in Robot → Settings → Web service and app settings → Ordering. If it is enabled, check user, password and the allowed IP addresses"
 	case e.Status == http.StatusUnauthorized:
 		return "Hetzner Robot rejected the login – check user and password of the web service (not your Hetzner account) and the allowed IP addresses. Do not keep trying: after 3 failed logins Hetzner blocks your IP for 10 minutes"
+	case e.Maintenance():
+		return "Hetzner is doing maintenance on Robot. Your servers keep running, please try again later"
 	case e.Code == "RATE_LIMIT_EXCEEDED":
 		return "Hetzner Robot: too many requests – wait a while and try again"
 	case e.Code == "PRECONDITION_FAILED":

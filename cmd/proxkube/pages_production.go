@@ -23,8 +23,8 @@ var productionParts = []string{
 	"A cluster backup every night and maintenance every Sunday",
 }
 
-var openProduction = report("Production template", "Asking the servers …", func(cfg runtimeConfig, _ string) (reportData, error) {
-	p, err := gatherProduction(cfg, "")
+var openProduction = report("Production template", "Asking the servers …", func(cfg runtimeConfig, path string) (reportData, error) {
+	p, err := gatherProduction(cfg, path, "")
 	if err != nil {
 		return reportData{}, err
 	}

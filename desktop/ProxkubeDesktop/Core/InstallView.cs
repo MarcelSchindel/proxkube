@@ -39,7 +39,7 @@ namespace ProxkubeDesktop.Core
             ("Ensure SSH keypair", "SSH-Schlüssel prüfen", 0),
             ("Ensure host bridge and NAT", "Netzwerk des Hosts prüfen", 0),
             ("Preflight VMID conflicts", "Freie VM-Nummern prüfen", 0),
-            ("Template existence check", "VM-Vorlage bereitstellen", 1),
+            ("Template existence check", "VM-Abbild bereitstellen", 1),
             ("Create VMs from template", "VMs anlegen", 2),
             ("Start VMs", "VMs starten", 2),
             ("Wait for SSH reachability", "Warten, bis die VMs erreichbar sind", 2),
@@ -60,7 +60,7 @@ namespace ProxkubeDesktop.Core
 
         static readonly (string label, string glyph)[] ClusterPhases =
         {
-            ("Vorbereitung", ""), ("Vorlage", ""), ("VMs", ""),
+            ("Vorbereitung", ""), ("VM-Abbild", ""), ("VMs", ""),
             ("Load-Balancer", ""), ("Kubernetes", ""), ("Abschluss", ""), ("Add-ons", "\uEA86"),
         };
 
@@ -522,7 +522,20 @@ namespace ProxkubeDesktop.Core
                     if (_builds.Count > 0) _builds[_appCount++ % _builds.Count].App(IconOf(app));
                     if (_server) _creep = (0.9, 0.99, 240, _creep.from >= 0.9 ? _creep.since : DateTime.Now);
                 }
-                else if (_step > 0) _title.Text = t;
+                else if (_step > 0)
+                {
+                    _title.Text = t;
+                    if (t.StartsWith("Add-ons")) { EnterPhase(6); if (_server) _creep = (0.9, 0.99, 900, DateTime.Now); }
+                }
+                return;
+            }
+
+            // „production up“ installiert alle Add-ons in einem Schritt und kündigt jedes mit „→ Install name“ an
+            if (_phase == _phaseUi.Count - 1 && line.StartsWith("→ Install "))
+            {
+                var addon = line["→ Install ".Length..];
+                _title.Text = (Pk.Catalog().FirstOrDefault(a => a.Name == addon)?.Label ?? addon) + " wird installiert";
+                if (_builds.Count > 0) _builds[_appCount++ % _builds.Count].App(addon);
                 return;
             }
 
@@ -761,8 +774,9 @@ namespace ProxkubeDesktop.Core
         {
             if (line.StartsWith("[pull]") || line.StartsWith("[imgbuild]") || line.StartsWith("[pre-init]")) line = line[(line.IndexOf(']') + 1)..].Trim();
             line = line.TrimStart('-', '›', ' ');
-            if (line.Length == 0 || _done) return;
-            _ticker.Text = line;
+            if (line.Length == 0 || _done || line.StartsWith("Next: proxkube")) return;   // der Ablauf geht von selbst weiter
+            var host = Regex.Match(line, @"^\[(pve\d+)\]\s+(.+)$");
+            _ticker.Text = host.Success ? host.Groups[1].Value + ": " + Lang.FromEngine(host.Groups[2].Value) : Lang.FromEngine(line);
             Animate(_ticker, "Opacity", 0.75, 250, 0.2);
         }
 

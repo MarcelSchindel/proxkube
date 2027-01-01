@@ -54,6 +54,13 @@ namespace ProxkubeDesktop.Core
                     }
                     else
                     {
+                        if (text.Contains("maintenance on Robot"))   // betrifft alle, einmal genügt
+                        {
+                            Children.Clear();
+                            _servers.Clear();
+                            Children.Add(new TextBlock { Text = Error(Remote.FirstLine(text)), Foreground = Res.Warn, TextWrapping = TextWrapping.Wrap });
+                            return;
+                        }
                         s.box.Children.Clear();
                         s.box.Children.Add(new TextBlock { Text = Error(Remote.FirstLine(text) ?? "keine Antwort"), Foreground = Res.Err, TextWrapping = TextWrapping.Wrap });
                     }

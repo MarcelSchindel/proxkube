@@ -108,7 +108,7 @@ Die Apps werden im laufenden Betrieb kopiert. Am Ende wird jede für einige Seku
 Eine Vorlage für einen Cluster, auf den du dich verlassen willst. In der Windows-App steht sie unter Cluster, im Terminal unter Cluster → Vorlage für den produktiven Einsatz:
 
     proxkube production plan     # was sie einstellt und was noch fehlt
-    proxkube production setup    # in die Konfiguration schreiben
+    proxkube production setup    # in die Konfiguration schreiben, mit --domain k8s.example.net für deine eigene Domain
     proxkube production up       # Cluster und alles, was dazugehört, installieren
 
 - **Verschlüsselt**: Passwörter in etcd und in Cluster-Sicherungen sowie der Verkehr zwischen den Nodes.

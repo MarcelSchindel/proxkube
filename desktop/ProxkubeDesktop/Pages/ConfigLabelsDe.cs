@@ -98,7 +98,7 @@ namespace ProxkubeDesktop.Pages
             ["LB_GATEWAY"] = ("Gateway", "Gateway-IP – leer = automatisch"),
             ["KUBECONFIG_LOCAL"] = ("kubeconfig-Pfad", "Wohin die kubeconfig auf diesem PC geladen wird"),
             ["KUBECTL_ON_PROXMOX"] = ("kubectl auf Proxmox", "kubectl nach der Installation auch auf dem Proxmox-Host einrichten"),
-            ["CLOUDFLARE_API_TOKEN"] = ("API-Token", "Nur Zone → DNS → Bearbeiten"),
+            ["CLOUDFLARE_API_TOKEN"] = ("API-Token", "Zwei Rechte: Zone → DNS → Bearbeiten und Zone → Zone → Lesen"),
             ["CLOUDFLARE_EMAIL"] = ("E-Mail", "Konto-E-Mail für Let's-Encrypt-Hinweise"),
             ["CLOUDFLARE_DOMAIN"] = ("Cluster-Domain", "Dienste erscheinen unter <addon>.<domain> (z. B. k8s.example.com)"),
             ["CLOUDFLARE_ZONE"] = ("Stammzone", "Leer lassen, wenn gleich der Cluster-Domain"),

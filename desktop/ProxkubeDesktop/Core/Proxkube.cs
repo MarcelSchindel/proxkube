@@ -250,8 +250,10 @@ namespace ProxkubeDesktop.Core
         /// Läuft der Job schon, wird nur angehängt. stdinText beantwortet Rückfragen (z.B. Clustername bei destroy).
         /// </summary>
         public static Step JobStep(string title, string job, string args, string stdinText = null, string config = null,
-                                   IDictionary<string, string> extraEnv = null) =>
-            new(title, async (log, ct) =>
+                                   IDictionary<string, string> extraEnv = null)
+        {
+            config ??= C.ActiveConfig;   // jetzt festhalten: Der Schritt läuft vielleicht erst, wenn längst ein anderer Cluster aktiv ist
+            return new(title, async (log, ct) =>
             {
                 Directory.CreateDirectory(JobDir);
                 var logFile = Path.Combine(JobDir, job + ".log");
@@ -308,6 +310,7 @@ namespace ProxkubeDesktop.Core
                 if (rest.Trim().Length > 0) { log(rest); last = rest.Trim(); }
                 if (last != "@@EXIT 0") throw new InvalidOperationException("proxkube ist mit einem Fehler beendet worden" + (last.StartsWith("@@EXIT") ? $" ({last.Substring(2)})." : "."));
             });
+        }
 
         /// <summary>Ausgabe eines (laufenden oder beendeten) Jobs anzeigen.</summary>
         public static Step JobAttachStep(string title, string job) =>
@@ -411,6 +414,19 @@ namespace ProxkubeDesktop.Core
                 else lines.Add(line);
             }
             return string.Join("\n", lines);
+        }
+
+        /// <summary>
+        /// Eigene Änderungen (von alt nach neu) auf den Stand der Datei übertragen, den inzwischen jemand anderes geschrieben hat, etwa
+        /// proxkube beim Übernehmen der Vorlage. Was ich nicht angefasst habe, bleibt so, wie es in der Datei steht.
+        /// </summary>
+        public static string MergeEnv(string old, string mine, string disk)
+        {
+            var (o, m) = (ParseEnvText(old), ParseEnvText(mine));
+            var changed = m.Where(kv => !o.TryGetValue(kv.Key, out var v) || v != kv.Value).ToDictionary(kv => kv.Key, kv => kv.Value);
+            var removed = o.Keys.Where(k => !m.ContainsKey(k)).ToHashSet();
+            var lines = disk.Replace("\r\n", "\n").Split('\n').Where(l => !removed.Any(k => l.StartsWith(k + "=")));
+            return SetEnvValues(string.Join("\n", lines), changed);
         }
 
         /// <summary>Cluster-Konfigurationen auf diesem PC.</summary>

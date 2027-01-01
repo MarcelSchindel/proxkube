@@ -6,13 +6,16 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	"github.com/MarcelSchindel/proxkube/internal/install"
 	"github.com/MarcelSchindel/proxkube/internal/proxmox"
 )
 
@@ -219,6 +222,10 @@ func checkTemplate(ctx context.Context, cfg core.Config, client proxmox.Client) 
 			Status: Fail, Bar: -1,
 		})
 		sec.Summary = "missing"
+		if cfg.EnvBool("TEMPLATE_AUTO_CREATE", true) {
+			sec.Items[len(sec.Items)-1] = Item{Label: fmt.Sprintf("template VMID %d", cfg.TemplateVMID), Value: "the installation makes it", Status: Info, Bar: -1}
+			sec.Summary = summarize(sec.Items)
+		}
 		return sec
 	}
 	sec.Items = append(sec.Items, Item{
@@ -279,44 +286,68 @@ func checkStorage(ctx context.Context, cfg core.Config, client proxmox.Client, d
 			Label: "active", Value: "storage is disabled or offline", Status: Fail, Bar: -1,
 		})
 	}
-	needed := estimateClusterBytes(cfg, deps)
-	if match.Avail > 0 {
-		avail := match.Avail
-		pct := -1
-		if match.Total > 0 {
-			pct = int(float64(match.Used) / float64(match.Total) * 100)
+	needed := neededBytes(cfg, deps, match.Shared == 1)
+	for _, node := range slices.Sorted(maps.Keys(needed)) {
+		label := "available"
+		if node != cfg.ProxmoxNode {
+			label = "available on " + node
+			if match = storageOn(apiCtx, client, node, cfg.ProxmoxStorage); match == nil {
+				sec.Items = append(sec.Items, Item{Label: label, Value: fmt.Sprintf("%q not found", cfg.ProxmoxStorage), Status: Fail, Bar: -1})
+				continue
+			}
 		}
-		val := fmt.Sprintf("%s  (needed ≈ %s)", deps.FmtBytes(uint64(avail)), deps.FmtBytes(uint64(needed)))
-		st := OK
-		if avail < needed {
-			st = Fail
-			val += "  — NOT ENOUGH"
-		} else if avail < needed*2 {
-			st = Warn
-			val += "  — tight"
-		}
-		sec.Items = append(sec.Items, Item{Label: "available", Value: val, Status: st, Bar: pct})
-	} else {
-		sec.Items = append(sec.Items, Item{Label: "available", Value: "unknown (storage reports no avail)", Status: Warn, Bar: -1})
+		sec.Items = append(sec.Items, spaceItem(label, *match, needed[node], deps))
 	}
 	sec.Summary = summarize(sec.Items)
 	return sec
 }
 
-func estimateClusterBytes(cfg core.Config, deps Deps) int64 {
-	var total int64
-	if b, err := deps.ParseDiskSizeBytes(cfg.CPDisk); err == nil {
-		total += b * int64(cfg.CPCount)
+func storageOn(ctx context.Context, client proxmox.Client, node, name string) *proxmox.StorageStatus {
+	stores, err := client.ListStorages(ctx, node)
+	if err != nil {
+		return nil
 	}
-	if b, err := deps.ParseDiskSizeBytes(cfg.WorkerDisk); err == nil {
-		total += b * int64(cfg.WorkerCount)
-	}
-	if cfg.LBEnabled {
-		if b, err := deps.ParseDiskSizeBytes(cfg.LBDisk); err == nil {
-			total += b
+	for i := range stores {
+		if stores[i].Storage == name {
+			return &stores[i]
 		}
 	}
-	return total
+	return nil
+}
+
+func spaceItem(label string, s proxmox.StorageStatus, needed int64, deps Deps) Item {
+	if s.Avail <= 0 {
+		return Item{Label: label, Value: "unknown (storage reports no avail)", Status: Warn, Bar: -1}
+	}
+	it := Item{Label: label, Value: fmt.Sprintf("%s  (needed ≈ %s)", deps.FmtBytes(uint64(s.Avail)), deps.FmtBytes(uint64(needed))), Status: OK, Bar: -1}
+	if s.Total > 0 {
+		it.Bar = int(float64(s.Used) / float64(s.Total) * 100)
+	}
+	switch {
+	case s.Avail < needed:
+		it.Status = Fail
+		it.Value += "  — NOT ENOUGH"
+	case s.Avail < needed*5/4:
+		it.Status = Warn
+		it.Value += "  — tight"
+	}
+	return it
+}
+
+// neededBytes is what the VMs need on each server. A shared storage has to hold
+// all of them, it counts for the first one.
+func neededBytes(cfg core.Config, deps Deps, shared bool) map[string]int64 {
+	out := map[string]int64{cfg.ProxmoxNode: 0}
+	for _, p := range install.BuildVMPlan(cfg) {
+		node := p.Node
+		if shared || node == "" {
+			node = cfg.ProxmoxNode
+		}
+		if b, err := deps.ParseDiskSizeBytes(p.Disk); err == nil {
+			out[node] += b
+		}
+	}
+	return out
 }
 
 func checkVMIDCollisions(ctx context.Context, cfg core.Config, client proxmox.Client) Section {
@@ -349,6 +380,9 @@ func checkVMIDCollisions(ctx context.Context, cfg core.Config, client proxmox.Cl
 	}
 	if cfg.LBEnabled {
 		ranges = append(ranges, rng{"load balancer", cfg.LBVMID, 1})
+		if lbs := install.LBPlans(cfg); len(lbs) > 1 {
+			ranges = append(ranges, rng{"second load balancer", lbs[1].VMID, 1})
+		}
 	}
 
 	for _, r := range ranges {
@@ -403,6 +437,9 @@ func checkIPCollisions(ctx context.Context, cfg core.Config) Section {
 		}
 		if strings.TrimSpace(cfg.LBIP) != "" && cfg.LBIP != cfg.LBVIP {
 			targets = append(targets, target{label: "LB host IP", ip: cfg.LBIP})
+		}
+		if lbs := install.LBPlans(cfg); len(lbs) > 1 {
+			targets = append(targets, target{label: "second LB", ip: strings.TrimSpace(lbs[1].IP)})
 		}
 	}
 

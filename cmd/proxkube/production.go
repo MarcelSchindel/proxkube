@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"os"
 	"runtime"
 	"slices"
 	"strconv"
@@ -31,7 +32,8 @@ import (
 
 const productionUsage = `usage:
   proxkube production plan [--json]
-  proxkube production setup [--first-ip <address>]
+  proxkube production setup [--first-ip <address>] [--domain k8s.example.net]
+                            the Cloudflare token for the domain comes from CLOUDFLARE_API_TOKEN
   proxkube production up`
 
 // productionPlan is what the template does with one configuration.
@@ -54,7 +56,7 @@ func runProductionCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 	}
 	switch sub {
 	case "plan":
-		p, err := gatherProduction(cfg, flagString(rest, "--first-ip"))
+		p, err := gatherProduction(cfg, cfgPath, flagString(rest, "--first-ip"))
 		if err != nil {
 			return err
 		}
@@ -66,6 +68,17 @@ func runProductionCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 		printProduction(p)
 		return nil
 	case "setup":
+		if d := flagString(rest, "--domain"); d != "" {
+			token := firstNonEmpty(os.Getenv("CLOUDFLARE_API_TOKEN"), cfg.EnvString("CLOUDFLARE_API_TOKEN"))
+			zones, err := cloudflareZones(context.Background(), token)
+			if err != nil {
+				return err
+			}
+			if cfg, err = writeDomain(cfgPath, strings.ToLower(d), token, zones); err != nil {
+				return err
+			}
+			fmt.Println("✓ The apps get addresses under " + d)
+		}
 		return setupProduction(cfg, cfgPath, flagString(rest, "--first-ip"))
 	case "up":
 		return productionUp(cfg, cfgPath)
@@ -73,7 +86,27 @@ func runProductionCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 	return errors.New(productionUsage)
 }
 
-func gatherProduction(cfg runtimeConfig, first string) (productionPlan, error) {
+// writeDomain saves the domain with the zone it belongs to.
+func writeDomain(path, domain, token string, zones []string) (runtimeConfig, error) {
+	if path == "" {
+		path = core.DefaultConfigPath()
+	}
+	zone := ""
+	for _, z := range zones {
+		if (domain == z || strings.HasSuffix(domain, "."+z)) && len(z) > len(zone) {
+			zone = z
+		}
+	}
+	if zone == "" {
+		return runtimeConfig{}, fmt.Errorf("%s does not belong to a domain this token sees (%s)", domain, strings.Join(zones, ", "))
+	}
+	if err := core.SetConfigValues(path, map[string]string{"CLOUDFLARE_API_TOKEN": token, "CLOUDFLARE_ZONE": zone, "CLOUDFLARE_DOMAIN": domain}); err != nil {
+		return runtimeConfig{}, err
+	}
+	return core.Load(path)
+}
+
+func gatherProduction(cfg runtimeConfig, cfgPath, first string) (productionPlan, error) {
 	d, err := haDiscover(cfg)
 	if err != nil {
 		return productionPlan{}, err
@@ -82,7 +115,19 @@ func gatherProduction(cfg runtimeConfig, first string) (productionPlan, error) {
 	if out, err := pveSSH(cfg, hostsetup.Script); err == nil {
 		f, _ = hostsetup.Parse(out) // only for the suggestion of addresses
 	}
-	return planProduction(cfg, d, f.FreeIP, first), nil
+	return finishedOnly(planProduction(cfg, d, f.FreeIP, first), cfgPath), nil
+}
+
+// finishedOnly corrects the plan while an installation runs or was cut off: its
+// VMs are not a cluster yet, and the next start replaces them.
+func finishedOnly(p productionPlan, cfgPath string) productionPlan {
+	if cfgPath == "" {
+		cfgPath = core.DefaultConfigPath()
+	}
+	if installpkg.ReadState(installerStatePath(cfgPath)).Building != "" {
+		p.Installed = false
+	}
+	return p
 }
 
 // Sizes that are tried for the workers, the first one that fits is taken.
@@ -207,9 +252,13 @@ func printProduction(p productionPlan) {
 }
 
 func setupProduction(cfg runtimeConfig, cfgPath, first string) error {
-	p, err := gatherProduction(cfg, first)
+	p, err := gatherProduction(cfg, cfgPath, first)
 	if err != nil {
 		return err
+	}
+	if p.Installed && p.Saved {
+		fmt.Println("✓ The cluster uses the template already")
+		return nil
 	}
 	printProduction(p)
 	return writeProduction(cfg, cfgPath, p)

@@ -180,7 +180,13 @@ serverTLSBootstrap: true
 // HardenControlPlane puts the files onto a control plane before kubeadm runs
 // there. Only root can read them.
 func HardenControlPlane(deps Deps, cfg core.Config, ip string) error {
-	return hardenControlPlane(cfg, func(cmd string) error { _, err := deps.VMSSSH(cfg, ip, cmd); return err },
+	return hardenControlPlane(cfg, func(cmd string) error {
+		out, err := deps.VMSSSH(cfg, ip, cmd)
+		if err != nil {
+			return fmt.Errorf("%w: %s", err, strings.Join(TailNonEmptyLines(out, 3), " "))
+		}
+		return nil
+	},
 		func(path, text string) error { return deps.WriteRemoteFile(cfg, ip, path, text, "600") })
 }
 
@@ -207,7 +213,8 @@ func hardenControlPlane(cfg core.Config, run func(cmd string) error, write func(
 		if err := write(tmp, text); err != nil {
 			return err
 		}
-		if err := run(fmt.Sprintf("sudo install -m 600 -o root %s %s && rm -f %s", tmp, path, tmp)); err != nil {
+		// the file belongs to root, and in /tmp only the owner may delete
+		if err := run(fmt.Sprintf("sudo install -m 600 -o root %s %s && sudo rm -f %s", tmp, path, tmp)); err != nil {
 			return err
 		}
 	}

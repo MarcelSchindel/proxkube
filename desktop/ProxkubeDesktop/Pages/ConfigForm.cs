@@ -73,7 +73,7 @@ namespace ProxkubeDesktop.Pages
 
         readonly TextBox _search = new() { PlaceholderText = "Einstellung suchen", Margin = new Thickness(12, 12, 12, 6) };
         readonly ListView _nav = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(6, 0, 6, 12) };
-        readonly StackPanel _body = new() { Spacing = 4, Padding = new Thickness(28, 22, 28, 28), MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Stretch };
+        readonly StackPanel _body = new() { Spacing = 4, Padding = new Thickness(28, 22, 28, 28), HorizontalAlignment = HorizontalAlignment.Left };
         readonly ScrollViewer _scroll;
         readonly Dictionary<string, (FrameworkElement control, Action<string> set)> _fields = new();
         readonly Dictionary<Section, Microsoft.UI.Xaml.Shapes.Ellipse> _dots = new();
@@ -108,6 +108,7 @@ namespace ProxkubeDesktop.Pages
                 else Select(_current);   // Überschrift per Tastatur getroffen
             };
             _scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _body };
+            _scroll.SizeChanged += (_, e) => _body.Width = Math.Min(980, e.NewSize.Width);   // mit MaxWidth und Stretch ragte der Inhalt rechts hinaus
 
             var left = new Grid();
             left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -367,6 +368,8 @@ namespace ProxkubeDesktop.Pages
                 head.Children.Add(new HyperlinkButton { Content = Lang.T(s.Title), FontWeight = FontWeights.SemiBold, Padding = new Thickness(0) });
                 ((HyperlinkButton)head.Children[1]).Click += (_, _) => Select(s);
                 _body.Children.Add(head);
+                foreach (var g in fields.Select(x => x.g).Distinct())
+                    if (HelperFor(g.Title) is { } helper) _body.Children.Add(helper);
                 foreach (var (_, f) in fields) _body.Children.Add(Row(f));
             }
             if (_body.Children.Count == 0) _body.Children.Add(Ui.Hint("Nichts gefunden."));
@@ -474,7 +477,7 @@ namespace ProxkubeDesktop.Pages
                 Ui.Btn("Token auf dem Host erstellen", "", (_, _) => CreateProxmoxToken(), true)),
             "CLOUDFLARE" => HelperBar("1. Token bei Cloudflare erstellen (Rechte sind vorausgefüllt: Zone DNS bearbeiten, Zone lesen) und unten bei „API Token“ einfügen. " +
                                       "2. „Token prüfen“ lädt deine Zonen zur Auswahl.",
-                Ui.Btn("Token bei Cloudflare erstellen", "", (_, _) => Tools.OpenUrl(CloudflareTokenUrl)),
+                Ui.Btn("Token bei Cloudflare erstellen", "", (_, _) => Tools.OpenUrl(Cloudflare.TokenUrl)),
                 Ui.Btn("Token prüfen & Zone wählen", "", (_, _) => CheckCloudflare(), true)),
             "TAILSCALE" => HelperBar("1. Unter „Access controls“ die Tags anlegen: \"tag:k8s-operator\": [], \"tag:k8s\": [\"tag:k8s-operator\"]. 2. OAuth-Client mit Schreibrechten für Devices Core und Auth Keys und dem Tag tag:k8s-operator anlegen, Client-ID und Secret hier eintragen.",
                 Ui.Btn("Tags anlegen", "\uE8A7", (_, _) => Tools.OpenUrl("https://login.tailscale.com/admin/acls")),
@@ -489,10 +492,6 @@ namespace ProxkubeDesktop.Pages
             sp.Children.Add(Ui.Row(buttons));
             return sp;
         }
-
-        const string CloudflareTokenUrl =
-            "https://dash.cloudflare.com/profile/api-tokens?name=proxkube" +
-            "&permissionGroupKeys=%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D";
 
         async void FetchFromHost()
         {
@@ -564,18 +563,13 @@ namespace ProxkubeDesktop.Pages
             if (token.Length == 0) { AppState.Toast("Erst den Cloudflare-Token bei „API Token“ einfügen.", InfoBarSeverity.Warning); return; }
             try
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                var verify = JsonDocument.Parse(await http.GetStringAsync("https://api.cloudflare.com/client/v4/user/tokens/verify"));
-                if (!verify.RootElement.GetProperty("success").GetBoolean()) throw new InvalidOperationException("Token ungültig");
-                var zonesDoc = JsonDocument.Parse(await http.GetStringAsync("https://api.cloudflare.com/client/v4/zones?per_page=50"));
-                var zones = zonesDoc.RootElement.GetProperty("result").EnumerateArray().Select(z => z.GetProperty("name").GetString()).ToList();
+                var zones = await Cloudflare.Zones(token);
                 if (zones.Count == 0) { AppState.Toast("Token gültig, aber er sieht keine Zone – beim Erstellen „Zone Resources“ auf deine Domain setzen.", InfoBarSeverity.Warning); return; }
 
-                var zoneBox = new ComboBox { Header = "Zone (Domain bei Cloudflare)", Width = 320 };
+                var zoneBox = new ComboBox { Header = "Zone (Domain bei Cloudflare)", Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
                 foreach (var z in zones) zoneBox.Items.Add(z);
                 zoneBox.SelectedItem = zones.Contains(Get("CLOUDFLARE_ZONE")) ? Get("CLOUDFLARE_ZONE") : zones[0];
-                var domainBox = new TextBox { Header = "Cluster-Domain (Add-ons unter <name>.<domain>)", Width = 320 };
+                var domainBox = new TextBox { Header = "Domain für die Apps", Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
                 void Suggest() => domainBox.Text = Get("CLOUDFLARE_DOMAIN").Length > 0 ? Get("CLOUDFLARE_DOMAIN") : "k8s." + zoneBox.SelectedItem;
                 zoneBox.SelectionChanged += (_, _) => { if (Get("CLOUDFLARE_DOMAIN").Length == 0) domainBox.Text = "k8s." + zoneBox.SelectedItem; };
                 Suggest();
@@ -583,7 +577,7 @@ namespace ProxkubeDesktop.Pages
                 {
                     RequestedTheme = Res.Theme,
                     Title = "Cloudflare-Token ist gültig ✓",
-                    Content = new StackPanel { Spacing = 12, Children = { zoneBox, domainBox, Ui.Hint("Beispiel: Zone schindel.xyz, Cluster-Domain k8s.schindel.xyz → Headlamp unter headlamp.k8s.schindel.xyz") } },
+                    Content = new StackPanel { Spacing = 12, Children = { zoneBox, domainBox, Ui.Hint("Beispiel: Mit k8s.example.com bekommt Headlamp die Adresse headlamp.k8s.example.com.") } },
                     PrimaryButtonText = "Übernehmen",
                     CloseButtonText = "Abbrechen",
                     DefaultButton = ContentDialogButton.Primary,

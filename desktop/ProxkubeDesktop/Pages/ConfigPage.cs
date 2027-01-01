@@ -135,6 +135,7 @@ namespace ProxkubeDesktop.Pages
             Fill();
             var fresh = _loadedPath == null && AppState.Cfg.HasConfig;
             if (fresh) Load(AppState.Cfg.ActiveConfig);
+            else if (!Dirty) Reload();
             else if (ConfigForm.Pending != null && _loadedPath != null) ShowText(false);
             UpdateState();
         }
@@ -226,6 +227,29 @@ namespace ProxkubeDesktop.Pages
             AppState.Toast("Version übernommen – mit „Speichern“ festschreiben (der jetzige Stand bleibt als Version erhalten).", InfoBarSeverity.Informational);
         }
 
+        /// <summary>Die Datei neu lesen, wenn proxkube sie inzwischen geändert hat (Vorlage, Sicherung, Server-Einrichtung) oder sie weg ist.</summary>
+        void Reload()
+        {
+            if (_loadedPath == null) return;
+            try
+            {
+                if (!File.Exists(_loadedPath))
+                {
+                    _loadedPath = null;
+                    _editor.Text = _loadedText = "";
+                    Fill();
+                    if (AppState.Cfg.HasConfig) Load(AppState.Cfg.ActiveConfig);
+                    return;
+                }
+                var disk = Norm(EnvFile.Read(_loadedPath));
+                if (disk == _loadedText) return;
+                _loadedText = disk;
+                _editor.Text = disk;
+                if (_form.Visibility == Visibility.Visible) _form.Refresh();
+            }
+            catch (Exception ex) { AppState.Toast("Laden fehlgeschlagen: " + ex.Message, InfoBarSeverity.Error); }
+        }
+
         async void Load(string path)
         {
             if (string.Equals(path, _loadedPath, StringComparison.OrdinalIgnoreCase)) return;
@@ -253,10 +277,20 @@ namespace ProxkubeDesktop.Pages
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_loadedPath)!);
+                var disk = File.Exists(_loadedPath) ? Norm(EnvFile.Read(_loadedPath)) : _loadedText;
+                if (disk != _loadedText)   // proxkube hat inzwischen geschrieben: nur die eigenen Änderungen übertragen
+                {
+                    text = Norm(Pk.MergeEnv(_loadedText, text, disk));
+                    if (!text.EndsWith("\n")) text += "\n";
+                }
                 ConfigHistory.Backup(_loadedPath);
                 EnvFile.Write(_loadedPath, text);
                 _loadedText = text;
-                if (Norm(_editor.Text) != text) _editor.Text = text;   // nur die ergänzte Schlusszeile
+                if (Norm(_editor.Text) != text)   // ergänzte Schlusszeile oder fremde Änderungen
+                {
+                    _editor.Text = text;
+                    if (_form.Visibility == Visibility.Visible) _form.Refresh();
+                }
                 AppState.AddHistory("Konfiguration gespeichert: " + Path.GetFileName(_loadedPath), true);
                 AppState.Toast("Gespeichert.", InfoBarSeverity.Success);
                 if (string.Equals(_loadedPath, AppState.Cfg.ActiveConfig, StringComparison.OrdinalIgnoreCase)) AppState.RefreshSnapshot();
@@ -265,8 +299,10 @@ namespace ProxkubeDesktop.Pages
             UpdateState();
         }
 
-        void UseAsActive()
+        async void UseAsActive()
         {
+            if (AppState.Main.Busy && !await Ui.Confirm(XamlRoot, "Cluster wechseln?",
+                    "Es läuft gerade noch eine Aktion. Sie bleibt bei ihrem Cluster, die Anzeige wechselt aber zum neuen.", "Wechseln")) return;
             if (_loadedPath == null || !File.Exists(_loadedPath)) { AppState.Toast("Erst speichern.", InfoBarSeverity.Warning); return; }
             AppState.Cfg.ActiveConfig = _loadedPath;
             AppState.SaveConfig();

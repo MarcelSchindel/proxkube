@@ -162,7 +162,7 @@ var configGroups = []cfgGroup{
 	{
 		Title: "CLOUDFLARE",
 		Fields: []cfgFieldDef{
-			{Key: "CLOUDFLARE_API_TOKEN", Type: cfgPassword, Label: "API Token", Desc: "Zone → DNS → Edit permissions only"},
+			{Key: "CLOUDFLARE_API_TOKEN", Type: cfgPassword, Label: "API Token", Desc: "Two permissions: Zone → DNS → Edit and Zone → Zone → Read"},
 			{Key: "CLOUDFLARE_EMAIL", Type: cfgString, Label: "Email", Desc: "Account email for Let's Encrypt notifications"},
 			{Key: "CLOUDFLARE_DOMAIN", Type: cfgString, Label: "Cluster domain", Desc: "Services at <addon>.<domain> (e.g. k8s.example.com)"},
 			{Key: "CLOUDFLARE_ZONE", Type: cfgString, Label: "Root zone", Desc: "Root zone — leave empty if same as CLOUDFLARE_DOMAIN"},
