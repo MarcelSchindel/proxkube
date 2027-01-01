@@ -98,6 +98,7 @@ var configGroups = []cfgGroup{
 			{Key: "CALICO_BPF", Type: cfgSelect, Label: "Calico eBPF dataplane", Desc: "Enable eBPF dataplane (replaces kube-proxy, requires kernel ≥5.3)", Options: []string{"false", "true"}},
 			{Key: "FLANNEL_VERSION", Type: cfgString, Label: "Flannel version", Desc: "Pin Flannel version — empty = latest stable"},
 			{Key: "CILIUM_KUBE_PROXY_REPLACEMENT", Type: cfgSelect, Label: "Cilium kube-proxy replacement", Desc: "Replace kube-proxy with Cilium eBPF (requires kernel ≥5.3)", Options: []string{"false", "true"}},
+			{Key: "CILIUM_ENCRYPTION", Type: cfgSelect, Label: "Encrypt pod traffic", Desc: "Traffic between the nodes goes through WireGuard (Cilium only, decided at the installation)", Options: []string{"false", "true"}},
 			{Key: "CILIUM_HUBBLE", Type: cfgSelect, Label: "Cilium Hubble", Desc: "Enable Hubble relay + UI at install time", Options: []string{"false", "true"}},
 		},
 	},
@@ -391,6 +392,8 @@ var configGroups = []cfgGroup{
 	{
 		Title: "SECURITY BASELINE",
 		Fields: []cfgFieldDef{
+			{Key: "SECURITY_PROFILE", Type: cfgSelect, Label: "Profile", Desc: "hardened = Secrets encrypted in etcd, audit log, Pod Security everywhere, strict SSH and kernel settings. Decided at the installation", Options: []string{"standard", "hardened"}},
+			{Key: "SECRETS_ENCRYPTION_KEY", Type: cfgPassword, Label: "Key for the Secrets", Desc: "Created by the template. Never change it for a running cluster, and keep a copy: a cluster backup needs it"},
 			{Key: "NETWORK_POLICIES_ENABLED", Type: cfgBool, Label: "Default-deny NetworkPolicies", Desc: "Apply default-deny-ingress + DNS/same-ns/traefik/prom allow policies per app namespace (default: true)"},
 			{Key: "NETWORK_POLICIES_STRICT_EGRESS", Type: cfgBool, Label: "Strict egress (advanced)", Desc: "Also deny egress by default — requires per-app egress rules, may break pulls/APIs"},
 			{Key: "KYVERNO_RESTRICT_PRIVILEGED_NS", Type: cfgBool, Label: "Restrict privileged namespaces", Desc: "Kyverno audits any new PSA=privileged namespace outside the known allowlist"},

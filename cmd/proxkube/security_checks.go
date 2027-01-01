@@ -70,6 +70,10 @@ func gatherSecurityData(cfg runtimeConfig) (securityData, error) {
 	d.sections = append(d.sections, sec)
 	gaps += g
 
+	sec, g = secHardeningSection(cfg)
+	d.sections = append(d.sections, sec)
+	gaps += g
+
 	sec, g = secPSASection(ctx, client)
 	d.sections = append(d.sections, sec)
 	gaps += g

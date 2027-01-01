@@ -880,7 +880,10 @@ done
 		return err
 	}
 	r.StepEvent(fmt.Sprintf("  - configuring HAProxy on %s", lbIP))
-	return configureLBServices(deps, r, cfg, lbIP, lbVIP, primary, peers)
+	if err := configureLBServices(deps, r, cfg, lbIP, lbVIP, primary, peers); err != nil || !Hardened(cfg) {
+		return err
+	}
+	return vmSSHStep(deps, r, cfg, lb, "harden the system", HardenNodeScript)
 }
 
 // vmSSHStep runs a labelled bash script on a VM and streams failure output.
@@ -961,6 +964,12 @@ else
 fi
 `, codename, k8sMinor, k8sMinor, k8sMinorPrev, k8sMinorPrev)); err != nil {
 		return err
+	}
+
+	if Hardened(cfg) {
+		if err := vmSSHStep(deps, r, cfg, p, "harden the system", HardenNodeScript); err != nil {
+			return err
+		}
 	}
 
 	if err := vmSSHStep(deps, r, cfg, p, "enable services", `

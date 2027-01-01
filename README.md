@@ -103,6 +103,22 @@ The apps are copied while they run. At the end each is stopped for some seconds,
 > [!IMPORTANT]
 > Without the password nobody can read the backup, you neither. It is in the configuration on your computer. Keep a copy somewhere else, such as in a password manager.
 
+## Production template
+
+One template for a cluster you want to rely on. In the Windows app it is under Cluster, in the terminal under Cluster → Production template:
+
+    proxkube production plan     # what it would set, and what is still missing
+    proxkube production setup    # write it into the configuration
+    proxkube production up       # install the cluster and everything that belongs to it
+
+- **Encrypted**: Secrets in etcd and in cluster backups, and the traffic between the nodes.
+- **Strict**: audit log, Pod Security in every namespace, separated apps, SSH only with a key, kernel settings, security updates by themselves.
+- **Watched**: Kyverno, Falco, Prometheus and Grafana. With a domain also certificates and single sign-on.
+- **Backed up**: the cluster every night, and maintenance every Sunday. For the data of the apps you choose a target.
+- **Highly available** with three Proxmox hosts or more.
+
+It is for a new cluster, because encryption and network are decided at the installation. `proxkube security` looks on the nodes whether the protection really works. What it does not cover is in [SECURITY.md](SECURITY.md).
+
 ## High availability
 
 ![Setup of three servers in the Windows app](docs/images/setup.jpg)

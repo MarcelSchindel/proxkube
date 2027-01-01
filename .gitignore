@@ -12,6 +12,7 @@
 *.test
 *.out
 /dist/
+/real-servers-*/
 .claude/
 
 # proxkube Desktop (Windows-App)

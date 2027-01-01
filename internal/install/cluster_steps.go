@@ -8,9 +8,11 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -64,30 +66,13 @@ func StepInitControlPlane(deps Deps) func(context.Context, core.Config, proxmox.
 				sanSet[ip] = struct{}{}
 			}
 		}
-		certSANsBlock := ""
-		if len(sanSet) > 0 {
-			var sb strings.Builder
-			sb.WriteString("apiServer:\n  certSANs:\n")
-			for san := range sanSet {
-				sb.WriteString("  - " + san + "\n")
-			}
-			certSANsBlock = sb.String()
+		if Hardened(cfg) {
+			r.StepEvent("  - hardened: encryption of Secrets, audit log and Pod Security for the API server")
 		}
-
-		kubeadmCfg := fmt.Sprintf(`apiVersion: kubeadm.k8s.io/v1beta4
-kind: ClusterConfiguration
-kubernetesVersion: v%s
-clusterName: %s
-controlPlaneEndpoint: %s:6443
-%snetworking:
-  podSubnet: %s
-  serviceSubnet: %s
-  dnsDomain: %s
----
-apiVersion: kubelet.config.k8s.io/v1beta1
-kind: KubeletConfiguration
-serverTLSBootstrap: true
-`, k8sVersion, cfg.ClusterName, api, certSANsBlock, cfg.PodCIDR, cfg.ServiceCIDR, cfg.DNSDomain)
+		if err := HardenControlPlane(deps, cfg, cp1); err != nil {
+			return fmt.Errorf("harden cp1: %w", err)
+		}
+		kubeadmCfg := kubeadmConfig(cfg, k8sVersion, api, slices.Sorted(maps.Keys(sanSet)))
 		r.StepEvent(fmt.Sprintf("  - writing kubeadm config on cp1 (%s)", cp1))
 		if err := deps.WriteRemoteFile(cfg, cp1, "/tmp/kubeadm-config.yaml", kubeadmCfg, "600"); err != nil {
 			return err
@@ -198,6 +183,9 @@ func installCNICilium(deps Deps, r Reporter, cfg core.Config, cp1 string) error 
 	}
 	if deps.EnvBool(cfg, "CILIUM_HUBBLE", false) {
 		extraFlags += " --set hubble.enabled=true --set hubble.relay.enabled=true --set hubble.ui.enabled=true"
+	}
+	if deps.EnvBool(cfg, "CILIUM_ENCRYPTION", false) {
+		extraFlags += " --set encryption.enabled=true --set encryption.type=wireguard"
 	}
 	flagLabel := ""
 	if extraFlags != "" {
@@ -374,6 +362,9 @@ func StepJoinControlPlanes(deps Deps) func(context.Context, core.Config, proxmox
 		for i := 1; i < cfg.CPCount; i++ {
 			ip := core.IncrementIPv4(cfg.CPIPStart, i)
 			name := cluster.VMNameCP(cfg.ClusterName, i+1)
+			if err := HardenControlPlane(deps, cfg, ip); err != nil {
+				return fmt.Errorf("harden %s: %w", name, err)
+			}
 			if err := joinOneControlPlane(deps, r, cfg, name, ip, fullJoin); err != nil {
 				return err
 			}
