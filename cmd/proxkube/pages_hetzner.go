@@ -144,6 +144,13 @@ func cancelForm(c hetzner.Cost) openFunc {
 		})
 }
 
+// What follows when Proxmox runs on the servers. The template and the domain have
+// to be in the configuration before the cluster is installed.
+const (
+	thenInstall  = "install the cluster"
+	thenTemplate = "stop, for the template"
+)
+
 var openHetznerSetup = setupForm("", "")
 
 func setupForm(number, ip string) openFunc {
@@ -165,7 +172,8 @@ func setupForm(number, ip string) openFunc {
 	}
 	return form("Rented servers become a cluster", "One server, or 3 to 8 at one place", "proxkube installs Debian and Proxmox and then Kubernetes. EVERYTHING on the servers is deleted. Enter their addresses too: this protects you from choosing a wrong one. It takes about an hour.", "Set up",
 		[]field{{label: "Server numbers", note: "from Robot, separated by spaces", value: number, need: true, check: numbers}, {label: "Their addresses", note: "in the same order", value: "", need: true, check: ips},
-			{label: "Name of the cluster", value: "homelab", need: true, check: nodeName}}, func(v []string) tea.Cmd {
+			{label: "Name of the cluster", value: "homelab", need: true, check: nodeName},
+			{label: "After the servers", value: thenInstall, options: []string{thenInstall, thenTemplate}}}, func(v []string) tea.Cmd {
 			n, a := splitList(v[0]), splitList(v[1])
 			if len(n) != len(a) {
 				return func() tea.Msg { return toastMsg{text: "Please enter one address for each server", bad: true} }
@@ -174,8 +182,16 @@ func setupForm(number, ip string) openFunc {
 			if len(n) > 1 {
 				flag = "--servers"
 			}
-			return openJob(jobSpec{title: "Set up " + v[2], args: []string{"hetzner", "setup", flag, strings.Join(n, ","), "--name", v[2], "--confirm", strings.Join(a, ","), "--install"}, danger: true, word: v[2],
-				ask: "Everything on " + strings.Join(a, ", ") + " is deleted.", done: "Next: Apps"})
+			args := []string{"hetzner", "setup", flag, strings.Join(n, ","), "--name", v[2], "--confirm", strings.Join(a, ",")}
+			if len(n) > 1 {
+				args = append(args, "--replicated-storage") // or the data of an app is gone with its server
+			}
+			next := "Next: enter the domain, then Cluster → Production template"
+			if v[3] == thenInstall {
+				args, next = append(args, "--install"), "Next: Apps"
+			}
+			return openJob(jobSpec{title: "Set up " + v[2], args: args, reload: true, danger: true, word: v[2],
+				ask: "Everything on " + strings.Join(a, ", ") + " is deleted.", done: next})
 		})
 }
 

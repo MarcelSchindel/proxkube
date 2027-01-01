@@ -69,6 +69,13 @@ func TestProductionPlan(t *testing.T) {
 			t.Errorf("%d servers: %+v", n, p)
 		}
 	}
+	planned := cfg
+	planned.CPCount, planned.WorkerCount, planned.LBEnabled = 3, 3, true
+	p = planProduction(planned, servers(3, 32), suggest, "")
+	if !p.HA || p.Addresses != 0 || get(p, "CP_IP_START") != "" || get(p, "ADDON_LONGHORN") != "true" || get(p, "LONGHORN_REPLICA_COUNT") != "3" || get(p, "ADDON_LOCAL_PATH") != "false" {
+		t.Errorf("rented servers keep their addresses and get copies of the data: %+v", p)
+	}
+
 	online := cfg
 	online.RawEnv = map[string]string{"CLOUDFLARE_API_TOKEN": "x", "CLOUDFLARE_ZONE": "example.net", "CLOUDFLARE_DOMAIN": "k8s-test.example.net"}
 	p = planProduction(online, servers(3, 32), suggest, "")
