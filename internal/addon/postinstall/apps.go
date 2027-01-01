@@ -8,9 +8,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
 	"github.com/MarcelSchindel/proxkube/internal/observability/health"
@@ -579,7 +581,7 @@ func AddonInternURL(addon string) string {
 	case "loki":
 		return "http://loki.monitoring.svc.cluster.local:3100/ready"
 	case "authentik":
-		return "http://authentik-server.authentik.svc.cluster.local:9000"
+		return "http://authentik-server.authentik.svc.cluster.local:80/-/health/live/"
 	case "vaultwarden":
 		return "http://vaultwarden.vaultwarden.svc.cluster.local:80"
 	case "hubble-ui":
@@ -618,9 +620,13 @@ func HomepagePostInstall(deps *Deps, cfg core.Config) error {
 		return nil
 	}
 	patch := `{"data":{"services.yaml":` + jsonQuote(servicesYAML) + `}}`
-	if _, err := kubectlRun(cfg, "patch", "configmap", "homepage", "-n", "homepage",
-		"--type=merge", "--patch", patch); err != nil {
+	out, err := kubectlRun(cfg, "patch", "configmap", "homepage", "-n", "homepage",
+		"--type=merge", "--patch", patch)
+	if err != nil {
 		fmt.Printf("  homepage: warn: services.yaml patch: %v\n", err)
+		return nil
+	}
+	if strings.Contains(out, "(no change)") {
 		return nil
 	}
 	if _, err := kubectlRun(cfg, "rollout", "restart",
@@ -629,6 +635,16 @@ func HomepagePostInstall(deps *Deps, cfg core.Config) error {
 	}
 	fmt.Printf("  homepage: ✓ dashboard ready at https://home.%s\n", domain)
 	return nil
+}
+
+// HomepageRefresh brings the tiles up to date after an add-on came or went.
+func HomepageRefresh(deps *Deps, cfg core.Config) {
+	if out, err := kubectlRun(cfg, "get", "deploy", "homepage", "-n", "homepage", "-o", "name", "--ignore-not-found"); err != nil || strings.TrimSpace(out) == "" {
+		return
+	}
+	if err := HomepagePostInstall(deps, cfg); err != nil {
+		fmt.Printf("  homepage: warn: %v\n", err)
+	}
 }
 
 // HomepageEnsureProxmoxPlaceholderSecret creates the homepage-proxmox Secret
@@ -679,6 +695,7 @@ func homepagePersistProxmoxToken(cfg core.Config) {
 func buildHomepageServicesYAML(deps *Deps, cfg core.Config, domain string) string {
 	type svc = homepageSvc
 	groups := map[string][]svc{}
+	there := installedAddons(deps, cfg)
 
 	// addK8s registers a tile for an installed addon. namespace + app or
 	// podSelector enable Homepage's kubernetes integration to render pod
@@ -688,7 +705,7 @@ func buildHomepageServicesYAML(deps *Deps, cfg core.Config, domain string) strin
 	// by the chart's actual labels (legacy `app=…`, multi-label combos
 	// like name+component, etc.). Pass app="" when supplying podSelector.
 	addK8s := func(group, name, sub, desc, icon, namespace, app, podSelector string) {
-		if !envBool(cfg, "ADDON_"+strings.ReplaceAll(strings.ToUpper(name), "-", "_"), false) {
+		if !there(name) {
 			return
 		}
 		fqdn := sub + "." + domain
@@ -735,6 +752,20 @@ func buildHomepageServicesYAML(deps *Deps, cfg core.Config, domain string) strin
 	return renderHomepageGroups(groups)
 }
 
+// installedAddons tells what is in the cluster. Without an answer from there,
+// what the configuration asks for counts.
+func installedAddons(deps *Deps, cfg core.Config) func(string) bool {
+	rows, err := deps.FetchAddonStatus(cfg)
+	if err != nil {
+		return func(name string) bool {
+			return envBool(cfg, "ADDON_"+strings.ReplaceAll(strings.ToUpper(name), "-", "_"), false)
+		}
+	}
+	return func(name string) bool {
+		return slices.ContainsFunc(rows, func(r addonpkg.Row) bool { return r.Name == name && r.Status == "installed" })
+	}
+}
+
 type homepageSvc struct{ Name, URL, Desc, Icon, Widget, Namespace, App, PodSelector string }
 
 // homepageProxmoxTile renders the Proxmox tile when API credentials + host
@@ -752,13 +783,14 @@ func homepageProxmoxTile(cfg core.Config) (homepageSvc, bool) {
 		pmNode = "pve"
 	}
 	pmURL := "https://" + pmHost + ":8006"
-	return homepageSvc{
-		Name: "Proxmox", URL: pmURL,
-		Desc: "Hetzner host · " + pmNode, Icon: "proxmox.png",
-		Widget: fmt.Sprintf(
-			"          type: proxmox\n          url: %s\n          username: %s\n          password: \"{{HOMEPAGE_VAR_PROXMOX_PASS}}\"\n          node: %s",
-			pmURL, pmTokenID, pmNode),
-	}, true
+	widget := fmt.Sprintf("          type: proxmox\n          url: %s\n          username: %s\n          password: \"{{HOMEPAGE_VAR_PROXMOX_PASS}}\"", pmURL, pmTokenID)
+	desc := pmNode
+	if nodes := strings.FieldsFunc(cfg.ProxmoxNodes, func(r rune) bool { return r == ',' || r == ' ' }); len(nodes) > 1 {
+		desc = strings.Join(nodes, " · ") // without a node the numbers are those of all servers
+	} else {
+		widget += "\n          node: " + pmNode
+	}
+	return homepageSvc{Name: "Proxmox", URL: pmURL, Desc: desc, Icon: "proxmox.png", Widget: widget}, true
 }
 
 // renderHomepageGroups writes the groups in a stable order as services.yaml.

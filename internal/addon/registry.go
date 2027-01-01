@@ -169,7 +169,7 @@ var Registry = []Def{
 		Namespace:        "authentik",
 		PodSecurity:      "baseline",
 		DomainPrefix:     "auth",
-		InternURL:        "http://authentik-server.authentik.svc.cluster.local:9000",
+		InternURL:        "http://authentik-server.authentik.svc.cluster.local:80/-/health/live/",
 		HealthLabel:      "Authentik",
 		HealthCategory:   "Security",
 		Exposable:        true,

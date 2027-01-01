@@ -35,6 +35,9 @@ func runAddonInstall(cfg runtimeConfig, addonName string, hasAddon bool) error {
 	if slices.Contains(addonsWithData, addonName) {
 		syncBackupApps(cfg)
 	}
+	if hasAddon && addonName != "homepage" {
+		pi.HomepageRefresh(buildPostInstallDeps(), cfg)
+	}
 	if hasAddon && addonName != "uptime-kuma" && uptimeKumaInstalled(cfg) {
 		// new addon → give it a monitor in Uptime Kuma (existing ones are kept)
 		if err := pi.UptimeKumaSyncMonitors(buildPostInstallDeps(), cfg); err != nil {

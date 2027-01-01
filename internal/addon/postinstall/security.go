@@ -135,7 +135,7 @@ func authentikConfigureForwardAuth(deps *Deps, cfg core.Config) error {
 		return nil
 	}
 
-	script := authentikForwardAuthScript(domain, envBool(cfg, "ADDON_MOBILE", false) && MobileUsesDomain(cfg))
+	script := authentikForwardAuthScript(domain, envBool(cfg, "ADDON_MOBILE", false) && MobileUsesDomain(cfg), isAddonInstalled(deps, cfg, "hubble-ui"))
 	authentikRunScript(deps, cfg, script)
 	return nil
 }
@@ -211,12 +211,22 @@ else:
 	return nil
 }
 
+// appIcon is the picture of an app in authentik, from the collection that
+// Homepage uses too.
+func appIcon(name string) string {
+	return "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + name + ".png"
+}
+
 // authentikForwardAuthScript returns the Django management-shell script for the given domain.
-func authentikForwardAuthScript(domain string, mobile bool) string {
+func authentikForwardAuthScript(domain string, mobile, hubble bool) string {
+	hideHubble := "True"
+	if hubble {
+		hideHubble = "False"
+	}
 	mobileApp := ""
 	if mobile {
 		mobileApp = `
-    ("mobile-forward-auth",    "proxkube Mobile",  "proxkube-mobile", "https://` + mobileDomainPrefix + `" + domain),`
+    ("mobile-forward-auth",    "proxkube Mobile",  "proxkube-mobile", "https://` + mobileDomainPrefix + `" + domain, "fa://fa-mobile", False),`
 	}
 	return `
 import sys
@@ -245,12 +255,12 @@ if not flow:
     sys.exit(1)
 
 services = [
-    ("longhorn-forward-auth",  "Longhorn Storage", "longhorn",  "https://longhorn."  + domain),
-    ("hubble-ui-forward-auth", "Hubble UI",        "hubble-ui", "https://hubble."    + domain),` + mobileApp + `
+    ("longhorn-forward-auth",  "Longhorn Storage", "longhorn",  "https://longhorn."  + domain, "` + appIcon("longhorn") + `", False),
+    ("hubble-ui-forward-auth", "Hubble UI",        "hubble-ui", "https://hubble."    + domain, "` + appIcon("cilium") + `", ` + hideHubble + `),` + mobileApp + `
 ]
 
 provider_pks = []
-for provider_name, app_name, app_slug, ext_host in services:
+for provider_name, app_name, app_slug, ext_host, icon, hide in services:
     p, created = ProxyProvider.objects.update_or_create(
         name=provider_name,
         defaults={
@@ -262,10 +272,17 @@ for provider_name, app_name, app_slug, ext_host in services:
     p.set_oauth_defaults()  # like the API of authentik does, without it no login comes back
     p.save()
     provider_pks.append(p.pk)
-    Application.objects.update_or_create(
+    app, _ = Application.objects.update_or_create(
         slug=app_slug,
         defaults={"name": app_name, "provider": p},
     )
+    if hasattr(app, "meta_hide"):
+        app.meta_hide = hide  # no tile for what is not installed
+    if not app.meta_icon:
+        app.meta_icon = icon
+    app.save()
+    if hide:
+        continue
     verb = "created" if created else "updated"
     print(f"  {verb}: {app_name} -> {ext_host}")
 
@@ -534,6 +551,7 @@ func AuthentikCreateOIDCApp(cfg core.Config, appName string, redirectURIs []stri
 		"provider.save()",
 		"app, _ = Application.objects.get_or_create(slug='" + appName + "', defaults={'name': '" + displayName + "', 'provider': provider})",
 		"if not app.provider: app.provider = provider; app.save()",
+		"if not app.meta_icon: app.meta_icon = '" + appIcon(strings.Replace(appName, "argocd", "argo-cd", 1)) + "'; app.save()",
 		"print(json.dumps({'client_id': provider.client_id, 'client_secret': str(provider.client_secret)}))",
 	}, "\n")
 
