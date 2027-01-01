@@ -32,3 +32,21 @@ func TestUpgradeBringsNeededValues(t *testing.T) {
 		}
 	}
 }
+
+// The start page gets its new look with an upgrade, not only when it is new.
+func TestUpgradeRenewsTheStartPage(t *testing.T) {
+	cfg, _ := demoCluster(t)
+	cfg.RawEnv["CLOUDFLARE_DOMAIN"], cfg.RawEnv["CLOUDFLARE_API_TOKEN"] = "k8s.example.com", "x"
+	got, err := upgradeValues(cfg, "homepage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"settingsString:", "home.k8s.example.com", "cert-manager.io/cluster-issuer: null", "tls: []"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("no %q in\n%s", w, got)
+		}
+	}
+	if strings.Contains(got, "cardBlur") {
+		t.Error("still blurred")
+	}
+}
