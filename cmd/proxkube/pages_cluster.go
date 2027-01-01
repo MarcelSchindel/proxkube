@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -114,24 +115,17 @@ var openNodes = browse("Nodes", "Looking for the nodes …", func(cfg runtimeCon
 })
 
 func nodeActions(n nodeMaintenanceInfo, ready bool) []rowAction {
-	kubectl := func(title, ask string, args ...string) func() tea.Cmd {
+	node := func(title, ask, action string) func() tea.Cmd {
 		return func() tea.Cmd {
-			return open("job", func(cfg runtimeConfig, path string) (screen, tea.Cmd) {
-				return job(jobSpec{title: title, ask: ask, fn: func(say func(string)) error {
-					out, err := kubectlRun(cfg, args...)
-					say(out)
-					return err
-				}})(cfg, path)
-			})
+			return openJob(jobSpec{title: title, ask: ask, args: []string{"node", action, n.Name}})
 		}
 	}
 	var out []rowAction
 	if n.Cordoned {
-		out = append(out, rowAction{label: "Open for new apps", note: "uncordon", do: kubectl("Open "+n.Name, "", "uncordon", n.Name)})
+		out = append(out, rowAction{label: "Open for new apps", note: "uncordon", do: node("Open "+n.Name, "", "uncordon")})
 	} else {
-		out = append(out, rowAction{label: "Close for new apps", note: "cordon, running ones stay", do: kubectl("Close "+n.Name, "", "cordon", n.Name)},
-			rowAction{label: "Move all apps away", note: "drain, for work on the node", do: kubectl("Empty "+n.Name, "All apps move from "+n.Name+" to other nodes, and no new ones start there until you open it again.",
-				"drain", n.Name, "--ignore-daemonsets", "--delete-emptydir-data", "--timeout=10m")})
+		out = append(out, rowAction{label: "Close for new apps", note: "cordon, running ones stay", do: node("Close "+n.Name, "", "cordon")},
+			rowAction{label: "Move all apps away", note: "drain, for work on the node", do: node("Empty "+n.Name, "All apps move from "+n.Name+" to other nodes, and no new ones start there until you open it again.", "drain")})
 	}
 	if n.Role == "worker" {
 		spec := jobSpec{title: "Remove " + n.Name, args: []string{"scale", "remove", n.Name}, word: n.Name, danger: true, snap: "remove",
@@ -248,11 +242,6 @@ func openOSUpdate(cfg runtimeConfig, path string) (screen, tea.Cmd) {
 		ask: "All nodes get the newest packages of their operating system, one after the other, the workers first. A node that needs a restart is emptied before. The next one follows only when it is back and all data has all its copies."})(cfg, path)
 }
 
-func openMaintenance(cfg runtimeConfig, path string) (screen, tea.Cmd) {
-	return job(jobSpec{title: "Maintenance", args: []string{"etcd-snap", "create"}, more: [][]string{{"etcd-snap", "verify"}}, snap: "maintenance", done: "Next: Health → Updates",
-		ask: "proxkube makes a backup of the cluster and proves that it can be restored. Nothing else changes. To have it done automatically: Backups → Back up automatically."})(cfg, path)
-}
-
 // ── look ──────────────────────────────────────────────────────────────────────
 
 var openDiagram = report("Picture of the cluster", "Looking at the cluster …", func(cfg runtimeConfig, _ string) (reportData, error) {
@@ -261,7 +250,7 @@ var openDiagram = report("Picture of the cluster", "Looking at the cluster …",
 		return reportData{}, err
 	}
 	ov := gatherOverview(cfg)
-	return reportData{sub: plural(len(ov.servers), "server") + " · " + plural(len(d.Nodes), "node") + " · Kubernetes " + d.K8sVersion, draw: func(w int) []string {
+	r := reportData{sub: plural(len(ov.servers), "server") + " · " + plural(len(d.Nodes), "node") + " · Kubernetes " + d.K8sVersion, draw: func(w int) []string {
 		var out []string
 		if len(ov.servers) > 0 {
 			out = append(out, ui.Rack(w, ov.servers), "")
@@ -283,8 +272,28 @@ var openDiagram = report("Picture of the cluster", "Looking at the cluster …",
 		out = append(out, ui.Card(w, "What runs in it", strings.Join(lines, "\n")))
 		tls := fmt.Sprintf("%d of %d with a certificate", d.TLSIngressCount, d.IngressCount)
 		return append(out, "", ui.Tiles(w, true, ui.Tile{Label: "Pods", Value: strconv.Itoa(d.TotalPods)}, ui.Tile{Label: "Addresses", Value: tls}, ui.Tile{Label: "Volumes", Value: fmt.Sprintf("%d · %.0f GB", d.PVCCount, d.PVCTotalGiB)}))
-	}}, nil
+	}}
+	r.keys = []rowAction{{key: "s", label: "save as a picture", do: func() tea.Cmd { return open("save-picture", pictureForm(cfg.ClusterName, r.draw)) }}}
+	return r, nil
 })
+
+// pictureForm writes what a page shows into an SVG file.
+func pictureForm(name string, draw func(w int) []string) openFunc {
+	return form("Save as a picture", "", "Every browser shows the file. It contains the names of your servers and apps.", "Save",
+		[]field{{label: "File", value: name + ".svg", need: true}}, func(v []string) tea.Cmd {
+			return openJob(jobSpec{title: "Save as a picture", fn: func(say func(string)) error {
+				file := core.ExpandHome(v[0])
+				if fileExists(file) {
+					return fmt.Errorf("%s already exists", file)
+				}
+				if err := os.WriteFile(file, []byte(ui.SVG(strings.Join(draw(120), "\n"), 120)), 0o600); err != nil {
+					return err
+				}
+				say("✓ " + file)
+				return nil
+			}})
+		})
+}
 
 func nodeCards(nodes []diagramNodeInfo, clusterName string, w int) string {
 	cols := max(min(w/28, 3), 1)
@@ -501,10 +510,26 @@ func haCards(r ha.Report, w int) []string {
 	return out
 }
 
-func openHATest(cfg runtimeConfig, path string) (screen, tea.Cmd) {
-	return job(jobSpec{title: "Act out all failures", args: []string{"ha", "test", "--all", "--yes"}, danger: true, word: cfg.ClusterName,
-		ask: "VMs are switched off hard, like in a power cut: one load balancer, one control plane, one worker, and then everything on each server. They are started again right after that. Apps are gone for a moment. Do it only when nobody needs them. Plan 20 to 40 minutes."})(cfg, path)
-}
+var openHATest = browse("Act out failures", "Asking the servers …", func(cfg runtimeConfig, _ string) (browserData, error) {
+	r, err := haStatusLive(cfg)
+	if err != nil {
+		return browserData{}, err
+	}
+	d := browserData{sub: "Proves that the cluster survives", columns: []ui.Column{{Title: "What fails"}, {Title: "Then"}},
+		notice: "VMs are switched off hard, like in a power cut, and started again right after that. Apps are gone for a moment. Do it only when nobody needs them."}
+	test := func(title, ask string, args ...string) []rowAction {
+		return []rowAction{{label: "act it out", danger: true, do: func() tea.Cmd {
+			return openJob(jobSpec{title: title, args: append([]string{"ha", "test"}, args...), danger: true, word: cfg.ClusterName, ask: ask + " They are started again right after that."})
+		}}}
+	}
+	d.rows = []browserRow{{cells: []string{ui.C(ui.White, "Everything, one after the other"), "20 to 40 minutes"},
+		actions: test("Act out all failures", "One load balancer, one control plane, one worker and then all VMs on each server are switched off hard, one after the other.", "--all", "--yes")}}
+	for _, i := range r.Impacts {
+		then := map[string]string{"ok": ui.C(ui.Green, "everything should go on"), "degraded": ui.C(ui.Amber, "it goes on, with less"), "down": ui.C(ui.Red, "the cluster stops")}[i.Verdict]
+		d.rows = append(d.rows, browserRow{cells: []string{"Server " + i.Host, then}, actions: test("Failure of "+i.Host, "All VMs of the cluster on "+i.Host+" are switched off hard.", "--node", i.Host)})
+	}
+	return d, nil
+})
 
 // ── several clusters ──────────────────────────────────────────────────────────
 

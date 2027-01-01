@@ -175,7 +175,7 @@ namespace ProxkubeDesktop.Core
             return list;
         }
 
-        static List<string> Argv(string args, string config = null)
+        public static List<string> Argv(string args, string config = null)
         {
             var a = new List<string> { "--config", config ?? C.ActiveConfig };
             a.AddRange(Split(args));
@@ -194,22 +194,7 @@ namespace ProxkubeDesktop.Core
         public static (int code, string output) RunQuick(string args, int timeoutMs = 120000, bool withConfig = true, string config = null,
                                                           IDictionary<string, string> extraEnv = null)
         {
-            var psi = new System.Diagnostics.ProcessStartInfo(Exe)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-                StandardOutputEncoding = System.Text.Encoding.UTF8,
-                StandardErrorEncoding = System.Text.Encoding.UTF8,
-            };
-            foreach (var a in withConfig ? Argv(args, config) : Split(args)) psi.ArgumentList.Add(a);
-            var env = new Dictionary<string, string>();
-            ApplyEnv(env);
-            if (extraEnv != null) foreach (var kv in extraEnv) env[kv.Key] = kv.Value;
-            foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
-            using var p = System.Diagnostics.Process.Start(psi);
+            using var p = StartQuiet(withConfig ? Argv(args, config) : Split(args), extraEnv);
             p.StandardInput.Close();
             var o = p.StandardOutput.ReadToEndAsync();
             var e = p.StandardError.ReadToEndAsync();
@@ -220,6 +205,27 @@ namespace ProxkubeDesktop.Core
             }
             p.WaitForExit();
             return (p.ExitCode, (o.Result + e.Result).Replace("\r\n", "\n"));
+        }
+
+        /// <summary>proxkube ohne Fenster starten, mit umgeleiteter Ein- und Ausgabe.</summary>
+        public static System.Diagnostics.Process StartQuiet(IEnumerable<string> argv, IDictionary<string, string> extraEnv = null)
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(Exe)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                RedirectStandardInput = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8,
+            };
+            foreach (var a in argv) psi.ArgumentList.Add(a);
+            var env = new Dictionary<string, string>();
+            ApplyEnv(env);
+            if (extraEnv != null) foreach (var kv in extraEnv) env[kv.Key] = kv.Value;
+            foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
+            return System.Diagnostics.Process.Start(psi);
         }
 
         static string CmdQuote(string a) =>

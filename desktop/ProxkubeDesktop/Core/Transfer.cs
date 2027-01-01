@@ -41,6 +41,10 @@ namespace ProxkubeDesktop.Core
                             zip.CreateEntryFromFile(f, $"clusters/{Path.GetFileName(d)}/{Path.GetFileName(f)}");
                 if (File.Exists(c.ActiveConfig) && !Path.GetDirectoryName(c.ActiveConfig)!.Equals(Config.ClustersDir, StringComparison.OrdinalIgnoreCase))
                     Text(zip, "clusters/" + Path.GetFileName(c.ActiveConfig), EnvFile.Read(c.ActiveConfig));
+                // Zugang zu den Clustern (kubeconfig), sonst müsste er dort erst wieder geholt werden
+                if (Directory.Exists(Config.ClustersDir))
+                    foreach (var f in Directory.GetFiles(Config.ClustersDir, "*.env"))
+                        if (File.Exists(WebUi.KubeconfigPath(f))) zip.CreateEntryFromFile(WebUi.KubeconfigPath(f), "kube/" + Path.GetFileNameWithoutExtension(f));
                 if (c.HasKey)
                 {
                     zip.CreateEntryFromFile(c.Key, "ssh/id_proxkube");
@@ -99,6 +103,8 @@ namespace ProxkubeDesktop.Core
                 zip.GetEntry("ssh/id_proxkube.pub")?.ExtractToFile(dest + ".pub", true);
                 c.Key = dest;
             }
+            foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("clusters/") && e.Name.EndsWith(".env")))
+                Adapt(zip, Path.Combine(Config.ClustersDir, Path.GetFileName(e.Name)), key != null ? c.Key : null);
             string S(string k, string def) => s[k] is JsonValue v && v.TryGetValue<string>(out var x) ? x : def;
             bool B(string k, bool def) => s[k] is JsonValue v && v.TryGetValue<bool>(out var x) ? x : def;
             int I(string k, int def) => s[k] is JsonValue v && v.TryGetValue<int>(out var x) ? x : def;
@@ -117,6 +123,26 @@ namespace ProxkubeDesktop.Core
             c.SetupDone = c.Ready;
             AppState.SaveConfig();
             return $"{clusters} Cluster-Konfiguration(en){(values > 0 ? $", {values} Add-on-Werte" : "")}{(key != null ? ", SSH-Schlüssel" : "")} und Einstellungen übernommen.";
+        }
+
+        /// <summary>Der Schlüssel liegt hier woanders, und der Zugang zum Cluster kommt mit. Ein vorhandener wird nie ersetzt.</summary>
+        static void Adapt(ZipArchive zip, string config, string key)
+        {
+            var text = EnvFile.Read(config);
+            var env = Pk.ParseEnvText(text);
+            var old = env.GetValueOrDefault("PROXMOX_SSH_KEY", "");
+            if (key != null && !File.Exists(old))
+                EnvFile.Write(config, Pk.SetEnvValues(text, new Dictionary<string, string> { ["PROXMOX_SSH_KEY"] = key, ["TEMPLATE_SSH_KEY_FILE"] = key + ".pub" }));
+            var entry = zip.GetEntry("kube/" + Path.GetFileNameWithoutExtension(config));
+            if (entry == null) return;
+            try
+            {
+                var kube = WebUi.KubeconfigPath(config);
+                if (File.Exists(kube)) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(kube)!);
+                entry.ExtractToFile(kube);
+            }
+            catch (Exception ex) { App.Log("Import kubeconfig", ex); }   // zum Beispiel ein Pfad, den es nur auf Linux gibt
         }
 
         static byte[] Encrypt(byte[] plain, string password)

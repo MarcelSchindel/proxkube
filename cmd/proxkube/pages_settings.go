@@ -1,11 +1,8 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -89,35 +86,6 @@ var openMobile = report("iPhone app", "Looking for its address …", func(cfg ru
 	}}, nil
 })
 
-var openClaude = report("Claude looks after the cluster", "", func(_ runtimeConfig, path string) (reportData, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return reportData{}, err
-	}
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	}
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-	cmd := "claude mcp add proxkube -- " + quote(exe) + " mcp --config " + quote(path)
-	conf, err := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"proxkube": map[string]any{"command": exe, "args": []string{"mcp", "--config", path}}}}, "", "  ")
-	if err != nil {
-		return reportData{}, err
-	}
-	return reportData{sub: "Ask it how the cluster is doing", plain: true, keys: []rowAction{{key: "c", label: "copy for Claude Code", do: func() tea.Cmd { return copyText("Command", cmd) }}, {key: "d", label: "copy for Claude Desktop", do: func() tea.Cmd { return copyText("Settings", string(conf)) }}},
-		draw: func(w int) []string {
-			out := ui.Wrap("Claude can then look at nodes, apps, logs and checks, and explain what is wrong. It only reads: it cannot change anything from here, and passwords are left out.", w)
-			out = append(out, "", ui.B(ui.White, "Claude Code"), ui.C(ui.Dim, "Run this once in a terminal:"))
-			for _, l := range ui.Wrap(cmd, w) {
-				out = append(out, ui.C(ui.Soft, l))
-			}
-			out = append(out, "", ui.B(ui.White, "Claude Desktop"), ui.C(ui.Dim, "Put this into claude_desktop_config.json:"))
-			for _, l := range strings.Split(string(conf), "\n") {
-				out = append(out, ui.C(ui.Soft, ui.Cut(l, w)))
-			}
-			return out
-		}}, nil
-})
-
 // ── login for kubectl ─────────────────────────────────────────────────────────
 
 var openOIDC = report("Log in to Kubernetes with Authentik", "Looking for Authentik …", func(cfg runtimeConfig, _ string) (reportData, error) {
@@ -149,23 +117,11 @@ func oidcForm(pre oidcPrereqResult) openFunc {
 			}
 			return ""
 		}}, {label: "Client ID", value: pre.SuggestedClientID, need: true, check: notFlag}}, func(v []string) tea.Cmd {
-			return open("job", func(cfg runtimeConfig, path string) (screen, tea.Cmd) {
-				return job(jobSpec{title: "Set up the login", ask: "All control planes get the new setting, one after the other.", fn: func(say func(string)) error {
-					id, secret := v[2], ""
-					if v[0] == where[0] {
-						var err error
-						if id, secret, err = createAuthentikOIDCProvider(cfg, say); err != nil {
-							// going on would point Kubernetes at an application that does not exist
-							return fmt.Errorf("authentik: %w (nothing was changed in Kubernetes)", err)
-						}
-						say("✓ Client ID: " + id)
-						if secret != "" {
-							say("  Client secret, shown only now: " + secret)
-						}
-					}
-					return configureKubeAPIServerOIDC(cfg, v[1], id, secret, say)
-				}})(cfg, path)
-			})
+			args := []string{"oidc", "setup", "--issuer", v[1]}
+			if v[0] != where[0] {
+				args = append(args, "--client-id", v[2])
+			}
+			return openJob(jobSpec{title: "Set up the login", args: args, private: true, ask: "All control planes get the new setting, one after the other."})
 		})
 }
 

@@ -45,7 +45,7 @@ import (
 // TestMain lets this binary play kubectl, ssh and helm for the demo.
 func TestMain(m *testing.M) {
 	switch filepath.Base(os.Args[0]) {
-	case "kubectl", "ssh", "helm", "trivy":
+	case "kubectl", "ssh", "helm", "trivy", "crontab":
 		os.Exit(demoTool(filepath.Base(os.Args[0]), strings.Join(os.Args[1:], " ")))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--config" { // a page runs proxkube itself
@@ -220,7 +220,7 @@ func demoObjects() map[string][]runtime.Object {
 		add("secrets", helmSecret(d.HelmRelease, d.HelmNamespace, chart, v))
 	}
 	pods := o["pods"]
-	bad := demoPod("immich", "immich-machine-learning-6b8f-t4x9z", "homelab-worker-2", nil, 26*time.Minute)
+	bad := demoPod("immich", "immich-machine-learning-6b8f-t4x9z", "homelab-worker-2", map[string]string{"app.kubernetes.io/name": "immich-machine-learning"}, 26*time.Minute)
 	bad.Status.Phase, bad.Status.ContainerStatuses[0].Ready = corev1.PodPending, false
 	bad.Status.ContainerStatuses[0].RestartCount = 4
 	bad.Status.ContainerStatuses[0].State = corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "Back-off pulling image: too many requests, the limit of the registry was reached"}}
@@ -388,6 +388,8 @@ func demoTool(tool, args string) int {
 			}
 		}
 	case tool == "helm":
+	case tool == "crontab":
+		return demoCrontab(args)
 	case tool == "trivy":
 		js(map[string]any{"Results": []any{map[string]any{"Vulnerabilities": []any{map[string]string{"VulnerabilityID": "CVE-2026-1234", "PkgName": "libssl3", "InstalledVersion": "3.0.1", "FixedVersion": "3.0.2", "Severity": "HIGH", "Title": "Out of bounds read"}}}}})
 	case tool == "kubectl":
@@ -427,6 +429,25 @@ func demoTool(tool, args string) int {
 		js(map[string]string{"full-tokenid": "root@pam!proxkube-homelab2", "value": "demo-secret"})
 	case has("echo node="):
 		fmt.Print("node=pve1\nmemtotal=33554432\nmemavail=22020096\ncores=8\nbridge=192.168.1.11/24\ngateway=192.168.1.1\nstorage=local-lvm,lvmthin,620000000\nvm=100,nas,running,4096\nproxmox=yes\n")
+	}
+	return 0
+}
+
+// demoCrontab keeps the table in the home of the demo.
+func demoCrontab(args string) int {
+	file := filepath.Join(os.Getenv("HOME"), "crontab")
+	if args == "-l" {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "no crontab for you")
+			return 1
+		}
+		fmt.Print(string(b))
+		return 0
+	}
+	b, _ := io.ReadAll(os.Stdin)
+	if os.WriteFile(file, b, 0o600) != nil {
+		return 1
 	}
 	return 0
 }
@@ -521,13 +542,14 @@ func demoCluster(t testing.TB) (runtimeConfig, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{"kubectl", "ssh", "helm", "trivy"} {
+	for _, n := range []string{"kubectl", "ssh", "helm", "trivy", "crontab"} {
 		if err := os.Symlink(self, filepath.Join(bin, n)); err != nil && !os.IsExist(err) {
 			t.Skip("no symlinks here:", err)
 		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("HOME", dir)
+	t.Chdir(dir) // some pages write files where you are
 	kube := filepath.Join(dir, "kubeconfig")
 	write := func(p, s string) {
 		if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
@@ -551,10 +573,13 @@ func demoCluster(t testing.TB) (runtimeConfig, string) {
 
 // demoEngine prints what proxkube would, with its events.
 func demoEngine(args string) int {
+	if args == "sleep" {
+		time.Sleep(time.Minute)
+	}
 	for _, l := range demoOutput(args) {
 		fmt.Println(l)
 	}
-	if strings.HasPrefix(args, "etcd-snap verify") && os.Getenv("DEMO_FAIL") != "" {
+	if (strings.HasPrefix(args, "etcd-snap verify") || args == "maintenance") && os.Getenv("DEMO_FAIL") != "" {
 		fmt.Fprintln(os.Stderr, "proxkube: snapshot status: the file is damaged")
 		return 1
 	}
@@ -584,6 +609,12 @@ func demoOutput(args string) []string {
 			}
 			say("  ✓ %s (%ds)", name, 8+i*7)
 		}
+	case args == "maintenance" || args == "maintenance --updates":
+		for _, l := range []string{"→ Snapshot of all VMs", "✓ 8 of 8 VMs", "→ Back up the cluster", "✓ etcd-snap-20260514-0300.db, 24.3 MB, on 3 control planes", "→ Test the backup", "✓ it can be restored", "✓ Maintenance finished"} {
+			say("%s", l)
+		}
+	case strings.HasPrefix(args, "maintenance on"):
+		say("✓ every Sunday at 03:00\n  This computer must be on at that time.")
 	case strings.HasPrefix(args, "ha test"):
 		l := [][2]string{{"lb", "homelab-lb-1"}, {"cp", "homelab-cp-2"}, {"worker", "homelab-worker-1"}, {"host", "pve1"}, {"host", "pve2"}, {"host", "pve3"}}
 		for i, x := range l {

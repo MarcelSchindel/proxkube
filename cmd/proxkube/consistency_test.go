@@ -64,6 +64,7 @@ func TestEveryCommandIsInHelpAndCompletion(t *testing.T) {
 // The pages run proxkube itself: every command they use must exist.
 func TestPagesRunKnownCommands(t *testing.T) {
 	files, _ := filepath.Glob("pages_*.go")
+	files = slices.DeleteFunc(files, func(f string) bool { return strings.HasSuffix(f, "_test.go") })
 	n := 0
 	for _, f := range files {
 		code, err := os.ReadFile(f)

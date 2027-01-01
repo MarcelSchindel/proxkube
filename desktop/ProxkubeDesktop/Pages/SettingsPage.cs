@@ -61,6 +61,14 @@ namespace ProxkubeDesktop.Pages
                     Ui.Btn("In Claude Desktop eintragen", "\uE710", (_, _) => AddToClaude()),
                     Ui.Btn("Befehl für Claude Code kopieren", "\uE8C8", (_, _) => { Copy(McpBridge.ClaudeCodeCommand); AppState.Toast("Befehl kopiert. Füge ihn in ein Terminal ein.", InfoBarSeverity.Success); }))));
 
+            Add(Ui.Card("Mit Authentik bei Kubernetes anmelden",
+                "Dann benutzt jeder kubectl mit dem eigenen Konto statt mit einem gemeinsamen Zugang. Dein jetziger Zugang funktioniert weiter.",
+                Act("Einrichten …", "\uE77B", SetupOidc)));
+
+            Add(Ui.Card("Nautik",
+                "Eine Kubernetes-App für iPhone und Mac von einem anderen Entwickler. Sie bekommt vollen Zugriff auf den Cluster. Zum Nachsehen und Neustarten genügt proxkube Mobile.",
+                Act("Verbinden …", "\uED14", () => NautikLink.Show(XamlRoot))));
+
             Add(Ui.Card("Dateien", null,
                 Ui.Hint("Einstellungen und Schlüssel: " + Config.Dir),
                 Ui.Row(
@@ -77,6 +85,44 @@ namespace ProxkubeDesktop.Pages
                 Ui.Row(
                     Ui.Btn("Exportieren …", "\uEDE1", (_, _) => ExportSettings()),
                     Ui.Btn("Importieren …", "\uE8B5", (_, _) => ImportSettings()))));
+        }
+
+        async void SetupOidc()
+        {
+            var (exit, text) = await Task.Run(() => Pk.RunQuick("oidc status --json", 60000));
+            string issuer = "", clientId = "kubernetes";
+            var authentik = false;
+            try
+            {
+                var start = text.IndexOf('{');
+                if (exit != 0 || start < 0) throw new InvalidOperationException(HetznerApi.Error(Remote.FirstLine(text) ?? "keine Antwort"));
+                using var doc = System.Text.Json.JsonDocument.Parse(text[start..]);
+                (issuer, clientId, authentik) = (HetznerApi.S(doc.RootElement, "issuer"), HetznerApi.S(doc.RootElement, "clientId"), HetznerApi.B(doc.RootElement, "authentik"));
+            }
+            catch (Exception ex) { AppState.Toast("Authentik: " + ex.Message, InfoBarSeverity.Error); return; }
+
+            var who = Ui.Combo("Wer prüft die Anmeldung?", new[] { "Authentik, proxkube legt alles an", "Ein anderer Dienst" }, authentik ? 0 : 1, 420);
+            var url = Ui.Input("Adresse (Issuer)", issuer, "https://…", 420);
+            var id = Ui.Input("Client-ID", clientId, "", 420);
+            void Sync() => id.Visibility = who.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+            who.SelectionChanged += (_, _) => Sync();
+            Sync();
+            var dlg = new ContentDialog
+            {
+                RequestedTheme = Res.Theme, Title = "Mit Authentik bei Kubernetes anmelden", PrimaryButtonText = "Einrichten", CloseButtonText = "Abbrechen", DefaultButton = ContentDialogButton.Primary, XamlRoot = XamlRoot,
+                Content = new StackPanel
+                {
+                    Spacing = 12, MaxWidth = 440,
+                    Children = { Ui.Hint("Die Control-Planes müssen diese Adresse mit gültigem Zertifikat erreichen. Kubernetes startet dafür auf einer Control-Plane nach der anderen neu."), who, url, id },
+                },
+            };
+            if (!authentik) ((StackPanel)dlg.Content).Children.Insert(0, Ui.Hint("Authentik ist nicht installiert."));
+            if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
+            var (address, client) = (url.Text.Trim(), id.Text.Trim());
+            if (!System.Text.RegularExpressions.Regex.IsMatch(address, @"^https://[A-Za-z0-9._:/-]+$")) { AppState.Toast("Die Adresse beginnt mit https://", InfoBarSeverity.Warning); return; }
+            var own = who.SelectedIndex == 1;
+            if (own && !Pk.SafeName(client)) { AppState.Toast("Bitte die Client-ID eintragen.", InfoBarSeverity.Warning); return; }
+            RunSteps("Anmeldung einrichten", new List<Step> { Pk.JobStep("Anmeldung einrichten", "maint", $"oidc setup --issuer {address}" + (own ? $" --client-id {client}" : "")) });
         }
 
         static void AddToClaude()

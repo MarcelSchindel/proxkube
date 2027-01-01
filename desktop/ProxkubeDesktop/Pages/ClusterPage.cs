@@ -22,11 +22,13 @@ namespace ProxkubeDesktop.Pages
                     Ui.Btn("Konfiguration", "\uE70F", (_, _) => AppState.Window?.Navigate("config")))));
 
             Add(UpgradeCard());
+            Add(SystemCard());
 
             Add(Ui.Card("Worker", "Mehr Worker bringen mehr Platz und Ausweichmöglichkeiten. Vor dem Entfernen ziehen die Apps auf andere Nodes um.",
                 Ui.Inline(_addCount, Act("Hinzufügen", "\uE710", AddWorkers)),
                 Ui.Inline(_worker, Act("Entfernen", "\uE738", RemoveWorker))));
 
+            Add(NodeCard());
             Add(ResizeCard());
             Add(JoinCard());
 
@@ -75,6 +77,10 @@ namespace ProxkubeDesktop.Pages
             foreach (var n in nodes.Where(n => !n.Role.Contains("control-plane")))
                 _worker.Items.Add(n.Name);
             _worker.Text = text;
+            var chosen = _node.SelectedItem as string;
+            _node.Items.Clear();
+            foreach (var n in nodes) _node.Items.Add(n.Name);
+            _node.SelectedItem = nodes.Any(n => n.Name == chosen) ? chosen : nodes.FirstOrDefault()?.Name;
             // steht der Cluster schon, wäre „Installieren“ nur eine Falle
             _installCard.Visibility = AppState.Snapshot?.K8sReachable == true ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
         }

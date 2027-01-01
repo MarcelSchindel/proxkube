@@ -25,6 +25,7 @@ type screen interface {
 	update(tea.Msg) tea.Cmd
 	page() ui.Page
 	base() *screenBase
+	model() any // the page itself, for what only some pages can do
 }
 
 // pageModel is how the pages are written: update returns the changed model.
@@ -45,6 +46,7 @@ func (h *holder[T, P]) update(msg tea.Msg) tea.Cmd {
 }
 func (h *holder[T, P]) page() ui.Page     { return h.m.page() }
 func (h *holder[T, P]) base() *screenBase { return P(&h.m).base() }
+func (h *holder[T, P]) model() any        { return h.m }
 
 // newScreen makes a page out of a model.
 func newScreen[T pageModel[T], P interface {
@@ -101,7 +103,7 @@ func tagged(id int, cmd tea.Cmd) tea.Cmd {
 	return func() tea.Msg {
 		msg := cmd()
 		switch m := msg.(type) {
-		case nil, openMsg, toastMsg, configMsg:
+		case nil, openMsg, toastMsg, configMsg, claudeMsg:
 			return msg
 		case tea.BatchMsg:
 			out := make(tea.BatchMsg, len(m))

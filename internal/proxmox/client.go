@@ -57,6 +57,8 @@ type VMStatus struct {
 	Name     string `json:"name"`
 	Status   string `json:"status"`
 	Template int    `json:"template,omitempty"` // 1 when the VM is a template
+	Mem      int64  `json:"mem,omitempty"`      // bytes in use
+	MaxMem   int64  `json:"maxmem,omitempty"`
 }
 
 // StorageStatus describes one Proxmox storage pool.

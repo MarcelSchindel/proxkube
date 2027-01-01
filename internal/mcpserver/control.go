@@ -61,7 +61,7 @@ func (c control) state() (State, error) {
 	var s State
 	b, err := os.ReadFile(filepath.Join(c.dir, "state.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return s, fmt.Errorf("proxkube Desktop has not enabled access. The user can do so under Einstellungen → Claude (Settings → Claude in the English app)")
+		return s, fmt.Errorf("access is not enabled. The user can do so in proxkube Desktop under Einstellungen → Claude (Settings → Claude in the English app), or in the terminal interface under Settings → Claude")
 	}
 	if err != nil {
 		return s, err
@@ -93,7 +93,7 @@ func (c control) submit(ctx context.Context, title string, args []string) (strin
 		}
 		if time.Now().After(deadline) || ctx.Err() != nil {
 			_ = os.Remove(file)
-			return "", fmt.Errorf("proxkube Desktop does not answer. It has to be running, minimized to the tray is enough. Nothing was changed")
+			return "", fmt.Errorf("proxkube does not answer. proxkube Desktop or the terminal interface has to be open with this cluster, in the background is enough. Nothing was changed")
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -130,7 +130,7 @@ func (c control) follow(ctx context.Context, id string) (string, error) {
 	var b strings.Builder
 	switch s.State {
 	case "waiting":
-		b.WriteString("The user has to confirm this in proxkube Desktop.")
+		b.WriteString("The user has to confirm this in proxkube.")
 	case "running":
 		b.WriteString("Still running.")
 	case "done":
