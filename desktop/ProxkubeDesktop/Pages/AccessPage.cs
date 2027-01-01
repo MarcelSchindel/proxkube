@@ -104,8 +104,11 @@ namespace ProxkubeDesktop.Pages
             if (addon != null && WebUi.HasUi(addon))
             {
                 var ns = AppState.Snapshot?.Addons.FirstOrDefault(a => a.Name == addon)?.Namespace ?? "";
+                // die eigene Adresse zuerst: Über eine Weiterleitung kommt die Anmeldung von Authentik nicht zurück
+                var own = rows.Select(r => r.Value).FirstOrDefault(v => v.StartsWith("https://")) ?? "";
                 body.Children.Add(Ui.Btn("Öffnen", "", async (_, _) =>
                 {
+                    if (own.Length > 0) { Tools.OpenUrl(own); return; }
                     AppState.Toast($"{title}: Verbindung wird aufgebaut …", InfoBarSeverity.Informational);
                     try { Tools.OpenUrl(await Task.Run(() => WebUi.Start(addon, ns))); }
                     catch (Exception ex) { AppState.Toast($"{title}: {ex.Message}", InfoBarSeverity.Error); }

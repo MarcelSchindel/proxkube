@@ -55,6 +55,7 @@ namespace ProxkubeDesktop.Pages
             if (addons.FirstOrDefault(a => WebUi.HasUi(a.Name)) is { } web)
                 buttons.Add(Ui.Btn("Öffnen", "\uE8A7", async (_, _) =>
                 {
+                    if (web.Url.Length > 0) { Tools.OpenUrl(web.Url); return; }
                     AppState.Toast($"{web.Label}: Verbindung wird aufgebaut …", InfoBarSeverity.Informational);
                     try { Tools.OpenUrl(await Task.Run(() => WebUi.Start(web.Name, web.Namespace))); }
                     catch (Exception ex) { AppState.Toast($"{web.Label}: {ex.Message}", InfoBarSeverity.Error); }
