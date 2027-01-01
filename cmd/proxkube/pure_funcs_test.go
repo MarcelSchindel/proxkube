@@ -5,23 +5,6 @@ import (
 	"testing"
 )
 
-func TestShortRevStr(t *testing.T) {
-	cases := []struct {
-		in, want string
-	}{
-		{"", ""},
-		{"abc", "abc"},
-		{"abcdefgh", "abcdefgh"},
-		{"abcdefghi", "abcdefgh"},
-		{"0123456789abcdef0123456789abcdef01234567", "01234567"},
-	}
-	for _, c := range cases {
-		if got := shortRevStr(c.in); got != c.want {
-			t.Errorf("shortRevStr(%q) = %q, want %q", c.in, got, c.want)
-		}
-	}
-}
-
 func TestAddonEnvKey(t *testing.T) {
 	cases := map[string]string{
 		"metallb":          "ADDON_METALLB",

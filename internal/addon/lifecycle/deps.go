@@ -12,13 +12,6 @@ import (
 // cannot be imported directly (to avoid import cycles). Wire with
 // buildLifecycleDeps() in cmd/proxkube.
 type Deps struct {
-	// BlockIfGitopsEnforced returns an error when GitOps enforcement prevents
-	// the given action on the given addon.
-	BlockIfGitopsEnforced func(cfg core.Config, action, addonName string) error
-
-	// MaybeGitopsOnboard attempts to onboard the addon into the GitOps repo.
-	MaybeGitopsOnboard func(cfg core.Config, addonName string)
-
 	// AddonPreInstall runs pre-install hooks before the Helm chart is deployed.
 	AddonPreInstall func(cfg core.Config, addonName string) error
 

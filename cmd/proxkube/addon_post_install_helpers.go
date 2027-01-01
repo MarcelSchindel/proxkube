@@ -28,10 +28,6 @@ func createOrUpdateSecret(cfg runtimeConfig, namespace, name string, stringData 
 
 func ensureNamespace(cfg runtimeConfig, ns string) { pi.EnsureNamespace(cfg, ns) }
 
-func podSecurityLabelsForAddon(addon string) map[string]string {
-	return pi.PodSecurityLabelsForAddon(addon)
-}
-
 func applyPodSecurityLabels(cfg runtimeConfig, ns, addon string) {
 	pi.ApplyPodSecurityLabels(cfg, ns, addon)
 }

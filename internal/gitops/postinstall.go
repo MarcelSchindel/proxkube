@@ -5,9 +5,9 @@ package gitops
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"net/http"
+	"io"
 	"strings"
 	"time"
 
@@ -30,8 +30,10 @@ type PostInstallDeps struct {
 	KubectlRun func(cfg core.Config, args ...string) (string, error)
 
 	// KubectlRunTimeout runs kubectl exec inside a pod with a timeout.
-	// Required for Gitea API calls via the k8s-proxy path.
 	KubectlRunTimeout func(cfg core.Config, args ...string) (string, error)
+
+	// ExecInFirstPod runs a program in the first ready pod of a selector.
+	ExecInFirstPod func(cfg core.Config, ns, selector string, argv []string, stdin io.Reader) (string, string, error)
 
 	// ManifestApply renders and applies a named manifest template.
 	ManifestApply func(cfg core.Config, name string, vars any) error
@@ -557,144 +559,66 @@ func RenovatePostInstall(deps *PostInstallDeps, cfg core.Config) error {
 
 // ── token helpers ─────────────────────────────────────────────────────────────
 
-// GiteaCreateOrGetOAuth2App creates (or deletes+recreates) a Gitea OAuth2
-// application owned by the gitea_admin user and returns its client_id and
-// client_secret. Used by Woodpecker (and any future addon needing Gitea OAuth2)
-// to wire up server-side login automatically.
-//
-// Idempotent: the Gitea list endpoint never returns an existing app's
-// client_secret, so the only way to ensure we end up with usable credentials
-// is to delete any prior app with the same name and create fresh.
-func GiteaCreateOrGetOAuth2App(deps *PostInstallDeps, cfg core.Config, name string, redirectURIs []string) (clientID, clientSecret string, err error) {
-	adminUser, adminPass, err := GiteaAdminCreds(cfg)
+// giteaAPI calls Gitea from inside its pod with a fresh token of the admin.
+func giteaAPI(deps *PostInstallDeps, cfg core.Config, scopes ...string) (*repo, error) {
+	token, err := giteaCreateTokenViaCLI(deps, cfg, "gitea_admin", "proxkube-setup", scopes)
 	if err != nil {
-		return "", "", fmt.Errorf("read admin creds: %w", err)
+		return nil, err
 	}
-	k8s, err := core.NewK8sClient(cfg)
+	return &repo{token: token, exec: func(_ context.Context, stdin io.Reader, argv ...string) (string, error) {
+		out, stderr, err := deps.ExecInFirstPod(cfg, "gitea", "app.kubernetes.io/name=gitea", argv, stdin)
+		if err != nil {
+			return out, fmt.Errorf("%w %s", err, strings.TrimSpace(stderr))
+		}
+		return out, nil
+	}}, nil
+}
+
+// GiteaCreateOrGetOAuth2App makes an OAuth2 application of the admin in Gitea
+// and returns its id and secret. Gitea never shows the secret of one that is
+// there already, so that is replaced.
+func GiteaCreateOrGetOAuth2App(deps *PostInstallDeps, cfg core.Config, name string, redirectURIs []string) (clientID, clientSecret string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	g, err := giteaAPI(deps, cfg, "write:user")
 	if err != nil {
 		return "", "", err
 	}
-	gc := &GiteaClient{
-		BaseURL: "k8s-proxy://gitea/gitea-http:3000",
-		HTTP:    &http.Client{Timeout: HTTPClientGiteaTimeout},
-		Kube:    k8s,
-		Cfg:     cfg,
-		deps:    &Deps{KubectlRunTimeout: deps.KubectlRunTimeout},
+	const path = "/user/applications/oauth2"
+	var apps []struct {
+		ID   int64
+		Name string
 	}
-
-	// Find any existing app with the same name and delete it (the API never
-	// returns the client_secret of an already-created app, so re-creating is
-	// the only way to get usable credentials). The list endpoint returns a
-	// JSON array, which doesn't fit gc.Request's map[string]string return —
-	// so we shell out to kubectl exec curl directly and json.Unmarshal here.
-	listOut, listErr := deps.KubectlRunTimeout(cfg,
-		"exec", "-n", "gitea", "deploy/gitea", "-c", "gitea", "--",
-		"curl", "-sf", "-u", adminUser+":"+adminPass,
-		"http://localhost:3000/api/v1/user/applications/oauth2",
-	)
-	if listErr == nil {
-		var apps []map[string]any
-		if jerr := json.Unmarshal([]byte(strings.TrimSpace(listOut)), &apps); jerr == nil {
-			for _, app := range apps {
-				if n, _ := app["name"].(string); n != name {
-					continue
-				}
-				idVal, _ := app["id"].(float64)
-				if idVal == 0 {
-					continue
-				}
-				_, _ = gc.Request("DELETE",
-					fmt.Sprintf("/api/v1/user/applications/oauth2/%d", int64(idVal)),
-					nil, adminUser, adminPass)
+	if err := g.call(ctx, "GET", path, nil, &apps); err != nil {
+		return "", "", err
+	}
+	for _, a := range apps {
+		if a.Name == name {
+			if err := g.call(ctx, "DELETE", fmt.Sprintf("%s/%d", path, a.ID), nil, nil); err != nil {
+				return "", "", err
 			}
 		}
 	}
-
-	// Create fresh.
-	resp, err := gc.Request("POST", "/api/v1/user/applications/oauth2", map[string]any{
-		"name":                name,
-		"redirect_uris":       redirectURIs,
-		"confidential_client": true,
-	}, adminUser, adminPass)
-	if err != nil {
+	var made struct {
+		ID     string `json:"client_id"`
+		Secret string `json:"client_secret"`
+	}
+	if err := g.call(ctx, "POST", path, map[string]any{"name": name, "redirect_uris": redirectURIs, "confidential_client": true}, &made); err != nil {
 		return "", "", fmt.Errorf("create oauth2 app: %w", err)
 	}
-	clientID = strings.TrimSpace(resp["client_id"])
-	clientSecret = strings.TrimSpace(resp["client_secret"])
-	if clientID == "" || clientSecret == "" {
-		return "", "", fmt.Errorf("create oauth2 app: empty credentials in response")
+	if made.ID == "" || made.Secret == "" {
+		return "", "", errors.New("create oauth2 app: empty credentials in response")
 	}
-	return clientID, clientSecret, nil
+	return made.ID, made.Secret, nil
 }
 
-// GiteaCreateOrGetToken creates (or deletes+recreates) a Gitea access token.
-// Primary path: exec `gitea admin user generate-access-token` inside a Gitea
-// pod — works without any admin password and bypasses API basic-auth, which
-// can fail when the helm-provided password drifts from the actual DB state
-// or when the gitea-admin-secret is missing.
-// Fallback: the original k8s-proxy + basic-auth API path.
+// GiteaCreateOrGetToken creates an access token of the Gitea admin. It asks the
+// program in the pod, which needs no password.
 func GiteaCreateOrGetToken(deps *PostInstallDeps, cfg core.Config, tokenName string) (string, error) {
-	scopes := []string{
+	return giteaCreateTokenViaCLI(deps, cfg, "gitea_admin", tokenName, []string{
 		"write:issue", "write:repository", "read:user",
 		"write:notification", "read:organization",
-	}
-	tok, cliErr := giteaCreateTokenViaCLI(deps, cfg, "gitea_admin", tokenName, scopes)
-	if cliErr == nil {
-		return tok, nil
-	}
-	fmt.Printf("  gitea: CLI token path failed (%v) — falling back to API\n", cliErr)
-
-	adminUser, adminPass, err := GiteaAdminCreds(cfg)
-	if err != nil {
-		return "", fmt.Errorf("read admin creds: %w", err)
-	}
-	k8s, err := core.NewK8sClient(cfg)
-	if err != nil {
-		return "", err
-	}
-	gc := &GiteaClient{
-		BaseURL: "k8s-proxy://gitea/gitea-http:3000",
-		HTTP:    &http.Client{Timeout: HTTPClientGiteaTimeout},
-		Kube:    k8s,
-		Cfg:     cfg,
-		deps:    &Deps{KubectlRunTimeout: deps.KubectlRunTimeout},
-	}
-	// delete existing token (idempotent)
-	_, _ = gc.Request("DELETE", "/api/v1/users/"+adminUser+"/tokens/"+tokenName, nil, adminUser, adminPass)
-	// create fresh token
-	resp, err := gc.Request("POST", "/api/v1/users/"+adminUser+"/tokens", map[string]any{
-		"name":   tokenName,
-		"scopes": scopes,
-	}, adminUser, adminPass)
-	if err != nil {
-		return "", fmt.Errorf("create token: %w", err)
-	}
-	tok = strings.TrimSpace(resp["sha1"])
-	if tok == "" {
-		return "", fmt.Errorf("empty sha1 in gitea response")
-	}
-	return tok, nil
-}
-
-// GiteaAdminCreds reads the gitea admin username and password from the
-// gitea/gitea-admin-secret k8s Secret.
-func GiteaAdminCreds(cfg core.Config) (string, string, error) {
-	client, err := core.NewK8sClient(cfg)
-	if err != nil {
-		return "", "", err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	sec, err := client.CoreV1().Secrets("gitea").Get(ctx, "gitea-admin-secret", metav1.GetOptions{})
-	if err != nil {
-		return "", "", fmt.Errorf("gitea-admin-secret: %w", err)
-	}
-	user := strings.TrimSpace(string(sec.Data["username"]))
-	pass := strings.TrimSpace(string(sec.Data["password"]))
-	if user == "" || pass == "" {
-		return "", "", fmt.Errorf("gitea-admin-secret missing username or password")
-	}
-	return user, pass, nil
+	})
 }
 
 // CreateOrUpdateConfigMap creates or replaces a k8s ConfigMap.
@@ -749,7 +673,7 @@ func giteaCreateTokenViaCLI(deps *PostInstallDeps, cfg core.Config, user, tokenN
 		"--scopes", strings.Join(scopes, ","),
 	)
 	if err != nil {
-		return "", fmt.Errorf("generate-access-token: %w (output: %s)", err, strings.TrimSpace(out))
+		return "", fmt.Errorf("generate-access-token: %w", err)
 	}
 	for _, line := range strings.Split(out, "\n") {
 		i := strings.LastIndex(line, ":")
@@ -761,5 +685,5 @@ func giteaCreateTokenViaCLI(deps *PostInstallDeps, cfg core.Config, user, tokenN
 			return cand, nil
 		}
 	}
-	return "", fmt.Errorf("token not found in CLI output: %s", strings.TrimSpace(out))
+	return "", errors.New("gitea gave no token") // what it said is not shown, a token could be in it
 }

@@ -52,8 +52,7 @@ func runAudit(cfg runtimeConfig, opts auditOptions) error {
 		ResolveAddonExposure: func(cfg runtimeConfig, addonName string) string {
 			return string(resolveAddonExposure(cfg, addonName))
 		},
-		IsGitopsEnforced: isGitopsEnforced,
-		Version:          version,
+		Version: version,
 	}
 
 	report, err := audit.Run(cfg, opts, deps)

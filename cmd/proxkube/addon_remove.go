@@ -14,6 +14,9 @@ import (
 // Use from TUI contexts where confirmation is handled separately.
 func runAddonRemoveNoConfirm(cfg runtimeConfig, addon string) error {
 	return withoutMonitors(cfg, addon, func() error {
+		if err := outOfGit(cfg, addon); err != nil {
+			return err
+		}
 		return refreshed(cfg, addon, lc.RunAddonRemoveNoConfirm(buildLifecycleDeps(), cfg, addon))
 	})
 }

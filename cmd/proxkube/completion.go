@@ -83,7 +83,7 @@ _proxkube() {
             return 0
             ;;
         gitops)
-            COMPREPLY=( $(compgen -W "status setup" -- "${cur}") )
+            COMPREPLY=( $(compgen -W "status plan setup off sync follow auto history rollback values" -- "${cur}") )
             return 0
             ;;
         scale)
@@ -130,8 +130,10 @@ _proxkube() {
     )
 
     gitops_cmds=(
-        'status:Show ArgoCD sync/health status'
-        'setup:Bootstrap Gitea repo and ArgoCD app-of-apps'
+        'status:What follows Git and what differs'
+        'plan:Show what setup would do'
+        'setup:Write the add-ons into Git and connect Argo CD'
+        'off:Disconnect Argo CD, all apps keep running'
     )
 
     scale_cmds=(
@@ -203,8 +205,10 @@ complete -c proxkube -n '__fish_seen_subcommand_from addon' -a remove   -d 'Remo
 complete -c proxkube -n '__fish_seen_subcommand_from addon' -a upgrade  -d 'Upgrade an addon'
 
 # gitops subcommands
-complete -c proxkube -n '__fish_seen_subcommand_from gitops' -a status  -d 'ArgoCD sync/health status'
-complete -c proxkube -n '__fish_seen_subcommand_from gitops' -a setup   -d 'Bootstrap Gitea + ArgoCD'
+complete -c proxkube -n '__fish_seen_subcommand_from gitops' -a status  -d 'What follows Git and what differs'
+complete -c proxkube -n '__fish_seen_subcommand_from gitops' -a plan    -d 'Show what setup would do'
+complete -c proxkube -n '__fish_seen_subcommand_from gitops' -a setup   -d 'Write the add-ons into Git and connect Argo CD'
+complete -c proxkube -n '__fish_seen_subcommand_from gitops' -a off     -d 'Disconnect Argo CD, all apps keep running'
 
 # scale subcommands
 complete -c proxkube -n '__fish_seen_subcommand_from scale' -a add     -d 'Add worker nodes'

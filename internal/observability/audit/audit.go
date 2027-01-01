@@ -109,9 +109,6 @@ type Deps struct {
 	// ResolveAddonExposure returns the exposure mode string for addon within cfg.
 	ResolveAddonExposure func(cfg core.Config, addonName string) string
 
-	// IsGitopsEnforced reports whether GITOPS_ENFORCE=true.
-	IsGitopsEnforced func(cfg core.Config) bool
-
 	// Version is the proxkube binary version string (e.g. "dev", "1.2.3").
 	Version string
 }
@@ -142,7 +139,6 @@ func Run(cfg core.Config, opts Options, deps Deps) (Report, error) {
 	report.Checks = append(report.Checks, CheckExposureConsistency(ctx, client, cfg, addonRows, deps)...)
 	report.Checks = append(report.Checks, CheckCertificates(ctx, client, cfg)...)
 	report.Checks = append(report.Checks, CheckArgoApps(ctx, cfg)...)
-	report.Checks = append(report.Checks, CheckGitopsEnforcement(cfg, deps)...)
 
 	for _, c := range report.Checks {
 		switch c.Status {
@@ -553,24 +549,6 @@ func CheckArgoApps(ctx context.Context, cfg core.Config) []Check {
 		})
 	}
 	return out
-}
-
-// CheckGitopsEnforcement checks whether GITOPS_ENFORCE is enabled.
-func CheckGitopsEnforcement(cfg core.Config, deps Deps) []Check {
-	if !deps.IsGitopsEnforced(cfg) {
-		return []Check{{
-			Section: "GitOps",
-			Name:    "gitops-enforce",
-			Status:  StatusSkip,
-			Message: "GITOPS_ENFORCE not enabled",
-		}}
-	}
-	return []Check{{
-		Section: "GitOps",
-		Name:    "gitops-enforce",
-		Status:  StatusPass,
-		Message: "GITOPS_ENFORCE=true — imperative mutations are blocked",
-	}}
 }
 
 // ─── unstructured helpers ─────────────────────────────────────────────────────

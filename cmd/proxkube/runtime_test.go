@@ -121,24 +121,6 @@ func TestParseAddonActionArgs(t *testing.T) {
 	}
 }
 
-func TestParseGitopsSetupOptions(t *testing.T) {
-	opts, err := parseGitopsSetupOptions([]string{"gitops", "setup"})
-	if err != nil || opts.SyncMode != "preserve" || opts.ReportOnly {
-		t.Errorf("default: got %+v err=%v", opts, err)
-	}
-	opts, err = parseGitopsSetupOptions([]string{"gitops", "setup", "--sync-mode", "force"})
-	if err != nil || opts.SyncMode != "force" {
-		t.Errorf("force: got %+v err=%v", opts, err)
-	}
-	opts, err = parseGitopsSetupOptions([]string{"gitops", "setup", "--sync-mode=prompt", "--report-only"})
-	if err != nil || opts.SyncMode != "prompt" || !opts.ReportOnly {
-		t.Errorf("prompt+report: got %+v err=%v", opts, err)
-	}
-	if _, err := parseGitopsSetupOptions([]string{"gitops", "setup", "--sync-mode", "bogus"}); err == nil {
-		t.Error("expected error on invalid sync-mode")
-	}
-}
-
 func TestParseInstallOptions(t *testing.T) {
 	opts := parseInstallOptions([]string{"install", "--debug", "--reinstall"})
 	if !opts.Debug || !opts.Reinstall || opts.Trace {

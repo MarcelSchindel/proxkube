@@ -10,10 +10,6 @@ func authentikPostInstall(cfg runtimeConfig) error {
 	return pi.AuthentikPostInstall(buildPostInstallDeps(), cfg)
 }
 
-func authentikForwardAuthAnnotation(cfg runtimeConfig) string {
-	return pi.AuthentikForwardAuthAnnotation(cfg)
-}
-
 func vaultPostInstall(cfg runtimeConfig) error {
 	return pi.VaultPostInstall(buildPostInstallDeps(), cfg)
 }

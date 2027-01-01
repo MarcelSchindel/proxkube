@@ -317,6 +317,9 @@ func (b *builder) addGrafana() {
 		return
 	}
 	pw := b.kb64("get", "secret", "kube-prometheus-stack-grafana", "-n", "monitoring", "-o", "jsonpath={.data.admin-password}")
+	if pw == "" { // with GitOps it has its own Secret
+		pw = b.kb64("get", "secret", "grafana-admin", "-n", "monitoring", "-o", "jsonpath={.data.admin-password}")
+	}
 	if pw != "" {
 		b.storeVault("grafana", map[string]string{"username": "admin", "password": pw})
 	}

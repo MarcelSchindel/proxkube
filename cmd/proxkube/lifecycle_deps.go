@@ -11,8 +11,6 @@ import (
 
 func buildLifecycleDeps() *lc.Deps {
 	return &lc.Deps{
-		BlockIfGitopsEnforced:  blockIfGitopsEnforced,
-		MaybeGitopsOnboard:     maybeGitopsOnboard,
 		AddonPreInstall:        addonPreInstall,
 		AddonPostInstall:       addonPostInstall,
 		ApplyPodSecurityLabels: applyPodSecurityLabels,

@@ -25,7 +25,6 @@ var Registry = []Def{
 		HealthLabel:      "MetalLB",
 		HealthCategory:   "Infrastructure",
 		DeleteNSOnRemove: true,
-		GitOpsBootstrap:  true,
 	},
 	{
 		Name: "cert-manager", EnvKey: "ADDON_CERT_MANAGER", InstallOrder: 3,
@@ -35,7 +34,6 @@ var Registry = []Def{
 		HealthLabel:      "Cert-Manager",
 		HealthCategory:   "Infrastructure",
 		DeleteNSOnRemove: true,
-		GitOpsBootstrap:  true,
 	},
 	{
 		Name: "longhorn", EnvKey: "ADDON_LONGHORN", InstallOrder: 4,
@@ -65,16 +63,14 @@ var Registry = []Def{
 		HealthCategory:   "Infrastructure",
 		Exposable:        true,
 		DeleteNSOnRemove: true,
-		GitOpsBootstrap:  true,
 	},
 	{
 		Name: "external-dns", EnvKey: "ADDON_EXTERNAL_DNS", InstallOrder: 6,
 		HelmRelease: "external-dns", HelmNamespace: "kube-system", HelmChart: "external-dns/external-dns",
-		Namespace:       "kube-system",
-		PodSecurity:     "privileged",
-		HealthLabel:     "External-DNS",
-		HealthCategory:  "Infrastructure",
-		GitOpsBootstrap: true,
+		Namespace:      "kube-system",
+		PodSecurity:    "privileged",
+		HealthLabel:    "External-DNS",
+		HealthCategory: "Infrastructure",
 	},
 	{
 		Name: "tailscale", EnvKey: "ADDON_TAILSCALE", InstallOrder: 7,
@@ -88,17 +84,16 @@ var Registry = []Def{
 	{
 		Name: "hubble-ui", EnvKey: "ADDON_HUBBLE_UI", InstallOrder: 8,
 		// No Helm chart — manifest-only
-		Namespace:          "kube-system",
-		PodSecurity:        "privileged",
-		DomainPrefix:       "hubble",
-		InternURL:          "http://hubble-ui.kube-system.svc.cluster.local:80",
-		AcceptedExt:        "200-399",
-		AcceptedInt:        "200-399",
-		HealthLabel:        "Hubble UI",
-		HealthCategory:     "Observability",
-		ForwardAuth:        true,
-		Exposable:          true,
-		GitOpsManifestOnly: true,
+		Namespace:      "kube-system",
+		PodSecurity:    "privileged",
+		DomainPrefix:   "hubble",
+		InternURL:      "http://hubble-ui.kube-system.svc.cluster.local:80",
+		AcceptedExt:    "200-399",
+		AcceptedInt:    "200-399",
+		HealthLabel:    "Hubble UI",
+		HealthCategory: "Observability",
+		ForwardAuth:    true,
+		Exposable:      true,
 	},
 	{
 		Name: "gitea", EnvKey: "ADDON_GITEA", InstallOrder: 9,
@@ -116,7 +111,6 @@ var Registry = []Def{
 		Exposable:         true,
 		DangerRemove:      true,
 		DeleteNSOnRemove:  true,
-		GitOpsBootstrap:   true,
 	},
 	{
 		Name: "argocd", EnvKey: "ADDON_ARGOCD", InstallOrder: 10,
@@ -130,7 +124,6 @@ var Registry = []Def{
 		HealthCategory:   "GitOps & Dev",
 		Exposable:        true,
 		DeleteNSOnRemove: true,
-		GitOpsBootstrap:  true,
 	},
 	{
 		Name: "flux", EnvKey: "ADDON_FLUX", InstallOrder: 11,
@@ -155,13 +148,12 @@ var Registry = []Def{
 	},
 	{
 		Name: "renovate", EnvKey: "ADDON_RENOVATE", InstallOrder: 13,
-		Namespace:          "renovate",
-		PodSecurity:        "baseline",
-		HealthLabel:        "Renovate",
-		HealthCategory:     "GitOps & Dev",
-		IsCronJob:          true,
-		DeleteNSOnRemove:   true,
-		GitOpsManifestOnly: true,
+		Namespace:        "renovate",
+		PodSecurity:      "baseline",
+		HealthLabel:      "Renovate",
+		HealthCategory:   "GitOps & Dev",
+		IsCronJob:        true,
+		DeleteNSOnRemove: true,
 	},
 	{
 		Name: "authentik", EnvKey: "ADDON_AUTHENTIK", InstallOrder: 14,
@@ -228,27 +220,25 @@ var Registry = []Def{
 	},
 	{
 		Name: "vaultwarden", EnvKey: "ADDON_VAULTWARDEN", InstallOrder: 19,
-		Namespace:          "vaultwarden",
-		PodSecurity:        "baseline-only",
-		DomainPrefix:       "vaultwarden",
-		DomainEnvOverride:  "VAULTWARDEN_DOMAIN",
-		InternURL:          "http://vaultwarden.vaultwarden.svc.cluster.local:80",
-		HealthLabel:        "Vaultwarden",
-		HealthCategory:     "Security",
-		Exposable:          true,
-		DeleteNSOnRemove:   true,
-		GitOpsManifestOnly: true,
+		Namespace:         "vaultwarden",
+		PodSecurity:       "baseline-only",
+		DomainPrefix:      "vaultwarden",
+		DomainEnvOverride: "VAULTWARDEN_DOMAIN",
+		InternURL:         "http://vaultwarden.vaultwarden.svc.cluster.local:80",
+		HealthLabel:       "Vaultwarden",
+		HealthCategory:    "Security",
+		Exposable:         true,
+		DeleteNSOnRemove:  true,
 	},
 	{
 		Name: "uptime-kuma", EnvKey: "ADDON_UPTIME_KUMA", InstallOrder: 20,
-		Namespace:          "uptime-kuma",
-		PodSecurity:        "baseline",
-		DomainPrefix:       "status",
-		HealthLabel:        "Uptime Kuma",
-		HealthCategory:     "Observability",
-		Exposable:          true,
-		DeleteNSOnRemove:   true,
-		GitOpsManifestOnly: true,
+		Namespace:        "uptime-kuma",
+		PodSecurity:      "baseline",
+		DomainPrefix:     "status",
+		HealthLabel:      "Uptime Kuma",
+		HealthCategory:   "Observability",
+		Exposable:        true,
+		DeleteNSOnRemove: true,
 	},
 	{
 		Name: "headlamp", EnvKey: "ADDON_HEADLAMP", InstallOrder: 21,
@@ -289,13 +279,12 @@ var Registry = []Def{
 		// for small / single-node clusters where Longhorn is too heavy.
 		// InstallOrder 4 (like longhorn): storage before any addon with a PVC.
 		Name: "local-path", EnvKey: "ADDON_LOCAL_PATH", InstallOrder: 4,
-		Namespace:          "local-path-storage",
-		PodSecurity:        "privileged",
-		HealthLabel:        "Local Path Storage",
-		HealthCategory:     "Storage",
-		DangerRemove:       true,
-		DeleteNSOnRemove:   true,
-		GitOpsManifestOnly: true,
+		Namespace:        "local-path-storage",
+		PodSecurity:      "privileged",
+		HealthLabel:      "Local Path Storage",
+		HealthCategory:   "Storage",
+		DangerRemove:     true,
+		DeleteNSOnRemove: true,
 	},
 	{
 		Name: "falco", EnvKey: "ADDON_FALCO", InstallOrder: 0,
@@ -425,29 +414,6 @@ var ExposableAddons = func() []string {
 		}
 	}
 	return out
-}()
-
-// GitOpsBootstrapAddons is the set of addons that participate in GitOps bootstrap.
-var GitOpsBootstrapAddons = func() map[string]bool {
-	m := map[string]bool{}
-	for _, d := range Registry {
-		if d.GitOpsBootstrap {
-			m[d.Name] = true
-		}
-	}
-	return m
-}()
-
-// GitOpsManifestOnlyAddons is the set of addons that are installed via raw
-// manifests pushed to Gitea (no Helm release).
-var GitOpsManifestOnlyAddons = func() map[string]bool {
-	m := map[string]bool{}
-	for _, d := range Registry {
-		if d.GitOpsManifestOnly {
-			m[d.Name] = true
-		}
-	}
-	return m
 }()
 
 // HelmRepoURLs maps Helm repo aliases to their index URL. Used by the

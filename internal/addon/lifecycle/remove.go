@@ -25,9 +25,6 @@ const httpClientTimeout = 15 * time.Second
 // RunAddonRemoveNoConfirm removes an addon without interactive confirmation.
 // Use from TUI contexts where confirmation is handled separately.
 func RunAddonRemoveNoConfirm(deps *Deps, cfg core.Config, addonName string) error {
-	if err := deps.BlockIfGitopsEnforced(cfg, "remove", addonName); err != nil {
-		return err
-	}
 	if !AddonNameValid(addonName) {
 		return fmt.Errorf("unknown addon '%s'", addonName)
 	}
@@ -41,9 +38,6 @@ var ErrAborted = errors.New("aborted")
 func RunAddonRemove(deps *Deps, cfg core.Config, addonName string, hasAddon bool) error {
 	if !hasAddon {
 		return fmt.Errorf("usage: proxkube --config <env> addon remove <name>")
-	}
-	if err := deps.BlockIfGitopsEnforced(cfg, "remove", addonName); err != nil {
-		return err
 	}
 	if !AddonNameValid(addonName) {
 		return fmt.Errorf("unknown addon '%s'", addonName)
