@@ -47,7 +47,7 @@ func runDestroyPhase(cfg runtimeConfig, cfgPath string, idx int) error {
 			return fmt.Errorf("proxmox client: %w", err)
 		}
 		for _, vm := range destroyVMPlan(cfg) {
-			if err := destroyVMByID(cfg, pc, vm.VMID, vm.Node); err != nil {
+			if err := destroyVMByID(cfg, pc, vm); err != nil {
 				fmt.Printf("  warn: vm %d (%s): %v\n", vm.VMID, vm.Name, err)
 			}
 		}

@@ -67,7 +67,10 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 	defer stopSignals()
 
 	statePath := StatePath(cfgPath)
+	created := false
 	for i, s := range steps {
+		// before that, "preflight_vmid" has made sure that none of them existed
+		created = created || s.ID == "create_vms"
 		start := time.Now()
 		timeout := s.Timeout
 		if timeout <= 0 {
@@ -82,7 +85,12 @@ func Run(cfg core.Config, cfgPath string, opts Options, r Reporter, pc proxmox.C
 			r.StepFailed(s.Name, time.Since(start), err)
 			Emit(r, Event{T: "step", Idx: i + 1, Total: len(steps), ID: s.ID, Name: s.Name, State: "failed",
 				MS: time.Since(start).Milliseconds(), Error: err.Error()})
-			r.StepEvent("  - installer aborted, running cleanup rollback")
+			if !created { // whatever is there was there before
+				r.StepEvent("  - installer aborted before a VM was created, nothing to clean up")
+				Emit(r, Event{T: "done", State: "failed"})
+				return fmt.Errorf("%s failed after %s: %w", s.ID, time.Since(start).Round(time.Millisecond), err)
+			}
+			r.StepEvent("  - installer aborted, removing the VMs of this installation")
 			cerr := cleanupInstallFailure(deps, cfg, pc, r)
 			Emit(r, Event{T: "done", State: "failed"})
 			if cerr != nil {
@@ -139,12 +147,13 @@ func buildSteps(deps Deps, opts Options) []Step {
 	return steps
 }
 
-// cleanupInstallFailure destroys all cluster VMs after an install failure. A
+// cleanupInstallFailure deletes the VMs this installation has created. A
 // finished template stays: building it takes minutes and the next attempt needs it.
 func cleanupInstallFailure(deps Deps, cfg core.Config, pc proxmox.Client, r Reporter) error {
 	var firstErr error
-	for _, vm := range deps.DestroyVMPlan(cfg) {
-		if err := deps.DestroyVMByID(cfg, pc, vm.VMID, vm.Node); err != nil {
+	for _, p := range BuildVMPlan(cfg) {
+		vm := DestroyVM{VMID: p.VMID, Name: p.Name, Node: p.Node}
+		if err := deps.DestroyVM(cfg, pc, vm); err != nil {
 			if firstErr == nil {
 				firstErr = err
 			}

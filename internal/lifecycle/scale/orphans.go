@@ -69,7 +69,7 @@ func FindOrphanVMs(cfg core.Config, pc proxmox.Client, k8sClient kubernetes.Inte
 
 // PruneOrphans finds orphan VMs and, unless dryRun is true, destroys them via
 // destroyFn. Lines of human-readable progress are sent to onLine.
-func PruneOrphans(cfg core.Config, pc proxmox.Client, k8sClient kubernetes.Interface, dryRun bool, destroyFn func(vmid int, node string) error, onLine func(string)) ([]OrphanVM, error) {
+func PruneOrphans(cfg core.Config, pc proxmox.Client, k8sClient kubernetes.Interface, dryRun bool, destroyFn func(o OrphanVM, node string) error, onLine func(string)) ([]OrphanVM, error) {
 	orphans, err := FindOrphanVMs(cfg, pc, k8sClient)
 	if err != nil {
 		return nil, err
@@ -92,7 +92,7 @@ func PruneOrphans(cfg core.Config, pc proxmox.Client, k8sClient kubernetes.Inter
 	for _, o := range orphans {
 		onLine("")
 		onLine(fmt.Sprintf("→ Destroying orphan VMID %d (%s)…", o.VMID, o.Name))
-		if err := destroyFn(o.VMID, nodeOr(o.Node, cfg.ProxmoxNode)); err != nil {
+		if err := destroyFn(o, nodeOr(o.Node, cfg.ProxmoxNode)); err != nil {
 			onLine(fmt.Sprintf("  ⚠ destroy failed: %v", err))
 			continue
 		}

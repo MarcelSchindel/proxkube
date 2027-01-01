@@ -87,8 +87,8 @@ type Deps struct {
 	SetVMSSHKey func(pve PVERunner, cfg core.Config, node string, vmid int, pubKey string) error
 	// VerifyVMCloudInitAccess checks SSH login with the template user.
 	VerifyVMCloudInitAccess func(cfg core.Config, node string, vmid int, expectedUser string) error
-	// DestroyVMByID stops and deletes the given VMID.
-	DestroyVMByID func(cfg core.Config, pc proxmox.Client, vmid int, preferredNode string) error
+	// DestroyVM stops and deletes a VM, if the one with its number has its name.
+	DestroyVM func(cfg core.Config, pc proxmox.Client, vm DestroyVM) error
 	// DestroyVMPlan returns the ordered list of VMs to destroy.
 	DestroyVMPlan func(cfg core.Config) []DestroyVM
 	// CreateTemplateOnProxmox auto-creates the cloud-image template.

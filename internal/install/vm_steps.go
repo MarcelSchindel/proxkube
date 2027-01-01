@@ -31,7 +31,7 @@ func destroyClusterVMsParallel(deps Deps, r Reporter, cfg core.Config, pc proxmo
 		vm := vm
 		go func() {
 			r.StepEvent(fmt.Sprintf("  - destroying %s (VMID %d)", vm.Name, vm.VMID))
-			err := deps.DestroyVMByID(cfg, pc, vm.VMID, vm.Node)
+			err := deps.DestroyVM(cfg, pc, vm)
 			results <- result{vmid: vm.VMID, name: vm.Name, err: err}
 		}()
 	}
@@ -74,6 +74,11 @@ func waitForVMIDsGone(ctx context.Context, r Reporter, pc proxmox.Client, node s
 	}
 }
 
+// template is the one proxkube makes; its name ends with "-template".
+func template(cfg core.Config) DestroyVM {
+	return DestroyVM{VMID: cfg.TemplateVMID, Name: "*-template", Node: cfg.ProxmoxNode}
+}
+
 // StepReinstallCleanup destroys all cluster VMs and the template, then waits
 // for Proxmox to confirm they are gone.
 func StepReinstallCleanup(deps Deps) func(context.Context, core.Config, proxmox.Client, Options, Reporter) error {
@@ -81,8 +86,10 @@ func StepReinstallCleanup(deps Deps) func(context.Context, core.Config, proxmox.
 		vms := deps.DestroyVMPlan(cfg)
 		destroyClusterVMsParallel(deps, r, cfg, pc, vms)
 
-		r.StepEvent(fmt.Sprintf("  - destroying template (VMID %d)", cfg.TemplateVMID))
-		if err := deps.DestroyVMByID(cfg, pc, cfg.TemplateVMID, cfg.ProxmoxNode); err != nil {
+		auto := strings.EqualFold(strings.TrimSpace(cfg.EnvString("TEMPLATE_AUTO_CREATE")), "true")
+		if !auto {
+			r.StepEvent(fmt.Sprintf("  - template VMID %d stays: it was not made by proxkube", cfg.TemplateVMID))
+		} else if err := deps.DestroyVM(cfg, pc, template(cfg)); err != nil {
 			r.StepEvent(fmt.Sprintf("  - warn: template VMID %d: %v", cfg.TemplateVMID, err))
 		} else {
 			r.StepEvent(fmt.Sprintf("  - ✓ removed template (VMID %d)", cfg.TemplateVMID))
@@ -92,7 +99,7 @@ func StepReinstallCleanup(deps Deps) func(context.Context, core.Config, proxmox.
 		for _, vm := range vms {
 			deletedIDs[vm.VMID] = true
 		}
-		deletedIDs[cfg.TemplateVMID] = true
+		deletedIDs[cfg.TemplateVMID] = auto
 
 		if err := waitForVMIDsGone(ctx, r, pc, cfg.ProxmoxNode, deletedIDs); err != nil {
 			return err
@@ -158,9 +165,10 @@ func StepPreflightVMIDConflicts(deps Deps) func(context.Context, core.Config, pr
 		if err != nil {
 			return err
 		}
-		used := map[int]string{}
+		used, names := map[int]string{}, map[string]int{}
 		for _, vm := range vms {
 			used[vm.VMID] = vm.Name + " on " + vm.Node
+			names[strings.TrimSpace(vm.Name)] = vm.VMID
 		}
 		required := map[int]string{}
 		for _, p := range BuildVMPlan(cfg) {
@@ -176,10 +184,12 @@ func StepPreflightVMIDConflicts(deps Deps) func(context.Context, core.Config, pr
 		for _, vmid := range keys {
 			if existing, ok := used[vmid]; ok {
 				conflicts = append(conflicts, fmt.Sprintf("VMID %d already used by %s", vmid, existing))
+			} else if id, ok := names[required[vmid]]; ok {
+				conflicts = append(conflicts, fmt.Sprintf("%s already exists with VMID %d", required[vmid], id))
 			}
 		}
 		if len(conflicts) > 0 {
-			return fmt.Errorf("vmid conflicts detected: %v", conflicts)
+			return fmt.Errorf("the cluster is already there, or other VMs use its numbers: %s. Nothing was changed. To replace the cluster with all its data: install --reinstall. For other numbers change CP_VMID_START, WORKER_VMID_START and LB_VMID", strings.Join(conflicts, ", "))
 		}
 		r.StepEvent("  - ✓ no VMID conflicts")
 		return nil
@@ -330,7 +340,7 @@ func StepTemplateExists(deps Deps) func(context.Context, core.Config, proxmox.Cl
 		r.StepEvent(fmt.Sprintf("  - template VMID %d not found, auto-creating", cfg.TemplateVMID))
 		if err := deps.CreateTemplateOnProxmox(cfg); err != nil {
 			// half a template would pass for a finished one next time
-			if derr := deps.DestroyVMByID(cfg, pc, cfg.TemplateVMID, cfg.ProxmoxNode); derr != nil {
+			if derr := deps.DestroyVM(cfg, pc, template(cfg)); derr != nil {
 				r.StepEvent(fmt.Sprintf("  - warn: could not remove the unfinished template %d: %v", cfg.TemplateVMID, derr))
 			}
 			return err

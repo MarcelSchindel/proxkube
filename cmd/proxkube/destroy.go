@@ -33,7 +33,7 @@ func runDestroy(cfg runtimeConfig, cfgPath string) error {
 		return err
 	}
 	for _, vm := range destroyVMPlan(cfg) {
-		if err := destroyVMByID(cfg, pc, vm.VMID, vm.Node); err != nil {
+		if err := destroyVMByID(cfg, pc, vm); err != nil {
 			fmt.Printf("  warn: destroy vm %d (%s): %v\n", vm.VMID, vm.Name, err)
 		}
 	}
@@ -71,8 +71,8 @@ func destroyVMPlan(cfg runtimeConfig) []destroyVM {
 	return destroypkg.VMPlan(cfg, newProxmoxClient)
 }
 
-func destroyVMByID(cfg runtimeConfig, pc ProxmoxClient, vmid int, preferredNode string) error {
-	return destroypkg.DestroyVMByID(cfg, pc, vmid, preferredNode, func(s string) { installEventf("%s", s) })
+func destroyVMByID(cfg runtimeConfig, pc ProxmoxClient, vm destroyVM) error {
+	return destroypkg.Destroy(cfg, pc, vm, func(s string) { installEventf("%s", s) })
 }
 
 func cleanupLocalFiles(cfg runtimeConfig, cfgPath string) error {
