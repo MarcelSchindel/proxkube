@@ -139,7 +139,7 @@ func TestOrphansNeedAnAnswer(t *testing.T) {
 	node := func(n string) runtime.Object { return &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: n}} }
 	for name, c := range map[string]*fake.Clientset{"no answer": down, "another cluster": fake.NewClientset(node("x-cp-1"))} {
 		destroyed := 0
-		got, err := PruneOrphans(cfg, pve, c, false, func(int, string) error { destroyed++; return nil }, func(string) {})
+		got, err := PruneOrphans(cfg, pve, c, false, func(OrphanVM, string) error { destroyed++; return nil }, func(string) {})
 		if err == nil || len(got) > 0 || destroyed > 0 {
 			t.Errorf("%s: %v %v, destroyed %d", name, got, err, destroyed)
 		}

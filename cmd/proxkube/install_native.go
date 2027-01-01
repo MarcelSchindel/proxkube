@@ -64,7 +64,9 @@ func buildInstallDeps() install.Deps {
 		SetVMSSHKey: func(pve install.PVERunner, cfg runtimeConfig, node string, vmid int, pubKey string) error {
 			return setVMSSHKeyOnNode(pve.(PVERunner), cfg, node, vmid, pubKey)
 		},
-		DestroyVMByID: destroyVMByID,
+		DestroyVM: func(cfg runtimeConfig, pc ProxmoxClient, vm install.DestroyVM) error {
+			return destroyVMByID(cfg, pc, destroyVM{VMID: vm.VMID, Name: vm.Name, Node: vm.Node})
+		},
 		DestroyVMPlan: func(cfg runtimeConfig) []install.DestroyVM {
 			raw := destroyVMPlan(cfg)
 			out := make([]install.DestroyVM, len(raw))

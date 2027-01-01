@@ -72,8 +72,8 @@ func scalePruneOrphans(cfg runtimeConfig, dryRun bool, onLine func(string)) ([]o
 	if err != nil {
 		return nil, err
 	}
-	destroyFn := func(vmid int, node string) error {
-		return destroyVMByID(cfg, pc, vmid, node)
+	destroyFn := func(o orphanVM, node string) error {
+		return destroyVMByID(cfg, pc, destroyVM{VMID: o.VMID, Name: o.Name, Node: node})
 	}
 	return scalepkg.PruneOrphans(cfg, pc, k8sClient, dryRun, destroyFn, onLine)
 }

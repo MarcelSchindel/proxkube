@@ -104,46 +104,52 @@ func vmPlanOverlayLive(cfg core.Config, expected map[int]DestroyVM, newClient fu
 	}
 }
 
-// DestroyVMByID stops and deletes the VM identified by vmid on the best
-// matching node. onEvent is called with a human-readable status line on
-// success or fallback. Returns nil if the VM is already gone.
-func DestroyVMByID(cfg core.Config, pc proxmox.Client, vmid int, preferredNode string, onEvent func(string)) error {
-	nodes := CandidatePveNodes(cfg, preferredNode)
-	var lastErr error
-	for _, node := range nodes {
+// TemplateName stands for the name of any template that proxkube makes.
+const TemplateName = "*-template"
+
+// Destroy stops and deletes a VM, but only if the one with this number still has
+// the expected name. A number from the config can belong to a VM that has
+// nothing to do with the cluster. nil if there is no such VM any more.
+func Destroy(cfg core.Config, pc proxmox.Client, vm DestroyVM, onEvent func(string)) error {
+	node, name, err := locate(cfg, pc, vm)
+	if err != nil {
+		return err
+	}
+	if node == "" {
+		return nil
+	}
+	if name != vm.Name && (vm.Name != TemplateName || !strings.HasSuffix(name, TemplateName[1:])) {
+		return fmt.Errorf("VM %d is %q and not %q, it was left alone", vm.VMID, name, vm.Name)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	_ = pc.StopVM(ctx, node, vm.VMID) // the deletion below names the real problem
+	WaitVMStopped(pc, node, vm.VMID)
+	if err := pc.DeleteVM(ctx, node, vm.VMID); err != nil {
+		// stubborn or locked VMs: with qm on their own server
+		return destroyVMQMFallback(cfg, vm.VMID, node, err, onEvent)
+	}
+	onEvent(fmt.Sprintf("  - removed VMID %d on node %s", vm.VMID, node))
+	return nil
+}
+
+// locate finds the server a VM is on, "" when it does not exist.
+func locate(cfg core.Config, pc proxmox.Client, vm DestroyVM) (node, name string, err error) {
+	for _, n := range CandidatePveNodes(cfg, vm.Node, cfg.CPPveNodes, cfg.WorkerPveNodes, cfg.LBPveNodes) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		err := pc.StopVM(ctx, node, vmid)
+		vms, lerr := pc.ListQemuVMs(ctx, n)
 		cancel()
-		_ = err // StopVM error is non-fatal; DeleteVM below will surface the real problem
-		WaitVMStopped(pc, node, vmid)
-		ctx, cancel = context.WithTimeout(context.Background(), 30*time.Second)
-		err = pc.DeleteVM(ctx, node, vmid)
-		cancel()
-		if err == nil {
-			onEvent(fmt.Sprintf("  - removed VMID %d on node %s", vmid, node))
-			return nil
-		}
-		msg := strings.ToLower(err.Error())
-		if strings.Contains(msg, "does not exist") || strings.Contains(msg, "not found") || strings.Contains(msg, "500 vm") || strings.Contains(msg, "configuration file") {
-			lastErr = err
+		if lerr != nil {
+			err = fmt.Errorf("list the VMs of %s: %w", n, lerr)
 			continue
 		}
-		// Fallback for stubborn/locked VMs: force-stop and destroy via qm CLI.
-		ok, ferr := destroyVMQMFallback(cfg, vmid, node, err, onEvent)
-		if ok {
-			return nil
+		for _, v := range vms {
+			if v.VMID == vm.VMID {
+				return n, strings.TrimSpace(v.Name), nil
+			}
 		}
-		lastErr = ferr
-		continue
 	}
-	if lastErr == nil {
-		return nil
-	}
-	msg := strings.ToLower(lastErr.Error())
-	if strings.Contains(msg, "does not exist") || strings.Contains(msg, "not found") || strings.Contains(msg, "configuration file") {
-		return nil
-	}
-	return lastErr
+	return "", "", err
 }
 
 // WaitVMStopped polls up to 20s for a VM to leave the "running" state.
@@ -167,21 +173,19 @@ func WaitVMStopped(pc proxmox.Client, node string, vmid int) {
 	}
 }
 
-// destroyVMQMFallback force-stops and destroys a VM via qm CLI when the API
-// delete failed. Returns (true, nil) on success, (false, err) on failure.
-func destroyVMQMFallback(cfg core.Config, vmid int, node string, apiErr error, onEvent func(string)) (bool, error) {
-	out, ferr := sshpkg.Run(cfg, fmt.Sprintf(
-		"bash -lc 'qm stop %d --skiplock 1 >/dev/null 2>&1 || true; qm destroy %d --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1 || true; if qm config %d >/dev/null 2>&1; then echo __STILL_PRESENT__; fi'",
-		vmid, vmid, vmid,
-	))
-	if ferr == nil && !strings.Contains(out, "__STILL_PRESENT__") {
-		onEvent(fmt.Sprintf("  - removed VMID %d on node %s (qm fallback)", vmid, node))
-		return true, nil
+// destroyVMQMFallback force-stops and deletes a VM with qm on the server it is
+// on. qm only knows the VMs of its own server.
+func destroyVMQMFallback(cfg core.Config, vmid int, node string, apiErr error, onEvent func(string)) error {
+	cmd := fmt.Sprintf("qm stop %[1]d --skiplock 1 >/dev/null 2>&1; qm destroy %[1]d --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1; if qm config %[1]d >/dev/null 2>&1; then echo __STILL_PRESENT__; else echo __GONE__; fi", vmid)
+	out, err := sshpkg.Run(cfg, fmt.Sprintf("if [ \"$(hostname)\" = '%s' ]; then %s; else ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new 'root@%s' '%s'; fi", node, cmd, node, cmd))
+	if err != nil {
+		return fmt.Errorf("delete: %w; with qm: %w", apiErr, err)
 	}
-	if ferr != nil {
-		return false, fmt.Errorf("api delete failed: %w; qm fallback failed: %w", apiErr, ferr)
+	if !strings.Contains(out, "__GONE__") {
+		return fmt.Errorf("VM %d is still on %s: %w", vmid, node, apiErr)
 	}
-	return false, fmt.Errorf("vmid %d still present on node %s after API+qm cleanup", vmid, node)
+	onEvent(fmt.Sprintf("  - removed VMID %d on node %s (with qm)", vmid, node))
+	return nil
 }
 
 // ExportWildcardTLS backs up the wildcard-tls secret from the first CP node
@@ -306,18 +310,9 @@ func CleanupTemplateVM(cfg core.Config, pc proxmox.Client) {
 	if templateVMID == 0 {
 		return
 	}
-	fmt.Printf("  removing template VM %d\n", templateVMID)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	_ = pc.StopVM(ctx, cfg.ProxmoxNode, templateVMID)
-	time.Sleep(2 * time.Second)
-	ctx2, cancel2 := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel2()
-	if err := pc.DeleteVM(ctx2, cfg.ProxmoxNode, templateVMID); err != nil {
-		_, _ = sshpkg.Run(cfg, fmt.Sprintf(
-			"qm destroy %d --purge 1 --destroy-unreferenced-disks 1 >/dev/null 2>&1 || true",
-			templateVMID,
-		))
+	err := Destroy(cfg, pc, DestroyVM{VMID: templateVMID, Name: TemplateName, Node: cfg.ProxmoxNode}, func(l string) { fmt.Println(l) })
+	if err != nil {
+		fmt.Printf("  warn: template: %v\n", err)
 	}
 }
 

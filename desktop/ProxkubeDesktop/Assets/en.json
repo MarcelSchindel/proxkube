@@ -458,6 +458,7 @@
  "Der Cluster hat {0} von {1} Ausfällen überstanden, nicht überstanden oder nicht getestet: {2}": "the cluster survived {0} of {1} failures, not survived or not tested: {2}",
  "Der Cluster ist nicht gesund, es wurde nichts abgeschaltet: {0}": "the cluster is not healthy, nothing was switched off: {0}",
  "Der Cluster ist noch nicht installiert.": "The cluster is not installed yet.",
+ "Der Cluster ist schon da, oder andere VMs haben seine Nummern: {0}. Es wurde nichts geändert. Den Cluster mit allen Daten ersetzen: install --reinstall. Für andere Nummern CP_VMID_START, WORKER_VMID_START und LB_VMID ändern": "the cluster is already there, or other VMs use its numbers: {0}. Nothing was changed. To replace the cluster with all its data: install --reinstall. For other numbers change CP_VMID_START, WORKER_VMID_START and LB_VMID",
  "Der Cluster läuft mit {0} von {1} Nodes weiter. Host wieder einschalten – die VMs starten mit ihm (Autostart) und treten dem Cluster von selbst wieder bei.": "The cluster keeps running with {0} of {1} nodes. Switch the host on again – the VMs start with it and rejoin the cluster by themselves.",
  "Der Cluster übersteht den Ausfall jedes einzelnen Hosts.": "The cluster survives the failure of any single host.",
  "Der Container beendet sich direkt nach dem Start ({0} Neustarts).": "The container exits right after starting ({0} restarts).",
