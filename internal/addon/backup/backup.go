@@ -86,6 +86,10 @@ fi
 
 for VMID in ${VMIDS}; do
   NAME=$(qm list | awk -v v="${VMID}" 'NR>1 && $1==v {print $2}')
+  # frozen together, VMs with Longhorn wait for each other for ever
+  if ! qm config "${VMID}" | grep -q '^agent:.*freeze-fs[a-z-]*=0'; then
+    qm set "${VMID}" --agent enabled=1,freeze-fs-on-backup=0 >/dev/null || { echo "$(date -u +%FT%TZ)  WARN: no snapshot of ${NAME}, it could freeze the cluster" >&2; continue; }
+  fi
   if qm snapshot "${VMID}" "${SNAP_NAME}" --description "proxkube automated backup" 2>&1; then
     echo "$(date -u +%FT%TZ)  snapshot ${NAME} (${VMID}) → ${SNAP_NAME}"
   else

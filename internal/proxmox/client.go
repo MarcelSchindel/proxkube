@@ -247,6 +247,12 @@ func (c *client) VMDescription(ctx context.Context, node string, vmid int) (stri
 	return resp.Data.Description, err
 }
 
+// Agent is the setting of the guest agent for the VMs of a cluster. Without the
+// second part Proxmox freezes the disks of a VM for a snapshot. Longhorn keeps
+// the copies of a volume on several VMs: frozen together, each one waits for
+// the others to write, and none of them comes back.
+const Agent = "enabled=1,freeze-fs-on-backup=0"
+
 func (c *client) SetVMConfig(ctx context.Context, node string, vmid int, params map[string]string) error {
 	endpoint := fmt.Sprintf("/api2/json/nodes/%s/qemu/%d/config", node, vmid)
 	form := url.Values{}

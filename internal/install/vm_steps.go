@@ -368,7 +368,7 @@ type vmCreator struct {
 func (vc *vmCreator) enableAgent(p VMPlan) {
 	sctx, cancel := context.WithTimeout(vc.ctx, 20*time.Second)
 	defer cancel()
-	if err := vc.pc.SetVMConfig(sctx, p.Node, p.VMID, map[string]string{"agent": "enabled=1"}); err != nil {
+	if err := vc.pc.SetVMConfig(sctx, p.Node, p.VMID, map[string]string{"agent": proxmox.Agent}); err != nil {
 		vc.r.StepEvent(fmt.Sprintf("  - warn: could not enable QEMU agent on %s (%d): %v", p.Name, p.VMID, err))
 	}
 }

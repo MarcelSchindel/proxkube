@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,10 +14,13 @@ import (
 
 type fakePVE struct {
 	proxmox.Client
-	vms   []proxmox.VMStatus
-	snaps map[int]bool
-	state map[int]string
-	log   []string
+	vms    []proxmox.VMStatus
+	snaps  map[int]bool
+	state  map[int]string
+	log    []string
+	mu     sync.Mutex
+	fixed  map[int]bool
+	refuse int
 }
 
 func (f *fakePVE) ListNodes(context.Context) ([]proxmox.NodeStatus, error) {
@@ -83,5 +87,38 @@ func TestRollbackNeedsAllControlPlanes(t *testing.T) {
 	f.snaps[201] = false
 	if err := RollbackAllVMs(cfg, "s1", func(string) {}); err == nil || len(f.log) > 0 {
 		t.Errorf("err %v, done: %v", err, f.log)
+	}
+}
+
+func (f *fakePVE) SetVMConfig(_ context.Context, _ string, id int, p map[string]string) error {
+	if id == f.refuse {
+		return fmt.Errorf("locked")
+	}
+	if p["agent"] == "enabled=1,freeze-fs-on-backup=0" {
+		f.fixed[id] = true
+	}
+	return nil
+}
+
+func (f *fakePVE) CreateVMSnapshot(_ context.Context, _ string, id int, _, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.log = append(f.log, fmt.Sprintf("snap %d", id))
+	if len(f.fixed) != 3 {
+		return fmt.Errorf("a VM would be frozen")
+	}
+	return nil
+}
+
+// VMs with Longhorn that are frozen together wait for each other for ever.
+func TestSnapshotFreezesNothing(t *testing.T) {
+	f := fakeCluster(t)
+	f.fixed = map[int]bool{}
+	if err := CreateSnapshotAllVMs(cfg, "s2", "", func(string) {}); err != nil || len(f.log) != 3 {
+		t.Errorf("%v %v", err, f.log)
+	}
+	f.log, f.fixed, f.refuse = nil, map[int]bool{}, 210
+	if err := CreateSnapshotAllVMs(cfg, "s2", "", func(string) {}); err == nil || len(f.log) != 0 {
+		t.Errorf("a snapshot although one VM would freeze: %v %v", err, f.log)
 	}
 }

@@ -102,15 +102,31 @@ func GatherSnapshots(cfg core.Config) (ClusterSnapData, error) {
 	return ClusterSnapData{VMs: infos}, nil
 }
 
+// neverFreeze sets proxmox.Agent for VMs of earlier versions, before the first
+// snapshot begins.
+func neverFreeze(pc proxmox.Client, refs []VMRef) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	for _, r := range refs {
+		if err := pc.SetVMConfig(ctx, r.Node, r.VMID, map[string]string{"agent": proxmox.Agent}); err != nil {
+			return fmt.Errorf("no snapshot: %s could freeze the cluster: %w", r.Name, err)
+		}
+	}
+	return nil
+}
+
 // CreateSnapshotAllVMs creates a snapshot on every cluster VM in parallel.
 func CreateSnapshotAllVMs(cfg core.Config, snapName, desc string, onLine func(string)) error {
-	pc, err := proxmox.New(cfg)
+	pc, err := newClient(cfg)
 	if err != nil {
 		return err
 	}
 
 	refs, err := ClusterVMRefs(cfg, pc)
 	if err != nil {
+		return err
+	}
+	if err := neverFreeze(pc, refs); err != nil {
 		return err
 	}
 

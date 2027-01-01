@@ -587,7 +587,7 @@ func buildCloudInitParams(cores, memory int, cpuType, ipConfig, user, dns string
 		"cpu":       strings.TrimSpace(cpuType),
 		"ipconfig0": ipConfig,
 		"ciuser":    strings.TrimSpace(user),
-		"agent":     "enabled=1",
+		"agent":     proxmox.Agent,
 		// nach einem Neustart/Stromausfall des Proxmox-Hosts sollen die Cluster-VMs von selbst wiederkommen
 		"onboot": "1",
 	}
