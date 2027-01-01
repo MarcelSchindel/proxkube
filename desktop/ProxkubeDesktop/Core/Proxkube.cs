@@ -346,6 +346,7 @@ namespace ProxkubeDesktop.Core
             env.Remove("NO_COLOR");
             env.Remove("TERM");
             env.Remove("PKGO_TUI");
+            env["PROXKUBE_LANG"] = Lang.En ? "en" : "de";
             foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
             System.Diagnostics.Process.Start(psi);
         }

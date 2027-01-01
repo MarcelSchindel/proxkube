@@ -93,7 +93,7 @@ func appBackupRow(name string, r appbackup.AppResult) browserRow {
 	default:
 		size, away = fmtBytes(uint64(r.Bytes)), fmt.Sprintf("%d s", r.Stopped) //nolint:gosec // never negative
 	}
-	row.cells = []string{ui.AppTile(name) + " " + ui.C(ui.White, name), state, when, size, away}
+	row.cells = []string{ui.AppTile(name) + " " + ui.Raw(ui.White, name), state, when, size, away}
 	row.actions = []rowAction{{label: "Back it up now", do: func() tea.Cmd {
 		return openJob(jobSpec{title: "Back up " + name, args: []string{"app-backup", "run", name}})
 	}}, {label: "Bring it back", note: "choose an earlier state", do: func() tea.Cmd { return open("app-restore", restorePage(name)) }}}
@@ -120,7 +120,7 @@ func restorePage(app string) openFunc {
 			when := b.Time.Local().Format("2006-01-02 15:04")
 			made := "every night, or by hand"
 			if b.Before != "" {
-				made = "before a " + b.Before
+				made = map[string]string{"restore": "before a restore", "update": "before an update"}[b.Before]
 			}
 			d.rows = append(d.rows, browserRow{cells: []string{ui.C(ui.White, when), ago(b.Time), b.App, fmtBytes(uint64(b.Bytes)), ui.C(ui.Dim, made)}, actions: []rowAction{{label: "bring it back", do: func() tea.Cmd { //nolint:gosec // never negative
 				return openJob(jobSpec{title: b.App + " as of " + when, args: []string{"app-backup", "restore", b.App, b.Run, "--yes"}, danger: true, word: b.App,
@@ -160,7 +160,7 @@ var openDisks = browse("A disk in a Proxmox server", "Looking for disks in the s
 		if x.USB {
 			kind = "USB, " + kind
 		}
-		row := browserRow{cells: []string{x.Host, ui.C(ui.White, x.Path), fmtBytes(uint64(x.Free)), fmtBytes(uint64(x.Size)), kind}} //nolint:gosec // never negative
+		row := browserRow{cells: []string{x.Host, ui.Raw(ui.White, x.Path), fmtBytes(uint64(x.Free)), fmtBytes(uint64(x.Size)), kind}} //nolint:gosec // never negative
 		if x.Mounted {
 			row.actions = []rowAction{{label: "use it", do: func() tea.Cmd { return setupJob("--disk", x.Host+":"+x.Path, nil) }}}
 		} else {

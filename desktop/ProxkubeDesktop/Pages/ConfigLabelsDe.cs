@@ -8,6 +8,17 @@ namespace ProxkubeDesktop.Pages
     {
         public static readonly Dictionary<string, (string Label, string Desc)> Map = new()
         {
+            ["APP_BACKUP_TARGET"] = ("Wohin", "disk = Platte in einem Proxmox-Server; nfs = NAS; sftp = beliebiger Server mit SSH; s3 = Speicher im Internet. Übernommen wird es mit: app-backup setup"),
+            ["APP_BACKUP_ADDRESS"] = ("Adresse", "disk: /mnt/usb oder pve2:/mnt/usb; nfs: 192.168.1.5:/volume1/backup; sftp: user@host:/pfad; s3: https://host/bucket"),
+            ["APP_BACKUP_S3_ACCESS_KEY"] = ("S3-Zugriffsschlüssel", "ID des S3-Zugriffsschlüssels"),
+            ["APP_BACKUP_S3_SECRET_KEY"] = ("S3-Geheimschlüssel", "Geheimer S3-Schlüssel"),
+            ["APP_BACKUP_S3_REGION"] = ("S3-Region", "Nur falls dein Anbieter eine verlangt"),
+            ["APP_BACKUP_SCHEDULE"] = ("Wann", "Cron-Ausdruck (Standard: 30 2 * * *, jede Nacht um 02:30)"),
+            ["APP_BACKUP_KEEP"] = ("Wie viele bleiben", "Tage, Wochen und Monate (Standard: 7 4 6)"),
+            ["APP_BACKUP_SKIP"] = ("Auslassen", "Apps, die nicht gesichert werden, durch Kommas getrennt"),
+            ["APP_BACKUP_PASSWORD"] = ("Passwort", "Wird erzeugt. Ohne es kann niemand die Sicherungen lesen: Bewahre eine Kopie woanders auf"),
+            ["APP_BACKUP_SSH_KEY"] = ("SSH-Schlüssel", "Wird erzeugt, für disk und sftp"),
+            ["APP_BACKUP_IMAGE"] = ("Image", "leer = das von proxkube"),
             ["CLUSTER_NAME"] = ("Clustername", "Für kubeconfig-Kontext, Labels und DNS-Einträge"),
             ["DEPLOY_TARGET"] = ("Ziel", "Wo der Cluster läuft (Proxmox im Heimnetz oder Hetzner)"),
             ["PROXMOX_HOST"] = ("Proxmox-Host", "IP oder Hostname des Proxmox-Servers (die echte IP, nicht ein Proxy davor)"),

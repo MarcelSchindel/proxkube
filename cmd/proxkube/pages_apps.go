@@ -326,7 +326,7 @@ var openIngress = browse("Addresses", "Looking for addresses …", func(cfg runt
 			cert = ui.Dot(st) + " " + ui.C(ui.Text, fmt.Sprintf("%d days left", r.DaysLeft))
 		}
 		url := "https://" + r.Host
-		d.rows = append(d.rows, browserRow{cells: []string{ui.C(ui.White, r.Host), r.Namespace, cert, r.Issuer}, actions: []rowAction{{label: "copy the address", do: func() tea.Cmd { return copyText("Address", url) }}}})
+		d.rows = append(d.rows, browserRow{cells: []string{ui.Raw(ui.White, r.Host), r.Namespace, cert, r.Issuer}, actions: []rowAction{{label: "copy the address", do: func() tea.Cmd { return copyText("Address", url) }}}})
 	}
 	return d, err
 })
@@ -345,7 +345,7 @@ var openVolumes = browse("Volumes", "Looking for volumes …", func(cfg runtimeC
 		if r.Status != "Bound" {
 			st = ui.Dot(ui.Warn) + " " + ui.C(ui.Amber, strings.ToLower(r.Status))
 		}
-		d.rows = append(d.rows, browserRow{cells: []string{ui.AppTile(r.Namespace) + " " + ui.C(ui.White, r.Namespace), r.Name, r.Capacity, st, copies[r.Namespace+"/"+r.Name], r.StorageClass}})
+		d.rows = append(d.rows, browserRow{cells: []string{ui.AppTile(r.Namespace) + " " + ui.Raw(ui.White, r.Namespace), r.Name, r.Capacity, st, copies[r.Namespace+"/"+r.Name], r.StorageClass}})
 	}
 	return d, err
 })
@@ -386,7 +386,7 @@ var openGitops = browse("Apps from Git", "Asking Argo CD …", func(cfg runtimeC
 		} else {
 			acts = append(acts, rowAction{label: "Follow Git again", do: gitops("Follow Git", "auto", a.Name, "on")})
 		}
-		d.rows = append(d.rows, browserRow{cells: []string{ui.C(ui.White, a.Name), sync, health, auto}, actions: acts})
+		d.rows = append(d.rows, browserRow{cells: []string{ui.Raw(ui.White, a.Name), sync, health, auto}, actions: acts})
 	}
 	return d, nil
 })

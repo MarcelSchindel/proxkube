@@ -181,7 +181,7 @@ var openSchedule = browse("Back up automatically", "Looking at the schedules …
 			cron, keep = s.Schedule, keeps
 			acts[0].do = func() tea.Cmd { return open("schedule", scheduleForm(what, kind, cron, keep)) }
 			acts = append(acts, rowAction{label: "Turn off", danger: true, do: func() tea.Cmd {
-				return openJob(jobSpec{title: "No more automatic " + strings.ToLower(what[:1]) + what[1:], args: []string{"backup-schedule", "disable-" + kind}, ask: "Backups that exist stay."})
+				return openJob(jobSpec{title: map[string]string{"etcd": "No more automatic cluster backups", "vm": "No more automatic VM snapshots"}[kind], args: []string{"backup-schedule", "disable-" + kind}, ask: "Backups that exist stay."})
 			}})
 		}
 		d.rows = append(d.rows, browserRow{cells: []string{ui.C(ui.White, what), state, when, keeps, s.Host}, actions: acts})

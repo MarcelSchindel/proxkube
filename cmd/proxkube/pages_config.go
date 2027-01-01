@@ -257,7 +257,7 @@ func (m configUIModel) page() ui.Page {
 	}
 	h, top := m.height, ""
 	if m.asking || m.search != "" {
-		top = ui.C(ui.Dim, "Search  ") + ui.B(ui.White, m.search)
+		top = ui.C(ui.Dim, "Search  ") + ui.Raw(ui.White, m.search)
 		if m.asking {
 			top = ui.C(ui.Dim, "Search  ") + ui.Input(m.search, len([]rune(m.search)), 32)
 		}

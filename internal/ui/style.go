@@ -31,27 +31,27 @@ var (
 )
 
 // C colours text.
-func C(c color.Color, s string) string { return lipgloss.NewStyle().Foreground(c).Render(s) }
+func C(c color.Color, s string) string { return Raw(c, T(s)) }
 
 // B colours text and makes it bold.
 func B(c color.Color, s string) string {
-	return lipgloss.NewStyle().Foreground(c).Bold(true).Render(s)
+	return lipgloss.NewStyle().Foreground(c).Bold(true).Render(T(s))
 }
 
 // Chip is text on a coloured field.
 func Chip(fg, bg color.Color, s string) string {
-	return lipgloss.NewStyle().Foreground(fg).Background(bg).Bold(true).Render(" " + s + " ")
+	return lipgloss.NewStyle().Foreground(fg).Background(bg).Bold(true).Render(" " + T(s) + " ")
 }
 
 // Width is the number of cells a text takes.
-func Width(s string) int { return ansi.StringWidth(s) }
+func Width(s string) int { return ansi.StringWidth(T(s)) }
 
 // Cut shortens a text to w cells.
 func Cut(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
-	return ansi.Truncate(s, w, "…")
+	return ansi.Truncate(T(s), w, "…")
 }
 
 // Pad cuts or fills a text to exactly w cells.
@@ -76,7 +76,12 @@ func Between(left, right string, w int) string {
 }
 
 // Wrap breaks a text into lines of at most w cells.
-func Wrap(s string, w int) []string {
+func Wrap(s string, w int) []string { return wrap(T(s), w) }
+
+// WrapRaw is Wrap for text that is not ours.
+func WrapRaw(s string, w int) []string { return wrap(s, w) }
+
+func wrap(s string, w int) []string {
 	return strings.Split(ansi.Wrap(strings.ReplaceAll(s, "\t", "  "), max(w, 1), " /,"), "\n")
 }
 

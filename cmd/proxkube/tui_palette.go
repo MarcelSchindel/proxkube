@@ -27,7 +27,7 @@ func (p palette) matches() []entry {
 	var hits []hit
 	words := strings.Fields(strings.ToLower(p.query))
 	for _, e := range catalog() {
-		title, all := strings.ToLower(e.title), strings.ToLower(e.title+" "+e.desc+" "+e.also+" "+e.action)
+		title, all := strings.ToLower(ui.T(e.title)), strings.ToLower(strings.Join([]string{e.title, e.desc, e.also, e.action, ui.T(e.title), ui.T(e.desc)}, " "))
 		score, ok := 0, true
 		for _, w := range words {
 			switch {

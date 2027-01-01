@@ -70,6 +70,7 @@ func catalog() []entry {
 		{section: secSettings, group: "Settings", title: "Earlier configurations", desc: "Compare, and go back to one", action: "versions", also: "history undo restore config", needsCfg: true, looks: true, open: openVersions},
 		{section: secSettings, group: "Settings", title: "Domain at Cloudflare", desc: "Checks the token, you choose the domain", action: "cloudflare", also: "dns zone token tls", needsCfg: true, looks: true, open: openCloudflare},
 		{section: secSettings, group: "Settings", title: "Log in with Authentik", desc: "An account for everyone who uses kubectl", action: "oidc", also: "oidc sso kubectl", needsCfg: true, looks: true, open: openOIDC},
+		{section: secSettings, group: "Settings", title: "Language", desc: "German or English", action: "language", also: "deutsch sprache german english", looks: true, open: openLanguage},
 		{section: secSettings, group: "Connect", title: "iPhone app", desc: "Address, code and how to add it", action: "mobile", also: "phone qr", needsCfg: true, looks: true, open: openMobile},
 		{section: secSettings, group: "Connect", title: "Claude", desc: "Let it look after the cluster", action: "claude", also: "mcp ai assistant", needsCfg: true, looks: true, open: openClaude},
 		{section: secSettings, group: "Connect", title: "Nautik", desc: "Another app, with full access", action: "nautik", also: "phone", needsCfg: true, danger: true, open: openNautik},

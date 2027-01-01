@@ -71,7 +71,7 @@ var openPods = browse("Programs with problems", "Looking at all pods …", func(
 		columns: []ui.Column{{Title: "Pod"}, {Title: "App", Drop: 2}, {Title: "Problem"}, {Title: "Restarts", Right: true}, {Title: "Node", Drop: 1}, {Title: "Age", Right: true, Drop: 3}}}
 	for _, r := range list.Rows {
 		ns, name := r.Namespace, r.Name
-		d.rows = append(d.rows, browserRow{cells: []string{ui.C(ui.White, name), ns, ui.Dot(ui.Bad) + " " + ui.C(ui.Red, firstNonEmpty(r.Reason, r.Phase)), fmt.Sprint(r.Restarts), r.Node, ago(r.Age)}, detail: ui.C(ui.Dim, r.Message), actions: []rowAction{
+		d.rows = append(d.rows, browserRow{cells: []string{ui.Raw(ui.White, name), ns, ui.Dot(ui.Bad) + " " + ui.C(ui.Red, firstNonEmpty(r.Reason, r.Phase)), fmt.Sprint(r.Restarts), r.Node, ago(r.Age)}, detail: ui.Raw(ui.Dim, r.Message), actions: []rowAction{
 			{label: "Show what it says", note: "log", do: func() tea.Cmd { return open("log", followLog(ns, name)) }},
 			{label: "Show all details", note: "describe", do: func() tea.Cmd { return open("describe", describePage(ns, name)) }},
 			{label: "Start it again", do: func() tea.Cmd {
@@ -92,7 +92,7 @@ func describePage(ns, name string) openFunc {
 		return reportData{sub: ns, plain: true, draw: func(w int) []string {
 			var out []string
 			for _, l := range lines {
-				out = append(out, ui.C(ui.Text, ui.Cut(strings.ReplaceAll(l, "\t", "    "), w)))
+				out = append(out, ui.Raw(ui.Text, ui.Cut(strings.ReplaceAll(l, "\t", "    "), w)))
 			}
 			return out
 		}}, err
@@ -164,7 +164,7 @@ var openUpdates = browse("Updates", "Comparing with the newest versions …", fu
 				return openJob(jobSpec{title: "Update " + e.Addon, args: []string{"addon", "upgrade", e.Addon}, snap: e.Addon, ask: e.Addon + " goes from " + e.Installed + " to " + e.Latest + ". It can restart."})
 			}}}
 		}
-		row.cells = []string{ui.AppTile(e.Addon) + " " + ui.C(ui.White, e.Addon), state, e.Installed, e.Latest}
+		row.cells = []string{ui.AppTile(e.Addon) + " " + ui.Raw(ui.White, e.Addon), state, e.Installed, e.Latest}
 		d.rows = append(d.rows, row)
 	}
 	d.sub = "everything is up to date"
@@ -295,7 +295,7 @@ func scanImage(ctx context.Context, img string) (r struct {
 	out, err := exec.CommandContext(ctx, "trivy", "image", "--quiet", "--severity", "CRITICAL,HIGH", "--format", "json", img).Output() //nolint:gosec // image names from the cluster, no shell
 	var s imageScan
 	if err != nil || json.Unmarshal(out, &s) != nil {
-		r.row.cells = []string{ui.C(ui.White, img), ui.C(ui.Amber, "?"), ui.C(ui.Amber, "?"), ""}
+		r.row.cells = []string{ui.Raw(ui.White, img), ui.C(ui.Amber, "?"), ui.C(ui.Amber, "?"), ""}
 		r.row.detail = ui.C(ui.Amber, "Could not be checked")
 		return r
 	}
@@ -322,7 +322,7 @@ func scanImage(ctx context.Context, img string) (r struct {
 		}
 		return ui.B(c.Color(), fmt.Sprint(n))
 	}
-	r.row.cells = []string{ui.C(ui.White, img), num(r.critical, ui.Bad), num(r.high, ui.Warn), fmt.Sprint(fixed)}
+	r.row.cells = []string{ui.Raw(ui.White, img), num(r.critical, ui.Bad), num(r.high, ui.Warn), fmt.Sprint(fixed)}
 	if len(lines) > 0 {
 		r.row.actions = []rowAction{{label: "show them", do: func() tea.Cmd {
 			return open("holes", report(img, "", func(runtimeConfig, string) (reportData, error) {

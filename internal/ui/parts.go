@@ -271,7 +271,7 @@ func Danger(w int, title, body string, keys ...Key) string {
 
 func dialog(w int, edge, tc color.Color, title, body string, keys []Key) string {
 	var lines []string
-	for _, l := range strings.Split(body, "\n") {
+	for _, l := range strings.Split(T(body), "\n") {
 		lines = append(lines, Wrap(l, w-6)...)
 	}
 	for i := range lines {
@@ -308,22 +308,22 @@ func LogLine(l string) string {
 	case t == "":
 		return ""
 	case strings.HasPrefix(t, "✓"), strings.HasPrefix(t, "🎉"):
-		return C(Green, l)
+		return Raw(Green, l)
 	case strings.HasPrefix(t, "✗"), strings.HasPrefix(low, "error"), strings.Contains(low, "level=error"), strings.Contains(low, " err "), strings.HasPrefix(low, "fatal"), strings.HasPrefix(low, "proxkube: "):
-		return C(Red, l)
+		return Raw(Red, l)
 	case strings.HasPrefix(t, "⚠"), strings.Contains(low, "warn"):
-		return C(Amber, l)
+		return Raw(Amber, l)
 	case strings.HasPrefix(t, "→"), strings.HasPrefix(t, "▶"), strings.HasPrefix(t, "═"), strings.HasPrefix(t, ">>>"), strings.HasPrefix(t, "["):
-		return C(Soft, l)
+		return Raw(Soft, l)
 	}
-	return C(Text, l)
+	return Raw(Text, l)
 }
 
 // Tail shows the last lines of an output, wrapped.
 func Tail(lines []string, up, w, h int) string {
 	var out []string
 	for _, l := range lines {
-		for _, p := range Wrap(strings.TrimRight(l, "\r\n "), w-2) {
+		for _, p := range wrap(strings.TrimRight(l, "\r\n "), w-2) {
 			out = append(out, LogLine(p))
 		}
 	}

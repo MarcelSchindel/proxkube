@@ -103,7 +103,7 @@ func tagged(id int, cmd tea.Cmd) tea.Cmd {
 	return func() tea.Msg {
 		msg := cmd()
 		switch m := msg.(type) {
-		case nil, openMsg, toastMsg, configMsg, claudeMsg:
+		case nil, openMsg, toastMsg, configMsg, claudeMsg, languageMsg:
 			return msg
 		case tea.BatchMsg:
 			out := make(tea.BatchMsg, len(m))
