@@ -12,7 +12,7 @@ import (
 // Windows app has for it, as a text from its code. What only makes sense on one
 // side is listed with the reason.
 var inWindowsApp = map[string]string{
-	"install": `"Cluster installieren"`, "doctor": "doctor --json", "setup": "class SetupPage", "ha-plan": "ha discover --json", "nodes": "node drain", "upgrade": "upgrade --plan --json",
+	"install": `"Cluster installieren"`, "doctor": "doctor --json", "setup": "class SetupPage", "production": "production plan --json", "ha-plan": "ha discover --json", "nodes": "node drain", "upgrade": "upgrade --plan --json",
 	"os-upgrade": "os-upgrade --yes", "certs": "cert-rotate --yes", "maintenance": "class Maintenance", "diagram": "ExportPng", "status": `"System-Pods (kube-system)"`, "load": `"Speicherplatz"`,
 	"clusters": `"Alle Cluster"`, "hetzner": `"Deine Server"`, "hetzner-setup": "class HetznerSetupPage", "hetzner-offers": `"Angebote suchen"`, "hetzner-orders": `"Bestellungen"`,
 	"reinstall": "install --reinstall", "destroy": `"destroy"`, "apps": "app install", "bundles": "class BundlePicker", "own": `"Eigener Container"`, "addons": "addon install", "fits": `"Was passt noch hinein?"`,

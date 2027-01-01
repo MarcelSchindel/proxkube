@@ -21,6 +21,7 @@ namespace ProxkubeDesktop.Pages
                     Ui.Btn("Vorab prüfen", "\uE9D9", (_, _) => { if (AppState.EnsureReady()) Rows.CheckDialog(XamlRoot, "Vorab-Prüfung", "doctor --json"); }, tip: "Proxmox-Zugang, Vorlage, Speicher, freie Nummern und Adressen, DNS"),
                     Ui.Btn("Konfiguration", "\uE70F", (_, _) => AppState.Window?.Navigate("config")))));
 
+            Add(ProductionCard());
             Add(UpgradeCard());
             Add(SystemCard());
 
@@ -62,6 +63,7 @@ namespace ProxkubeDesktop.Pages
             base.Shown();
             FillWorkers();
             ResetPlan();
+            ResetProduction();
             if (Demo.On) { ShowUpgradeDemo(false); return; }
             if (_resizeNodes.Count == 0 && AppState.Snapshot?.K8sReachable == true && AppState.Cfg.Ready) LoadResizeNodes();
         }

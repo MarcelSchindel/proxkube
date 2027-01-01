@@ -40,9 +40,23 @@ It is a homelab tool, not a certified baseline. Check a running cluster with
 | **Backups of the data** | Need the add-on Velero with a storage outside the cluster |
 | **Private addresses** | `proxkube addon expose <addon> tailnet` makes an add-on reachable over Tailscale only |
 
+## The strict profile
+
+`SECURITY_PROFILE=hardened`, which the production template sets, changes this at the installation:
+
+- **Secrets are encrypted in etcd** (secretbox) and so in every cluster backup. The key is in the configuration on your computer (`SECRETS_ENCRYPTION_KEY`) and on the control planes, readable for root only. Without it a backup cannot be used on new control planes.
+- **Audit log** on every control plane, 30 days: who changed what, and who opened a shell in a pod. It never contains the content of a Secret.
+- **Pod Security** `baseline` for every namespace without a label of its own, and a warning for what is not `restricted`. The system namespaces from above are excepted.
+- **API server, controller manager and scheduler**: TLS 1.2 or newer with good ciphers, no profiling.
+- **Kubelet**: the seccomp profile of the runtime for every pod, a limit of processes, and it checks the kernel settings.
+- **Apps** from the catalog and your own containers are reached by Traefik, Tailscale, Uptime Kuma and Homepage only, not by other apps.
+- **VMs**: SSH only with a key and not as root, security updates by themselves, strict kernel settings. They do not restart by themselves, `proxkube os-upgrade` does that one node after the other.
+
+`proxkube security` checks on the nodes that it works. It follows the CIS benchmark, but it has not been certified and does not fulfil every point of it: the key for the Secrets is on the control planes and not in a KMS, the disks of the VMs are not encrypted, and outgoing traffic is not limited.
+
 ## What proxkube does not do
 
-- **Secrets are not encrypted in etcd.** Whoever gets a cluster backup or the disk of a control plane can read them. This includes the unseal keys of Vault, which are stored in a Secret.
+- **Without the strict profile, Secrets are not encrypted in etcd.** Whoever gets a cluster backup or the disk of a control plane can read them. This includes the unseal keys of Vault, which are stored in a Secret.
 - **Cluster backups stay on the control planes.** They contain Kubernetes, not the data in volumes. Copy them elsewhere, and test a restore.
 - **No network separation without Cilium or Calico**, see above.
 - **It does not protect against a compromised Proxmox host**, nor against a computer that holds the kubeconfig or the SSH key: both have full access.

@@ -350,7 +350,7 @@ func scalePrepareNodes(ctx context.Context, cfg core.Config, deps Deps, workers 
 		onLine(fmt.Sprintf("  ✓ %s SSH reachable", w.Name))
 
 		onLine(fmt.Sprintf("  → Preparing %s (cloud-init, system config, services)…", w.Name))
-		if err := prepareWorkerNode(ctx, cfg, deps.SSH, deps.K8sVersion, w.Name, w.IP, onLine); err != nil {
+		if err := prepareWorkerNode(ctx, cfg, deps.SSH, deps.K8sVersion, w.Name, w.IP, false, onLine); err != nil {
 			return fmt.Errorf("prepare %s: %w", w.Name, err)
 		}
 		onLine(fmt.Sprintf("  ✓ %s ready", w.Name))
@@ -426,7 +426,7 @@ func approveCSRsWithRetry(deps Deps, wantCount int, onLine func(string)) {
 // prepareWorkerNode runs the same setup steps as stepInstallK8sPackages on a
 // freshly-cloned VM: cloud-init wait, system config, package install if
 // missing, and service enablement.
-func prepareWorkerNode(ctx context.Context, cfg core.Config, ssh sshpkg.VMRunner, k8sVersionFn func() (string, error), name, ip string, onLine func(string)) error {
+func prepareWorkerNode(ctx context.Context, cfg core.Config, ssh sshpkg.VMRunner, k8sVersionFn func() (string, error), name, ip string, external bool, onLine func(string)) error {
 	runScript := func(label, script string) error {
 		out, err := ssh.RunCtx(ctx, ip, "bash -lc "+shellEscape("set -euo pipefail\n"+script))
 		if err != nil {
@@ -504,6 +504,16 @@ sudo sed -i "/swap/d" /etc/fstab || true
 
 	if err := runScript("packages", packagesScript(k8sVersion)); err != nil {
 		return err
+	}
+
+	if installpkg.Hardened(cfg) {
+		script := installpkg.HardenNodeScript
+		if external {
+			script = installpkg.HardenKernelScript // its SSH and updates are up to the owner
+		}
+		if err := runScript("harden the system", script); err != nil {
+			return err
+		}
 	}
 
 	return runScript("enable services", `

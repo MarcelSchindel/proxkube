@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
+	installpkg "github.com/MarcelSchindel/proxkube/internal/install"
 	"github.com/MarcelSchindel/proxkube/internal/lifecycle/upgrade"
 	sshpkg "github.com/MarcelSchindel/proxkube/internal/ssh"
 )
@@ -91,7 +92,7 @@ func JoinExternalNode(cfg core.Config, deps Deps, n ExternalNode, onLine func(st
 	}
 
 	onLine(fmt.Sprintf("→ Preparing %s (container runtime, kubeadm, kubelet)…", n.Name))
-	if err := prepareWorkerNode(ctx, ext, runner, deps.K8sVersion, n.Name, n.IP, onLine); err != nil {
+	if err := prepareExternal(ctx, ext, deps, runner, n, onLine); err != nil {
 		return fmt.Errorf("prepare %s: %w", n.Name, err)
 	}
 
@@ -127,6 +128,13 @@ func JoinExternalNode(cfg core.Config, deps Deps, n ExternalNode, onLine func(st
 	}
 	onLine(fmt.Sprintf("✓ %s joined the cluster as a worker.", n.Name))
 	return nil
+}
+
+func prepareExternal(ctx context.Context, cfg core.Config, deps Deps, ssh sshpkg.VMRunner, n ExternalNode, onLine func(string)) error {
+	if err := prepareWorkerNode(ctx, cfg, ssh, deps.K8sVersion, n.Name, n.IP, true, onLine); err != nil || !n.ControlPlane {
+		return err
+	}
+	return installpkg.HardenExternalControlPlane(cfg, func(cmd string) error { _, err := ssh.RunCtx(ctx, n.IP, cmd); return err })
 }
 
 // externalJoinCommand builds the kubeadm join command for the device (with

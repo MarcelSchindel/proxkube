@@ -103,6 +103,22 @@ Die Apps werden im laufenden Betrieb kopiert. Am Ende wird jede für einige Seku
 > [!IMPORTANT]
 > Ohne das Passwort kann niemand die Sicherung lesen, auch du nicht. Es steht in der Konfiguration auf deinem PC. Bewahre eine Kopie woanders auf, zum Beispiel im Passwort-Manager.
 
+## Vorlage für den produktiven Einsatz
+
+Eine Vorlage für einen Cluster, auf den du dich verlassen willst. In der Windows-App steht sie unter Cluster, im Terminal unter Cluster → Vorlage für den produktiven Einsatz:
+
+    proxkube production plan     # was sie einstellt und was noch fehlt
+    proxkube production setup    # in die Konfiguration schreiben
+    proxkube production up       # Cluster und alles, was dazugehört, installieren
+
+- **Verschlüsselt**: Passwörter in etcd und in Cluster-Sicherungen sowie der Verkehr zwischen den Nodes.
+- **Streng**: Audit-Protokoll, Pod-Sicherheit in jedem Namespace, getrennte Apps, SSH nur mit Schlüssel, Kernel-Einstellungen, Sicherheitsupdates von selbst.
+- **Überwacht**: Kyverno, Falco, Prometheus und Grafana. Mit einer Domain auch Zertifikate und gemeinsame Anmeldung.
+- **Gesichert**: der Cluster jede Nacht, dazu jeden Sonntag Wartung. Für die Daten der Apps wählst du ein Ziel.
+- **Hochverfügbar** ab drei Proxmox-Hosts.
+
+Sie ist für einen neuen Cluster, denn Verschlüsselung und Netzwerk stehen mit der Installation fest. `proxkube security` sieht auf den Nodes nach, ob der Schutz wirklich greift. Was sie nicht abdeckt, steht in [SECURITY.md](SECURITY.md).
+
 ## Hochverfügbarkeit
 
 ![Einrichtung von drei Servern in der Windows-App](docs/images/setup.jpg)

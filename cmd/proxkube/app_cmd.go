@@ -16,6 +16,7 @@ import (
 
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 	"github.com/MarcelSchindel/proxkube/internal/apps"
+	installpkg "github.com/MarcelSchindel/proxkube/internal/install"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
 	secretspkg "github.com/MarcelSchindel/proxkube/internal/observability/secrets"
 )
@@ -300,7 +301,8 @@ func installApp(cfg runtimeConfig, a apps.App) error {
 
 	a = keepMajor(cfg, a)
 	deps := buildPostInstallDeps()
-	opts := apps.Options{StorageClass: pi.StorageClassForAddon(deps, cfg, "APPS_STORAGE_CLASS")}
+	opts := apps.Options{StorageClass: pi.StorageClassForAddon(deps, cfg, "APPS_STORAGE_CLASS"),
+		Isolate: installpkg.Hardened(cfg) && envBool(cfg, "NETWORK_POLICIES_ENABLED", true)}
 	if domain := pi.ClusterDomain(cfg); domain != "" && a.Web != "" {
 		opts.FQDN = a.Name + "." + domain
 	}

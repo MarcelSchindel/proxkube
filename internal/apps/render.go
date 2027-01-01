@@ -9,6 +9,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	netv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -20,6 +21,7 @@ import (
 type Options struct {
 	StorageClass string // "" = cluster default
 	FQDN         string // web address when a domain is configured ("" = none)
+	Isolate      bool   // only the ways in that the app needs
 }
 
 // SecretName is the Secret holding the generated values of an app.
@@ -129,6 +131,9 @@ func Render(a App, o Options) (string, error) {
 			objs = append(objs, service(a, c))
 		}
 	}
+	if o.Isolate {
+		objs = append(objs, networkPolicy(a))
+	}
 	docs := make([]string, 0, len(objs))
 	for _, obj := range objs {
 		b, err := yaml.Marshal(obj)
@@ -138,6 +143,36 @@ func Render(a App, o Options) (string, error) {
 		docs = append(docs, string(b))
 	}
 	return strings.Join(docs, "---\n"), nil
+}
+
+// waysIn are the namespaces that reach the web page of an app: the proxies, and
+// what looks whether it answers.
+var waysIn = []string{"traefik", "tailscale", "uptime-kuma", "homepage"}
+
+// networkPolicy lets in what belongs to the app and the ways in. Ports on the
+// node, such as the DNS of AdGuard, stay open for everybody.
+func networkPolicy(a App) *netv1.NetworkPolicy {
+	p := &netv1.NetworkPolicy{
+		TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "NetworkPolicy"},
+		ObjectMeta: metav1.ObjectMeta{Name: "only-known-ways-in", Namespace: a.Name, Labels: labels(a, "")},
+		Spec: netv1.NetworkPolicySpec{PolicyTypes: []netv1.PolicyType{netv1.PolicyTypeIngress}, Ingress: []netv1.NetworkPolicyIngressRule{{
+			From: []netv1.NetworkPolicyPeer{{PodSelector: &metav1.LabelSelector{}}, {NamespaceSelector: &metav1.LabelSelector{
+				MatchExpressions: []metav1.LabelSelectorRequirement{{Key: "kubernetes.io/metadata.name", Operator: metav1.LabelSelectorOpIn, Values: waysIn}}}}},
+		}}},
+	}
+	var open []netv1.NetworkPolicyPort
+	for _, c := range a.Components {
+		for _, port := range c.Ports {
+			if port.HostPort > 0 {
+				proto, n := protocol(port), intstr.FromInt32(int32(port.Port))
+				open = append(open, netv1.NetworkPolicyPort{Protocol: &proto, Port: &n})
+			}
+		}
+	}
+	if open != nil {
+		p.Spec.Ingress = append(p.Spec.Ingress, netv1.NetworkPolicyIngressRule{Ports: open})
+	}
+	return p
 }
 
 func labels(a App, component string) map[string]string {

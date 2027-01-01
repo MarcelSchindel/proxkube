@@ -8,6 +8,7 @@ func catalog() []entry {
 		{section: secCluster, group: "Set up", title: "Install the cluster", desc: "VMs and Kubernetes, in about 15 minutes", action: "install", also: "create new setup", needsCfg: true, open: openInstall},
 		{section: secCluster, group: "Set up", title: "Check before the setup", desc: "Proxmox, storage, addresses, DNS", action: "doctor", also: "doctor preflight", needsCfg: true, looks: true, open: openDoctor},
 		{section: secCluster, group: "Set up", title: "New cluster", desc: "Connects with Proxmox and suggests sizes", action: "setup", also: "wizard playground first configuration", open: openSetup},
+		{section: secCluster, group: "Set up", title: "Production template", desc: "Hardened, monitored and backed up, in one step", action: "production", also: "security hardening secure cis best practice template", needsCfg: true, looks: true, open: openProduction},
 		{section: secCluster, group: "Set up", title: "Spread over several servers", desc: "Goes on when a server fails", action: "ha-plan", also: "high availability discover suggest", needsCfg: true, looks: true, open: openHAPlan},
 		{section: secCluster, group: "Nodes and versions", title: "Nodes", desc: "Add, empty, resize or remove", action: "nodes", also: "worker scale drain cordon raspberry prune vm-resize memory cores", needsCfg: true, looks: true, open: openNodes},
 		{section: secCluster, group: "Nodes and versions", title: "Kubernetes version", desc: "Upgrade node by node", action: "upgrade", also: "update kubernetes", needsCfg: true, looks: true, open: openUpgrade},
