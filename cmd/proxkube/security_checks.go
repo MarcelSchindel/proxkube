@@ -444,6 +444,9 @@ func volumeBackupItem(ctx context.Context, cfg runtimeConfig, client kubernetes.
 	if err != nil || len(pvcs.Items) == 0 {
 		return hItem{}, false
 	}
+	if it, ok := appBackupItem(ctx, client); ok {
+		return it, true
+	}
 	if out, err := kubectlRunTimeout(cfg, 10*time.Second, "get", "backups.velero.io", "-n", "velero", "-o", "json"); err == nil {
 		if name, err := latestCompletedBackup(out); err == nil {
 			return hItem{label: "Data of the apps is backed up", value: "Velero, " + name, status: hOK, bar: -1}, true
@@ -453,7 +456,7 @@ func volumeBackupItem(ctx context.Context, cfg runtimeConfig, client kubernetes.
 	if out, err := kubectlRunTimeout(cfg, 10*time.Second, "get", "backuptargets.longhorn.io", "-n", "longhorn-system", "-o", "jsonpath={.items[*].spec.backupTargetURL}"); err == nil && strings.TrimSpace(out) != "" {
 		return hItem{label: "Longhorn has a backup target", value: "whether each volume has a recurring backup is not checked", status: hInfo, bar: -1}, true
 	}
-	return hItem{label: "Data of the apps is not backed up", value: fmt.Sprintf("%d volumes. The cluster backups contain only Kubernetes itself. Velero saves the data too", len(pvcs.Items)), status: hWarn, bar: -1}, true
+	return hItem{label: "Data of the apps is not backed up", value: fmt.Sprintf("%d volumes. The cluster backups contain only Kubernetes itself. Set it up under Backups", len(pvcs.Items)), status: hWarn, bar: -1}, true
 }
 
 // ── OIDC status ───────────────────────────────────────────────────────────────

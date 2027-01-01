@@ -105,10 +105,11 @@ var cmdRegistry = map[string]cmdDef{
 	"os-upgrade": {run: runOSUpgradeCLI},
 
 	// ── addon / gitops ─────────────────────────────────────────────────────────
-	"addon":  {run: runAddonCLI},
-	"gitops": {run: runGitopsCLI},
-	"app":    {run: runAppCLI},
-	"ha":     {run: runHACLI},
+	"addon":      {run: runAddonCLI},
+	"gitops":     {run: runGitopsCLI},
+	"app":        {run: runAppCLI},
+	"app-backup": {run: runAppBackupCLI},
+	"ha":         {run: runHACLI},
 	"logs": {run: func(cfg runtimeConfig, _ string, args []string) error {
 		addon, tail, hasAddon := parseLogsArgs(args)
 		return runLogs(cfg, addon, tail, hasAddon)
@@ -275,6 +276,7 @@ Other:
   ha           High availability over several Proxmox hosts: discover | suggest | check | status | qdevice | test
   hetzner      Turn a Hetzner dedicated server into a Proxmox host, or order one: servers | setup | offers | order | orders | costs
   mcp          Let Claude look at the cluster (Model Context Protocol on stdin/stdout)  [--config <file>], reads only
+  app-backup   The data of the apps, every night to a NAS, a disk or S3, encrypted: setup | disks | status | run | list | restore <app> | off
   app-catalog  App catalog and bundles as JSON (no cluster needed)
   app          Homelab apps: list | install <name> | deploy --image/--compose | login <name> | remove <name>
   addon-outdated Installed vs. newest chart version of every addon as JSON

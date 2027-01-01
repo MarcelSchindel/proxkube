@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
@@ -29,6 +30,9 @@ func runAddonInstall(cfg runtimeConfig, addonName string, hasAddon bool) error {
 	approvePendingKubeletCSRs(cfg)
 	if err := lc.RunAddonInstall(buildLifecycleDeps(), cfg, addonName, hasAddon); err != nil {
 		return err
+	}
+	if slices.Contains(addonsWithData, addonName) {
+		syncBackupApps(cfg)
 	}
 	if hasAddon && addonName != "uptime-kuma" && uptimeKumaInstalled(cfg) {
 		// new addon → give it a monitor in Uptime Kuma (existing ones are kept)

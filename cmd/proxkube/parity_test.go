@@ -18,7 +18,7 @@ var inWindowsApp = map[string]string{
 	"reinstall": "install --reinstall", "destroy": `"destroy"`, "apps": "app install", "bundles": "class BundlePicker", "own": `"Eigener Container"`, "addons": "addon install", "fits": `"Was passt noch hinein?"`,
 	"needs": `"Wird gebraucht von"`, "secrets": "secrets --json", "ingress": "ingress", "volumes": "persistentvolumeclaims|pvc", "gitops": "gitops auto {name} off", "gitops-setup": "gitops setup", "gitops-rules": "GITOPS_ENFORCE",
 	"health": "health --json", "problems": "class Advisor", "pods": `"Logs vor dem Absturz"`, "security": "security --json", "scan": "class Trivy", "updates": "addon-outdated", "ha": "ha status --json", "ha-test": "ha test --node",
-	"kuma": "uptime-kuma-sync", "etcd": "etcd-snap import", "vm-snaps": "vm-snap rollback", "schedule": "backup-schedule status", "velero": "velero-check", "vault": "vault unseal",
+	"kuma": "uptime-kuma-sync", "app-backup": "app-backup setup", "app-restore": "app-backup restore", "etcd": "etcd-snap import", "vm-snaps": "vm-snap rollback", "schedule": "backup-schedule status", "velero": "velero-check", "vault": "vault unseal",
 	"logs": "class LogsPage", "events": `"Letzte Ereignisse"`, "history": "HistoryDir", "install-log": `"Letzte Installation ansehen"`, "config": "class ConfigPage", "versions": "class ConfigHistory",
 	"cloudflare": "CheckCloudflare", "oidc": "oidc setup", "mobile": "class MobileQr", "claude": "class McpBridge", "nautik": "nautik --json", "transfer": "class Transfer", "self-update": "class GitHubUpdate",
 	"audit": "class DiagReport", "about": `"proxkube Desktop"`,

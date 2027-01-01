@@ -318,6 +318,7 @@ func installApp(cfg runtimeConfig, a apps.App) error {
 		}
 	}
 	fmt.Printf("  %s: ready\n", a.Name)
+	syncBackupApps(cfg)
 	if opts.FQDN != "" {
 		fmt.Printf("  URL: https://%s\n", opts.FQDN)
 	}
@@ -494,6 +495,7 @@ func deleteApp(cfg runtimeConfig, name string, keepData bool) error {
 	if out, err := kubectlRunTimeout(cfg, 5*time.Minute, "delete", "namespace", name, "--wait=true"); err != nil {
 		return fmt.Errorf("%w: %s", err, out)
 	}
+	syncBackupApps(cfg)
 	fmt.Printf("  %s: removed\n", name)
 	return nil
 }

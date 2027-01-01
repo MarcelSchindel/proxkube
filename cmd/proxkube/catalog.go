@@ -51,11 +51,13 @@ func catalog() []entry {
 		{section: secHealth, group: "Keep it running", title: "Monitors in Uptime Kuma", desc: "One for each address", action: "kuma", also: "uptime notifications", needsCfg: true, open: openKuma},
 
 		// Backups
+		{section: secBackups, group: "Apps", title: "Backup of the apps", desc: "Photos, documents, databases, every night", action: "app-backup", also: "restic nas nfs usb disk s3 data", needsCfg: true, looks: true, open: openAppBackup},
+		{section: secBackups, group: "Apps", title: "Bring an app back", desc: "To an earlier state, or after it was deleted", action: "app-restore", also: "restore undo", needsCfg: true, looks: true, open: restorePage("")},
 		{section: secBackups, group: "Cluster", title: "Cluster backups", desc: "Make, test, copy away, go back", action: "etcd", also: "etcd snapshot restore", needsCfg: true, looks: true, open: openEtcd},
 		{section: secBackups, group: "Cluster", title: "VM snapshots", desc: "All VMs as they were", action: "vm-snaps", also: "rollback proxmox", needsCfg: true, looks: true, open: openVMSnaps},
 		{section: secBackups, group: "Cluster", title: "Back up automatically", desc: "On the days you choose", action: "schedule", also: "cron", needsCfg: true, looks: true, open: openSchedule},
-		{section: secBackups, group: "Apps and secrets", title: "Test the backup of an app", desc: "Brings it back next to the running one", action: "velero", also: "velero restore", needsCfg: true, open: veleroForm},
-		{section: secBackups, group: "Apps and secrets", title: "Vault", desc: "Open it, save its keys", action: "vault", also: "unseal hashicorp", needsCfg: true, looks: true, open: openVault},
+		{section: secBackups, group: "More", title: "Test a Velero backup", desc: "Brings an app back next to the running one", action: "velero", also: "velero restore", needsCfg: true, open: veleroForm},
+		{section: secBackups, group: "More", title: "Vault", desc: "Open it, save its keys", action: "vault", also: "unseal hashicorp", needsCfg: true, looks: true, open: openVault},
 
 		// Logs
 		{section: secLogs, group: "Logs", title: "Programs", desc: "What they write, live", action: "logs", also: "pods follow tail", needsCfg: true, looks: true, open: openPrograms},

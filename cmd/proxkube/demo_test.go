@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -25,6 +26,7 @@ import (
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	coordv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	netv1 "k8s.io/api/networking/v1"
@@ -33,8 +35,10 @@ import (
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes"
 
 	"github.com/MarcelSchindel/proxkube/internal/addon"
+	"github.com/MarcelSchindel/proxkube/internal/appbackup"
 	"github.com/MarcelSchindel/proxkube/internal/apps"
 )
 
@@ -219,6 +223,7 @@ func demoObjects() map[string][]runtime.Object {
 		chart := d.HelmChart[strings.LastIndex(d.HelmChart, "/")+1:]
 		add("secrets", helmSecret(d.HelmRelease, d.HelmNamespace, chart, v))
 	}
+	demoAppBackup(add)
 	pods := o["pods"]
 	bad := demoPod("immich", "immich-machine-learning-6b8f-t4x9z", "homelab-worker-2", map[string]string{"app.kubernetes.io/name": "immich-machine-learning"}, 26*time.Minute)
 	bad.Status.Phase, bad.Status.ContainerStatuses[0].Ready = corev1.PodPending, false
@@ -235,6 +240,38 @@ func demoObjects() map[string][]runtime.Object {
 		add("events", &corev1.Event{ObjectMeta: metav1.ObjectMeta{Namespace: e.ns, Name: fmt.Sprintf("e%d", i)}, InvolvedObject: corev1.ObjectReference{Namespace: e.ns, Name: e.name}, Type: e.typ, Reason: e.reason, Message: e.msg, LastTimestamp: metav1.NewTime(time.Now().Add(-time.Duration(i*7+2) * time.Minute))})
 	}
 	return o
+}
+
+var demoBackupApps = []string{"gitea", "home-assistant", "immich", "jellyfin", "paperless-ngx", "vaultwarden"}
+
+func demoAppBackup(add func(string, runtime.Object)) {
+	no := false
+	night := demoDay().Add(2*time.Hour + 30*time.Minute)
+	last := appbackup.Result{Started: night, Ended: night.Add(20 * time.Minute), Apps: map[string]appbackup.AppResult{}}
+	for i, a := range demoBackupApps {
+		last.Apps[a] = appbackup.AppResult{OK: true, LastGood: night.Add(time.Duration(i) * 3 * time.Minute), Stopped: 9 + i*3, Bytes: int64(i*i+1) * 700 << 20}
+	}
+	set, _ := json.Marshal(appbackup.Settings{Apps: demoBackupApps, Target: appbackup.Target{Kind: appbackup.NFS, Server: "192.168.1.5", Path: "/volume1/backup"}})
+	res, _ := json.Marshal(last)
+	m := func(n string) metav1.ObjectMeta { return metav1.ObjectMeta{Namespace: appbackup.Namespace, Name: n} }
+	add("cronjobs", &batchv1.CronJob{ObjectMeta: m("app-backup"), Spec: batchv1.CronJobSpec{Schedule: "30 2 * * *", Suspend: &no}})
+	add("secrets", &corev1.Secret{ObjectMeta: m("target"), Data: map[string][]byte{"settings": set}})
+	add("configmaps", &corev1.ConfigMap{ObjectMeta: m("last-run"), Data: map[string]string{"result": string(res)}})
+}
+
+// demoAppBackups is what the program in the cluster would answer.
+func demoAppBackups(_ context.Context, _ kubernetes.Interface, app ...string) ([]appbackup.Backup, error) {
+	var out []appbackup.Backup
+	for day := range 4 {
+		for i, a := range demoBackupApps {
+			if len(app) > 0 && app[0] != a {
+				continue
+			}
+			t := demoDay().Add(-time.Duration(day)*24*time.Hour + 150*time.Minute + time.Duration(i)*3*time.Minute)
+			out = append(out, appbackup.Backup{App: a, Run: t.UTC().Format("20060102-150405"), Time: t, Bytes: int64(i*i+1) * 700 << 20})
+		}
+	}
+	return out, nil
 }
 
 func argoApps() []map[string]any {
@@ -412,6 +449,10 @@ func demoTool(tool, args string) int {
 			g = append(g, map[string]any{"vmid": v.id, "name": v.name, "node": v.host, "type": "qemu", "status": "running", "maxmem": v.mem * gi})
 		}
 		js(g)
+	case has("findmnt"):
+		if has("192.168.1.12") {
+			fmt.Println("mounted /mnt/backup ext4 1610612736000 1999844147200 usb")
+		}
 	case has("ls -1"):
 		for i, d := range []int{6, 30, 54, 78} {
 			t := demoDay().Add(-time.Duration(d) * time.Hour)
@@ -549,6 +590,9 @@ func demoCluster(t testing.TB) (runtimeConfig, string) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("HOME", dir)
+	inCluster := listAppBackups
+	listAppBackups = demoAppBackups
+	t.Cleanup(func() { listAppBackups = inCluster })
 	t.Chdir(dir) // some pages write files where you are
 	kube := filepath.Join(dir, "kubeconfig")
 	write := func(p, s string) {
@@ -613,6 +657,16 @@ func demoOutput(args string) []string {
 		for _, l := range []string{"→ Snapshot of all VMs", "✓ 8 of 8 VMs", "→ Back up the cluster", "✓ etcd-snap-20260514-0300.db, 24.3 MB, on 3 control planes", "→ Test the backup", "✓ it can be restored", "✓ Maintenance finished"} {
 			say("%s", l)
 		}
+	case strings.HasPrefix(args, "app-backup run"):
+		for i, a := range demoBackupApps {
+			if f[2] == "-" || f[2] == a {
+				say("→ %s: copying while it runs\n→ %s: stopped for a moment, copying the rest\n✓ %s, it was away for %d seconds", a, a, a, 9+i*3)
+			}
+		}
+	case strings.HasPrefix(args, "app-backup restore"):
+		say("→ Saving the present state of %s first\n→ %s: stopped\n→ %s: bringing back the state of %s\n✓ %s is back", f[2], f[2], f[2], f[3], f[2])
+	case strings.HasPrefix(args, "app-backup setup"):
+		say("→ Setting it up in the cluster\n→ Trying to write there\n✓ On: every day at 02:30")
 	case strings.HasPrefix(args, "maintenance on"):
 		say("✓ every Sunday at 03:00\n  This computer must be on at that time.")
 	case strings.HasPrefix(args, "ha test"):

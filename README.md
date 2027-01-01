@@ -34,7 +34,7 @@ You use it as a Windows app or in the terminal, both can do the same. An iPhone 
 
 | Cluster | Apps | Operation | Safety |
 |---|---|---|---|
-| VMs from one template | 29 add-ons, ready connected | Kubernetes upgrade, node by node | Backups with trial restore |
+| VMs from one template | 29 add-ons, ready connected | Kubernetes upgrade, node by node | Your data every night to a NAS, a disk or S3, encrypted |
 | 1 or 3 control planes | App catalog: Jellyfin, Immich, Nextcloud … | Add, resize and remove workers | Certificates that renew themselves |
 | Load balancer pair | Your own `docker-compose.yml` | Problems with their solution | Single sign-on with Authentik |
 | Flannel, Calico or Cilium | Your own Helm values | GitOps with Argo CD | Security scan of all images |
@@ -75,6 +75,8 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
     proxkube addon install traefik       # install an add-on
     proxkube addon values traefik        # show or override Helm values
     proxkube etcd-snap create            # back up the cluster state
+    proxkube app-backup setup --nas 192.168.1.5:/volume1/backup   # the data of the apps, every night
+    proxkube app-backup restore immich   # bring one app back
     proxkube upgrade --plan              # what a Kubernetes upgrade would do
     proxkube os-upgrade                  # newest system packages, node by node
     proxkube node drain worker-1         # move all apps away, for work on a node
@@ -84,6 +86,21 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
 `--config <file>` selects another cluster. All options are explained in [`configs/proxkube.env.example`](configs/proxkube.env.example).
 
 </details>
+
+## Backups
+
+Three kinds, for three kinds of trouble:
+
+| What | Helps when | Where it goes |
+|---|---|---|
+| **Data of the apps** | photos, documents or a whole app are gone, or the servers are | a NAS, a disk in a Proxmox server, S3 or a server with SSH, encrypted |
+| **Cluster state** (etcd) | settings in Kubernetes were lost | the control planes, and a file on your computer |
+| **VM snapshots** | an upgrade went wrong | the same disks as the VMs, so they are no replacement for a backup |
+
+The apps are copied while they run. At the end each is stopped for some seconds, so that its database and files fit together. An app can be brought back on its own, also on a new cluster.
+
+> [!IMPORTANT]
+> Without the password nobody can read the backup, you neither. It is in the configuration on your computer. Keep a copy somewhere else, such as in a password manager.
 
 ## High availability
 

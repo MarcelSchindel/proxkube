@@ -477,6 +477,9 @@ func attentionFrom(sections []hSection, action string) []attention {
 			}
 			if sec.title == "Backup Posture" {
 				a.action = "schedule"
+				if strings.Contains(it.label, "the apps") {
+					a.action = "app-backup"
+				}
 			}
 			out = append(out, a)
 		}
