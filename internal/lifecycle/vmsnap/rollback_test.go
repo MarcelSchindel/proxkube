@@ -21,6 +21,7 @@ type fakePVE struct {
 	mu     sync.Mutex
 	fixed  map[int]bool
 	refuse int
+	broken map[int]string
 }
 
 func (f *fakePVE) ListNodes(context.Context) ([]proxmox.NodeStatus, error) {
@@ -29,7 +30,7 @@ func (f *fakePVE) ListNodes(context.Context) ([]proxmox.NodeStatus, error) {
 func (f *fakePVE) ListQemuVMs(context.Context, string) ([]proxmox.VMStatus, error) { return f.vms, nil }
 func (f *fakePVE) ListVMSnapshots(_ context.Context, _ string, id int) ([]proxmox.VMSnapshot, error) {
 	if f.snaps[id] {
-		return []proxmox.VMSnapshot{{Name: "s1"}}, nil
+		return []proxmox.VMSnapshot{{Name: "s1", SnapState: f.broken[id]}}, nil
 	}
 	return nil, nil
 }
@@ -120,5 +121,27 @@ func TestSnapshotFreezesNothing(t *testing.T) {
 	f.log, f.fixed, f.refuse = nil, map[int]bool{}, 210
 	if err := CreateSnapshotAllVMs(cfg, "s2", "", func(string) {}); err == nil || len(f.log) != 0 {
 		t.Errorf("a snapshot although one VM would freeze: %v %v", err, f.log)
+	}
+}
+
+func (f *fakePVE) DeleteVMSnapshot(_ context.Context, _ string, id int, _ string, force bool) error {
+	if id == f.refuse || (f.broken[id] != "") != force {
+		return fmt.Errorf("no logical volume")
+	}
+	f.log = append(f.log, fmt.Sprintf("del %d", id))
+	return nil
+}
+
+// A snapshot that was broken off is only an entry, without a disk.
+func TestBrokenOffSnapshot(t *testing.T) {
+	f := fakeCluster(t)
+	f.broken = map[int]string{201: "prepare"}
+	if err := RollbackAllVMs(cfg, "s1", func(string) {}); err == nil || len(f.log) != 0 {
+		t.Errorf("went back to half a snapshot: %v %v", err, f.log)
+	}
+	f.refuse = 200
+	err := DeleteSnapshotAllVMs(cfg, "s1", func(string) {})
+	if err == nil || strings.Join(f.log, ",") != "del 201,del 210" {
+		t.Errorf("one that fails must not keep the others: %v %v", err, f.log)
 	}
 }

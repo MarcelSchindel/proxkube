@@ -3,8 +3,8 @@ package vmsnap
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -218,11 +218,13 @@ func withSnapshot(ctx context.Context, cfg core.Config, pc proxmox.Client, snapN
 	var back []VMRef
 	missing := ""
 	for _, r := range refs {
-		snaps, err := pc.ListVMSnapshots(ctx, r.Node, r.VMID)
+		s, err := findSnapshot(ctx, pc, r, snapName)
 		switch {
 		case err != nil:
 			return nil, fmt.Errorf("%s: %w", r.Name, err)
-		case slices.ContainsFunc(snaps, func(s proxmox.VMSnapshot) bool { return s.Name == snapName }):
+		case s != nil && s.SnapState != "":
+			return nil, fmt.Errorf("the snapshot %q of %s is not complete: nothing was changed, delete it", snapName, r.Name)
+		case s != nil:
 			back = append(back, r)
 		case r.Role == "CP":
 			missing = r.Name
@@ -262,7 +264,7 @@ var (
 
 // DeleteSnapshotAllVMs removes the snapshot from every cluster VM that has it.
 func DeleteSnapshotAllVMs(cfg core.Config, snapName string, onLine func(string)) error {
-	pc, err := proxmox.New(cfg)
+	pc, err := newClient(cfg)
 	if err != nil {
 		return err
 	}
@@ -272,29 +274,37 @@ func DeleteSnapshotAllVMs(cfg core.Config, snapName string, onLine func(string))
 	if err != nil {
 		return err
 	}
+	var failed []error
 	for _, r := range refs {
-		if !hasSnapshot(ctx, pc, r.Node, r.VMID, snapName) {
+		s, err := findSnapshot(ctx, pc, r, snapName)
+		if err == nil && s == nil {
 			continue
 		}
-		if err := pc.DeleteVMSnapshot(ctx, r.Node, r.VMID, snapName); err != nil {
-			return fmt.Errorf("%s: %w", r.Name, err)
+		if err == nil {
+			err = pc.DeleteVMSnapshot(ctx, r.Node, r.VMID, snapName, s.SnapState != "")
+		}
+		if err != nil { // the others can still go
+			onLine(fmt.Sprintf("✗ %s — %v", r.Name, err))
+			failed = append(failed, fmt.Errorf("%s: %w", r.Name, err))
+			continue
 		}
 		onLine(fmt.Sprintf("✓ %s: snapshot %q deleted", r.Name, snapName))
 	}
-	return nil
+	return errors.Join(failed...)
 }
 
-func hasSnapshot(ctx context.Context, pc proxmox.Client, node string, vmid int, name string) bool {
-	snaps, err := pc.ListVMSnapshots(ctx, node, vmid)
+// findSnapshot returns the snapshot of a VM with this name, nil if it has none.
+func findSnapshot(ctx context.Context, pc proxmox.Client, r VMRef, name string) (*proxmox.VMSnapshot, error) {
+	snaps, err := pc.ListVMSnapshots(ctx, r.Node, r.VMID)
 	if err != nil {
-		return false
+		return nil, err
 	}
-	for _, s := range snaps {
-		if s.Name == name {
-			return true
+	for i := range snaps {
+		if snaps[i].Name == name {
+			return &snaps[i], nil
 		}
 	}
-	return false
+	return nil, nil
 }
 
 // SnapTimeFmt formats a Unix epoch snapshot timestamp for display.
