@@ -16,9 +16,9 @@
 ## Was ist das?
 
 proxkube macht aus deinem Proxmox-Server einen Kubernetes-Cluster und installiert deine Apps darauf, mit Adressen, Zertifikaten, Speicher und Sicherungen.
-Du bedienst es als Windows-App, im Terminal oder vom iPhone aus.
+Du bedienst es als Windows-App oder im Terminal, beide können dasselbe. Unterwegs zeigt dir eine iPhone-App, wie es steht.
 
-- **Erledigt den ganzen Weg.** VMs, Load-Balancer, Kubernetes, Netzwerk und Add-ons. Nach einer Unterbrechung macht es dort weiter, wo es stehen blieb.
+- **Erledigt den ganzen Weg.** VMs, Load-Balancer, Kubernetes, Netzwerk und Add-ons. Schlägt die Installation fehl, entfernt es seine neuen VMs wieder, und du startest noch einmal.
 - **Übersteht einen Ausfall.** Auf mehrere Proxmox-Hosts verteilt läuft der Cluster weiter, wenn einer davon ausfällt, und ein Knopf testet das.
 - **Bleibt bei dir.** Kein Konto und kein Cloud-Dienst dazwischen. proxkube spricht mit deinem Proxmox-Server, mehr muss dort nicht laufen.
 
@@ -36,8 +36,9 @@ Du bedienst es als Windows-App, im Terminal oder vom iPhone aus.
 |---|---|---|---|
 | VMs aus einer Vorlage | 29 Add-ons, fertig verbunden | Kubernetes-Upgrade, Node für Node | Sicherungen mit Probe-Wiederherstellung |
 | 1 oder 3 Control-Planes | App-Katalog: Jellyfin, Immich, Nextcloud … | Worker hinzufügen, vergrößern, entfernen | Zertifikate, die sich selbst erneuern |
-| Load-Balancer-Paar | Eigene `docker-compose.yml` | Prüfung mit Lösungsvorschlägen | Zentrale Anmeldung mit Authentik |
+| Load-Balancer-Paar | Eigene `docker-compose.yml` | Probleme mit Lösungsvorschlag | Zentrale Anmeldung mit Authentik |
 | Flannel, Calico oder Cilium | Eigene Helm-Werte | GitOps mit Argo CD | Sicherheits-Scan aller Images |
+| Raspberry Pi oder Mini-PC als weiterer Worker | Was noch in den Speicher passt | Systemupdates für alle Nodes | Wöchentliche Wartung von selbst |
 
 ## Vom Server zur App
 
@@ -75,6 +76,9 @@ Du brauchst Proxmox VE 7 oder neuer mit root-Zugang über SSH und freie IP-Adres
     proxkube addon values traefik        # Helm-Werte ansehen oder ändern
     proxkube etcd-snap create            # Cluster-Zustand sichern
     proxkube upgrade --plan              # was ein Kubernetes-Upgrade tun würde
+    proxkube os-upgrade                  # neueste Systempakete, Node für Node
+    proxkube node drain worker-1         # alle Apps umziehen, für Arbeiten am Node
+    proxkube maintenance on --day 0 --hour 3   # jeden Sonntag: Snapshot, geprüfte Sicherung, Zertifikate
     proxkube help                        # alle Befehle
 
 `--config <Datei>` wählt einen anderen Cluster. Alle Optionen erklärt [`configs/proxkube.env.example`](configs/proxkube.env.example).
@@ -126,21 +130,22 @@ proxkube richtet gemietete dedizierte Server aus dem Rescue-System ein: Debian 1
 ## Mit Claude
 
 Claude auf deinem Computer kann sich über das Model Context Protocol um den Cluster kümmern: Zustand, Logs, Sicherungen, Apps.
-In der Windows-App wählst du unter „Einstellungen“ → „Claude“, was es darf.
+In der Windows-App oder im Terminal wählst du unter „Einstellungen“ („Settings“) → „Claude“, was es darf, und bekommst den Befehl zum Verbinden.
 
 | Stufe | Was Claude kann |
 |---|---|
 | Nur ansehen | Zustand, Prüfungen, Logs, Sicherungen |
 | Auch installieren und sichern | Apps, Add-ons, Sicherungen, weitere Worker |
-| Auch Gefährliches | Zurücksetzen, Upgrades, Ausfalltests, Löschen. Jedes Mal bestätigst du in der App |
+| Auch Gefährliches | Zurücksetzen, Upgrades, Ausfalltests, Löschen. Jedes Mal bestätigst du selbst |
 
 Passwörter bekommt es nicht, und bei Hetzner kann es nichts bestellen oder kündigen. Was Claude liest, geht an Anthropic. proxkube verdeckt Passwörter darin, soweit es sie erkennt.
-Ohne die Windows-App gibt `claude mcp add proxkube -- proxkube mcp --config k8s.env` Claude Lesezugriff.
+Es handelt nur, solange die Windows-App oder die Oberfläche im Terminal offen ist.
 
 ## Wenn etwas nicht klappt
 
-- **„Zustand“ → „Alles prüfen“** in der Windows-App oder `proxkube health` nennt Ursache und Lösung.
-- Die Einrichtung wurde unterbrochen: einfach neu starten, sie macht dort weiter, wo sie stehen blieb.
+- **„Probleme & Lösungen“** nennt die Ursache und was hilft: in der Windows-App auf der Übersicht, im Terminal unter „Health“.
+- Die Installation des Clusters ist fehlgeschlagen: noch einmal starten, proxkube hat seine neuen VMs entfernt. Ging der Computer mittendrin aus, sind sie noch da. Dann hilft `proxkube install --reinstall`, das diesen Cluster löscht und von vorn beginnt.
+- Die Einrichtung eines gemieteten Servers oder ein Upgrade wurde unterbrochen: noch einmal starten, es geht dort weiter, wo es stehen blieb.
 - `proxkube doctor` prüft vor einer Installation Zugang, Speicher, Adressen und DNS.
 
 ## Was ist wo?
