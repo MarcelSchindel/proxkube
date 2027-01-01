@@ -11,6 +11,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/ha"
+	"github.com/MarcelSchindel/proxkube/internal/hetzner"
 	installpkg "github.com/MarcelSchindel/proxkube/internal/install"
 )
 
@@ -135,6 +136,41 @@ func TestProductionIsWritten(t *testing.T) {
 	}
 }
 
+func TestWriteDomain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.env")
+	if err := os.WriteFile(path, []byte("CLUSTER_NAME=a\nPROXMOX_HOST=192.168.1.2\nPROXMOX_NODE=pve\nPROXMOX_API_TOKEN_ID=a@pam!b\nPROXMOX_API_TOKEN_SECRET=c\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	zones := []string{"example.net", "home.example.net"}
+	for domain, zone := range map[string]string{"k8s.example.net": "example.net", "a.home.example.net": "home.example.net", "example.net": "example.net", "badexample.net": "", "example.org": ""} {
+		c, err := writeDomain(path, domain, "secret", zones)
+		if (err != nil) != (zone == "") || zone != "" && (c.EnvString("CLOUDFLARE_ZONE") != zone || c.EnvString("CLOUDFLARE_DOMAIN") != domain) {
+			t.Errorf("%s: zone %q, %v", domain, c.EnvString("CLOUDFLARE_ZONE"), err)
+		}
+		if err != nil && strings.Contains(err.Error(), "secret") {
+			t.Error("the token is in the message")
+		}
+	}
+}
+
+// What is being installed is not a cluster yet: after a break the template can
+// still be changed.
+func TestUnfinishedIsNotInstalled(t *testing.T) {
+	cfg := runtimeConfig{ClusterName: "homelab", CPCount: 1, RawEnv: map[string]string{}}
+	d := servers(3, 32)
+	d.Guests = []ha.Guest{{Name: "homelab-cp-1"}}
+	path := filepath.Join(t.TempDir(), "c.env")
+	if p := finishedOnly(planProduction(cfg, d, nil, ""), path); !p.Installed {
+		t.Error("the cluster is there")
+	}
+	if err := installpkg.WriteState(installerStatePath(path), installpkg.State{Building: "mark"}); err != nil {
+		t.Fatal(err)
+	}
+	if p := finishedOnly(planProduction(cfg, d, nil, ""), path); p.Installed {
+		t.Error("it is only half done")
+	}
+}
+
 func TestJudgeHardening(t *testing.T) {
 	good := map[string]string{"secrets": "k8s:enc:secretbox:", "audit": "1", "admission": "1", "password": "no", "root": "no", "updates": "enabled", "panic": "10"}
 	plain := map[string]string{"secrets": "k8sv1secret", "audit": "1", "admission": "1", "password": "yes", "root": "no", "updates": "enabled", "panic": "10"}
@@ -158,4 +194,18 @@ func TestJudgeHardening(t *testing.T) {
 	check([]hardenedFacts{{name: "cp-1", cp: true, kv: good}, {name: "worker-1", kv: good}}, 0, hOK)
 	check([]hardenedFacts{{name: "cp-1", cp: true, kv: plain}, {name: "worker-1", kv: good}}, 2, hFail)
 	check([]hardenedFacts{{name: "cp-1", cp: true, err: errors.New("timeout")}}, 0, hWarn)
+}
+
+func TestMaintenanceDoesNotEndTheWait(t *testing.T) {
+	down := &hetzner.APIError{Status: 503, Code: "MAINTENANCE"}
+	n := 7
+	if n = missed(n, down); n != 0 {
+		t.Error("maintenance counts")
+	}
+	if missed(0, errors.New("timeout")) != 1 || missed(0, &hetzner.APIError{Status: 401}) <= 10 {
+		t.Error("other errors must end it")
+	}
+	if !strings.Contains(down.Error(), "keep running") {
+		t.Error(down)
+	}
 }

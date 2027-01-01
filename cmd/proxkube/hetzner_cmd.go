@@ -48,6 +48,8 @@ type hetznerCLI struct {
 	client  *hetzner.Client
 	orders  *hetzner.Orders
 	json    bool
+
+	waitSince time.Time
 }
 
 func runHetznerCLI(cfgPath string, args []string) error {
@@ -404,11 +406,29 @@ func emitServer(ev hetzner.Event) {
 	}
 }
 
-// stillWaiting shows a sign of life every five minutes.
-func stillWaiting(minutes int) {
-	if minutes > 0 && minutes%5 == 0 {
-		fmt.Printf("  still waiting for the delivery (%d minutes)\n", minutes)
+// stillWaiting shows a sign of life every five minutes, counted from the first
+// server of a group.
+func (h *hetznerCLI) stillWaiting(minutes int) {
+	if h.waitSince.IsZero() {
+		h.waitSince = time.Now()
 	}
+	if minutes > 0 && minutes%5 == 0 {
+		fmt.Printf("  still waiting for the delivery (%d minutes)\n", int(time.Since(h.waitSince).Minutes()))
+	}
+}
+
+// missed counts the failed questions in a row. A wrong login is the end at
+// once, maintenance never: Robot comes back, and the order stays.
+func missed(before int, err error) int {
+	var ae *hetzner.APIError
+	switch {
+	case !errors.As(err, &ae):
+	case ae.Maintenance():
+		return 0
+	case ae.Status == 401:
+		return 1000
+	}
+	return before + 1
 }
 
 func (h *hetznerCLI) waitForDelivery(ctx context.Context, id string) (hetzner.Record, error) {
@@ -418,11 +438,10 @@ func (h *hetznerCLI) waitForDelivery(ctx context.Context, id string) (hetzner.Re
 	last, misses := "", 0
 	emitServer(hetzner.Event{T: "server", ID: "delivery"})
 	for minutes := 0; ; minutes++ {
-		stillWaiting(minutes)
+		h.stillWaiting(minutes)
 		_, err := h.orders.Refresh(ctx)
 		if err != nil {
-			var ae *hetzner.APIError
-			if misses++; errors.As(err, &ae) && ae.Status == 401 || misses > 10 {
+			if misses = missed(misses, err); misses > 10 {
 				return hetzner.Record{}, err
 			}
 		} else {

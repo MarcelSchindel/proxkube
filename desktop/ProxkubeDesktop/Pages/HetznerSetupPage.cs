@@ -50,7 +50,12 @@ namespace ProxkubeDesktop.Pages
         readonly ComboBox _size = Ui.Combo("Cluster auf", new[] { "1 Server", "3 Server (hochverfügbar)", "4 Server (hochverfügbar)", "5 Server (hochverfügbar)" }, 0, 260);
         readonly TextBlock _sizeHint = Ui.Hint("");
         readonly CheckBox _replicate = new() { Content = "Daten der Apps auf mehrere Server kopieren (Longhorn)", IsChecked = true, Visibility = Visibility.Collapsed };
-        readonly CheckBox _template = new() { Content = "Abgesicherter Cluster mit der Vorlage: nach den Servern anhalten, damit du Domain und Vorlage einstellen kannst" };
+        readonly CheckBox _template = new() { Content = "Abgesicherten Cluster einrichten (empfohlen)", IsChecked = true };
+        // Domain: wird vor der Installation eingetragen, denn Zertifikate, DNS und Anmeldung hängen an ihr
+        readonly PasswordBox _token = new() { Header = "Cloudflare-Token", Width = 300, PasswordRevealMode = PasswordRevealMode.Peek };
+        readonly ComboBox _zone = new() { Header = "Domain", Width = 220, Visibility = Visibility.Collapsed };
+        readonly TextBox _domain = Ui.Input("Für die Apps", "", "k8s.example.com", 260);
+        readonly TextBlock _domainState = Ui.Hint("Ohne Domain sind die Apps nur über Port-Weiterleitung erreichbar, sie lässt sich später nachtragen.");
         readonly TextBox _name = Ui.Input("Clustername", "hetzner", "", 200);
         readonly BundlePicker _apps = new();
         readonly TextBlock _chosenText = new() { TextWrapping = TextWrapping.Wrap };
@@ -95,13 +100,23 @@ namespace ProxkubeDesktop.Pages
 
             Add(Ui.Card("3 · Cluster festlegen",
                 "Die Größe der VMs passt proxkube an den Server an, ändern geht später unter Konfiguration.",
-                _name, _replicate, _template, _apps.Box));
+                _name, _replicate,
+                new StackPanel { Spacing = 2, Children = { _template, Ui.Hint("Passwörter verschlüsselt, Protokoll aller Änderungen, getrennte Apps, gehärtete Nodes, Überwachung und nächtliche Sicherung. Dauert etwa 20 Minuten länger.") } },
+                Ui.Strong("Eigene Domain (freiwillig)"),
+                Ui.Hint("Für Adressen wie immich.k8s.example.com mit Zertifikat. Die Domain muss bei Cloudflare liegen, der Token darf nur sie ändern."),
+                Ui.Inline(_token, _zone, _domain),
+                Ui.Row(Ui.Btn("Token bei Cloudflare erstellen", "\uE8A7", (_, _) => Tools.OpenUrl(Cloudflare.TokenUrl)), Ui.Btn("Token prüfen", "\uE73E", (_, _) => CheckDomain())),
+                _domainState,
+                _apps.Box));
+            _domain.Visibility = Visibility.Collapsed;
+            _token.PasswordChanged += (_, _) => { _zones = null; _zone.Visibility = _domain.Visibility = Visibility.Collapsed; };
+            _zone.SelectionChanged += (_, _) => { if (_zone.SelectedItem is string z) _domain.Text = "k8s." + z; };
 
             _go = Act("", "\uE768", () => _choice?.Go(), accent: true);
             ((StackPanel)_go.Content).Children.RemoveAt(1);
             ((StackPanel)_go.Content).Children.Add(_goText);
             Add(Ui.Card("4 · Einrichten",
-                "Installiert Debian 13 und Proxmox VE 9 aus dem Rescue-System, danach den Cluster und die Apps (zusammen etwa 45 Minuten). " +
+                "Installiert Debian 13 und Proxmox VE 9 aus dem Rescue-System, danach den Cluster und die Apps (zusammen etwa eine Stunde), ohne dass du noch etwas tun musst. " +
                 "Alle Daten auf den Systemplatten werden dabei gelöscht. Nach einer Unterbrechung macht ein neuer Start dort weiter, wo es stehen blieb.",
                 _chosenText, _go, _result));
             _size.SelectionChanged += (_, _) => SizeChosen();
@@ -119,6 +134,47 @@ namespace ProxkubeDesktop.Pages
             _password.PlaceholderText = login != null ? "gespeichert" : "";
             if (_loginState.Text.Length == 0) State(login != null ? "Zugang gespeichert." : "Noch kein Zugang gespeichert.", Res.TextSecondary);
             if (login != null && !_loaded) { _loaded = true; LoadServers(); }
+        }
+
+        List<string> _zones;
+
+        /// <summary>Token bei Cloudflare prüfen und seine Domains zur Wahl stellen; false, wenn er nicht geht.</summary>
+        async Task<bool> CheckDomain()
+        {
+            var token = _token.Password.Trim();
+            if (token.Length == 0) { AppState.Toast("Erst den Cloudflare-Token eintragen.", InfoBarSeverity.Warning); return false; }
+            try
+            {
+                var zones = await Cloudflare.Zones(token);
+                if (zones.Count == 0) { Domain("Der Token gilt, sieht aber keine Domain. Wähle beim Erstellen unter „Zone Resources“ deine Domain aus.", Res.Warn); return false; }
+                _zones = zones;
+                _zone.ItemsSource = zones;
+                _zone.SelectedIndex = 0;
+                _zone.Visibility = _domain.Visibility = Visibility.Visible;
+                Domain("Der Token gilt. Die DNS-Einträge legt proxkube selbst an.", Res.Ok);
+                return true;
+            }
+            catch (Exception ex) { Domain("Cloudflare-Prüfung fehlgeschlagen: " + ex.Message, Res.Err); return false; }
+        }
+
+        void Domain(string text, Microsoft.UI.Xaml.Media.Brush color) => (_domainState.Text, _domainState.Foreground) = (text, color);
+
+        /// <summary>Einstellungen zur Domain für die Konfiguration; null, wenn die Eingaben nicht passen.</summary>
+        Dictionary<string, string> DomainValues()
+        {
+            var values = new Dictionary<string, string>();
+            if (_token.Password.Trim().Length == 0) return values;
+            var (zone, domain) = (_zone.SelectedItem as string ?? "", _domain.Text.Trim().ToLowerInvariant());
+            if (_zones == null) { AppState.Toast("Bitte erst „Token prüfen“ und die Domain wählen.", InfoBarSeverity.Warning); return null; }
+            if (domain != zone && !domain.EndsWith("." + zone) || !System.Text.RegularExpressions.Regex.IsMatch(domain, @"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"))
+            {
+                AppState.Toast($"Die Adresse für die Apps muss zu {zone} gehören, zum Beispiel k8s.{zone}.", InfoBarSeverity.Warning);
+                return null;
+            }
+            values["CLOUDFLARE_API_TOKEN"] = _token.Password.Trim();
+            values["CLOUDFLARE_ZONE"] = zone;
+            values["CLOUDFLARE_DOMAIN"] = domain;
+            return values;
         }
 
         void State(string text, Microsoft.UI.Xaml.Media.Brush color) => (_loginState.Text, _loginState.Foreground) = (text, color);
@@ -384,6 +440,7 @@ namespace ProxkubeDesktop.Pages
             var replicated = servers > 1 && _replicate.IsChecked == true;
             if (AppState.Main.Busy) { AppState.Toast("Es läuft gerade noch eine andere Aktion.", InfoBarSeverity.Warning); return; }
             if (Login() is not { } login) return;
+            if (DomainValues() is not { } domain) return;
             var name = Path.GetFileNameWithoutExtension(path);
             try
             {
@@ -399,6 +456,7 @@ namespace ProxkubeDesktop.Pages
                         ["ADDON_LOCAL_PATH"] = "true", ["ADDON_METRICS_SERVER"] = "true", ["ADDON_HOMEPAGE"] = "true", ["ADDON_TRAEFIK"] = "true",
                     }));
                 }
+                if (domain.Count > 0) EnvFile.Write(path, Pk.SetEnvValues(EnvFile.Read(path), domain));
             }
             catch (Exception ex) { AppState.Toast("Konfiguration konnte nicht geschrieben werden: " + ex.Message, InfoBarSeverity.Error); return; }
             if (!AppState.Cfg.HasConfig) { AppState.Cfg.ActiveConfig = path; AppState.SaveConfig(); }
@@ -418,27 +476,47 @@ namespace ProxkubeDesktop.Pages
                     return done.Task;
                 }),
             };
-            if (_template.IsChecked == true)
-            {
-                // Domain und Vorlage müssen vor der Installation in der Konfiguration stehen; die Apps folgen danach
-                UseInstallView(servers);
-                RunSteps("Hetzner-Server " + name, steps, ok =>
-                {
-                    if (!ok) return;
-                    AppState.Toast("Die Server sind bereit. Jetzt unter Konfiguration die Domain eintragen, dann hier die Vorlage übernehmen und alles ausrollen.", InfoBarSeverity.Success);
-                    AppState.Window?.Navigate("cluster");
-                });
-                return;
-            }
+            var secured = _template.IsChecked == true;
+            if (secured) steps.Add(Pk.JobStep("Absicherung vorbereiten", "production", "production setup", config: path));
             steps.Add(Pk.JobStep("Cluster installieren", "install", "install", config: path));
-            steps.AddRange(AddonSteps(new[] { replicated ? "longhorn" : "local-path", "metrics-server", "traefik", "homepage" }, path));
+            if (secured) steps.Add(Pk.JobStep("Add-ons, Sicherung und Prüfung", "production", "production up", config: path));
+            else if (domain.Count > 0)
+            {
+                steps.Add(Pk.JobStep("cert-manager installieren", "addon", "addon install cert-manager", config: path));
+                steps.Add(Pk.JobStep("ExternalDNS installieren", "addon", "addon install external-dns", config: path));
+            }
+            if (!secured) steps.AddRange(AddonSteps(new[] { replicated ? "longhorn" : "local-path", "metrics-server", "traefik", "homepage" }, path));
             steps.AddRange(_apps.Steps(path));
             if (servers > 1) steps.Add(Pk.JobStep("Ausfallsicherheit prüfen", "ha", "ha check", config: path));
             UseInstallView(servers);
             RunSteps("Hetzner-Server " + name, steps, ok =>
             {
-                if (ok) AppState.Window?.Navigate("dash");
+                if (secured) ShowKey(path);
+                if (!ok) return;
+                if (secured && !AppState.Cfg.MaintEnabled) { AppState.Cfg.MaintEnabled = true; AppState.SaveConfig(); }
+                if (!secured) AppState.Window?.Navigate("dash");
             });
+        }
+
+        /// <summary>Bleibt stehen, bis man es gelesen hat: Ohne den Schlüssel ist eine Cluster-Sicherung auf neuen Servern wertlos.</summary>
+        void ShowKey(string path)
+        {
+            string key;
+            try { key = Pk.ReadEnv(path).GetValueOrDefault("SECRETS_ENCRYPTION_KEY", ""); }
+            catch (Exception ex) { App.Log("Schlüssel", ex); return; }
+            if (key.Length == 0) return;
+            _result.Children.Clear();
+            _result.Children.Add(Ui.Strong("Bewahre den Schlüssel dieses Clusters auf"));
+            _result.Children.Add(Ui.Hint("Mit ihm sind die Passwörter im Cluster verschlüsselt. Ohne ihn lässt sich eine Cluster-Sicherung auf neuen Servern nicht verwenden. Lege ihn in deinen Passwort-Manager."));
+            _result.Children.Add(Ui.Row(
+                Ui.Btn("Schlüssel kopieren", "\uE8C8", (_, _) =>
+                {
+                    var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                    data.SetText(key);
+                    Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+                    AppState.Toast("Schlüssel kopiert.", InfoBarSeverity.Success);
+                }),
+                Ui.Btn("Zur Übersicht", "\uE80F", (_, _) => AppState.Window?.Navigate("dash"))));
         }
 
         /// <summary>Ein Angebot bestellen oder mehrere mit einer gemeinsamen Bestätigung.</summary>

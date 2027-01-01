@@ -108,7 +108,7 @@ The apps are copied while they run. At the end each is stopped for some seconds,
 One template for a cluster you want to rely on. In the Windows app it is under Cluster, in the terminal under Cluster → Production template:
 
     proxkube production plan     # what it would set, and what is still missing
-    proxkube production setup    # write it into the configuration
+    proxkube production setup    # write it into the configuration, with --domain k8s.example.net for your own domain
     proxkube production up       # install the cluster and everything that belongs to it
 
 - **Encrypted**: Secrets in etcd and in cluster backups, and the traffic between the nodes.

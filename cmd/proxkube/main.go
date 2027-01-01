@@ -275,7 +275,7 @@ Other:
   velero-check Test-restore a namespace from the newest Velero backup  --namespace <ns>
   uptime-kuma-sync Add Uptime Kuma monitors for addons that have none yet
   ha           High availability over several Proxmox hosts: discover | suggest | check | status | qdevice | test
-  production   A hardened cluster from one template, with policies, monitoring and backups: plan | setup [--first-ip <address>] | up
+  production   A hardened cluster from one template, with policies, monitoring and backups: plan | setup [--first-ip <address>] [--domain k8s.example.net] | up
   hetzner      Turn a Hetzner dedicated server into a Proxmox host, or order one: servers | setup | offers | order | orders | costs
   mcp          Let Claude look at the cluster (Model Context Protocol on stdin/stdout)  [--config <file>], reads only
   app-backup   The data of the apps, every night to a NAS, a disk or S3, encrypted: setup | disks | status | run | list | restore <app> | off
