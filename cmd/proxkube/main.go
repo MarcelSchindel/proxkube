@@ -92,6 +92,10 @@ var cmdRegistry = map[string]cmdDef{
 	"upgrade-preflight": {run: func(cfg runtimeConfig, _ string, _ []string) error { return runUpgradePreflightCLI(cfg) }},
 	"etcd-snap":         {run: runEtcdSnapCLI},
 	"vm-snap":           {run: runVMSnapCLI},
+	"maintenance":       {run: runMaintenanceCLI},
+	"node":              {run: runNodeCLI},
+	"oidc":              {run: runOIDCCLI},
+	"nautik":            {run: runNautikCLI},
 
 	// ── cluster lifecycle ──────────────────────────────────────────────────────
 	"install":    {run: runInstallCLI},
@@ -233,6 +237,8 @@ Monitoring:
 Security:
   security   Show Security Overview — PSA, TLS, Kyverno, backups (see SECURITY.md)
 
+  oidc       Log in to Kubernetes with Authentik or another service  (status [--json] | setup --issuer <https://…> [--client-id <id>])
+
 Diagnostics:
   doctor     Pre-flight checks — Proxmox API, template, storage, VMID/IP, DNS
 
@@ -240,11 +246,14 @@ Maintenance:
   etcd-snap        Manage etcd snapshots  (create | list | verify [name] | download [name] [--to <file>] | import <file> | delete <name> | restore <name> [--yes])
   vm-snap          Manage VM snapshots    (list | create [name])
   cert-rotate      Renew kubeadm certificates on all control planes  [--yes]  (alias: cert-renew)
+  maintenance      Snapshot, tested backup and certificates, now or once a week  ([--updates] | on --day <0-6> --hour <0-23> [--updates] | off | status [--json])
+  node             Close a node for new apps or empty it  (cordon | uncordon | drain <name>)
   backup-schedule  Schedule etcd + VM snapshots via cron  (status | enable-etcd | disable-etcd | enable-vm | disable-vm)
 
 Applications:
   addon      Manage addons  (install | remove | upgrade | values | list <addon> | expose <addon> <public|tailnet>)
   mobile     iPhone app: address, QR code and access code  (new-code = log out all devices)
+  nautik     Connect the app Nautik, with full access
   vault      HashiCorp Vault bootstrap / unseal  (init [--export <file>] | unseal [--from <file>] | status | auto-unseal <enable|disable> [--schedule "*/1 * * * *"])
 
 GitOps:

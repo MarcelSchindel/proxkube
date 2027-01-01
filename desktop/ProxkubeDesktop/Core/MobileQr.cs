@@ -73,7 +73,7 @@ namespace ProxkubeDesktop.Core
         }
 
         /// <summary>Schwarz auf Weiß, auch im dunklen Design – umgekehrt lesen ihn viele Kameras nicht.</summary>
-        static FrameworkElement Draw(string[] rows)
+        internal static FrameworkElement Draw(string[] rows)
         {
             var size = (rows.Length + 2 * Quiet) * Module;
             var c = new Canvas { Width = size, Height = size };

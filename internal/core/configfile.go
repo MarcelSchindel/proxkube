@@ -45,7 +45,11 @@ func ReadConfigFile(path string) ([]byte, error) {
 
 // WriteConfigFile writes plain config text to path. An existing encrypted file
 // stays encrypted and existing permissions are kept; new files are owner-only.
+// What was there before is kept as a version (confighistory.go).
 func WriteConfigFile(path string, plain []byte) error {
+	if err := BackupConfig(path); err != nil {
+		return fmt.Errorf("keep the present config: %w", err)
+	}
 	mode := os.FileMode(0o600)
 	encrypt := false
 	if st, err := os.Stat(path); err == nil {

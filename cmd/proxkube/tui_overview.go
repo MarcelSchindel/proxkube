@@ -14,6 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/MarcelSchindel/proxkube/internal/addon"
+	"github.com/MarcelSchindel/proxkube/internal/advisor"
 	"github.com/MarcelSchindel/proxkube/internal/apps"
 	"github.com/MarcelSchindel/proxkube/internal/proxmox"
 	"github.com/MarcelSchindel/proxkube/internal/ui"
@@ -39,6 +40,21 @@ type overviewData struct {
 	vms         int
 	pveErr      error
 	kubeErr     error
+	issues      []advisor.Issue
+	stopped     map[string]string // VM that is off → server
+	memPct      map[string]int    // VM → memory in use
+}
+
+// problems is what is worth a message when it appears.
+func (d *overviewData) problems() []string {
+	if d.kubeErr != nil {
+		return []string{"Kubernetes does not answer"}
+	}
+	out := make([]string, len(d.issues))
+	for i, x := range d.issues {
+		out[i] = x.Title
+	}
+	return out
 }
 
 // overviewMsg brings the numbers, or later the results of the checks.
@@ -60,10 +76,16 @@ type overviewModel struct {
 	data      *overviewData
 	checks    []attention
 	cursor    int
+
+	maintenance *maintenanceResult
 }
 
 func newOverview(cfg runtimeConfig, loaded bool) overviewModel {
-	return overviewModel{cfg: cfg, cfgLoaded: loaded}
+	m := overviewModel{cfg: cfg, cfgLoaded: loaded}
+	if loaded {
+		m.maintenance = lastMaintenance(cfg)
+	}
+	return m
 }
 
 const overviewEvery = 30 * time.Second
@@ -90,13 +112,24 @@ func (m *overviewModel) maybeReload() tea.Cmd {
 	return m.load()
 }
 
-func (m *overviewModel) got(msg overviewMsg) {
+// got takes the numbers over and returns the problems that are new.
+func (m *overviewModel) got(msg overviewMsg) []string {
+	var fresh []string
 	if msg.data != nil {
+		if m.data != nil {
+			old := m.data.problems()
+			for _, p := range msg.data.problems() {
+				if !slices.Contains(old, p) {
+					fresh = append(fresh, p)
+				}
+			}
+		}
 		m.data, m.loading, m.loaded = msg.data, false, time.Now()
 	}
 	if msg.checks != nil {
 		m.checks, m.checking = msg.checks, false
 	}
+	return fresh
 }
 
 func (m *overviewModel) state() (string, color.Color) {
@@ -147,11 +180,18 @@ func (m *overviewModel) attention() []attention {
 			attention{ui.Info, "Install the cluster", "about 15 minutes", "install"})
 		return out
 	}
-	if d.nodesReady < d.nodes {
-		out = append(out, attention{ui.Bad, fmt.Sprintf("%d of %d nodes are not ready", d.nodes-d.nodesReady, d.nodes), "", "nodes"})
+	for _, i := range d.issues {
+		st := ui.Warn
+		if i.Bad {
+			st = ui.Bad
+		}
+		out = append(out, attention{st, i.Title, i.Namespace, "problems"})
 	}
-	if d.badPods > 0 {
+	if d.issues == nil && d.badPods > 0 {
 		out = append(out, attention{ui.Warn, plural(d.badPods, "program") + " with problems", "", "pods"})
+	}
+	if r := m.maintenance; r != nil && !r.OK {
+		out = append(out, attention{ui.Warn, "The last maintenance failed", "at “" + r.Failed + "”", "maintenance"})
 	}
 	return append(out, m.checks...)
 }
@@ -271,7 +311,7 @@ func firstLineOf(err error) string {
 // ── data ──────────────────────────────────────────────────────────────────────
 
 func gatherOverview(cfg runtimeConfig) *overviewData {
-	d := &overviewData{cpu: -1, mem: -1}
+	d := &overviewData{cpu: -1, mem: -1, stopped: map[string]string{}, memPct: map[string]int{}}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	hostOf := map[string]string{} // VM → server
@@ -295,6 +335,9 @@ func gatherOverview(cfg runtimeConfig) *overviewData {
 		}
 	}
 	placeApps(d.servers, hostOf, pods)
+	if d.kubeErr == nil {
+		d.issues = advisor.Analyze(advisor.State{Nodes: nodes, Pods: pods, Stopped: d.stopped, MemPct: d.memPct, Now: time.Now()})
+	}
 	return d
 }
 
@@ -319,6 +362,7 @@ func overviewServers(ctx context.Context, cfg runtimeConfig, d *overviewData, ho
 			for _, vm := range vms {
 				if strings.HasPrefix(vm.Name, cfg.ClusterName+"-") && vm.Template == 0 {
 					hostOf[vm.Name] = n.Node
+					d.addVM(vm, n.Node)
 					d.vms++
 				}
 			}
@@ -329,6 +373,14 @@ func overviewServers(ctx context.Context, cfg runtimeConfig, d *overviewData, ho
 		d.cpu, d.mem = cpu/cores, mem/maxMem
 	}
 	return nil
+}
+
+func (d *overviewData) addVM(vm proxmox.VMStatus, host string) {
+	if vm.Status == "stopped" {
+		d.stopped[vm.Name] = host
+	} else if vm.MaxMem > 0 {
+		d.memPct[vm.Name] = int(vm.Mem * 100 / vm.MaxMem)
+	}
 }
 
 func overviewKube(ctx context.Context, cfg runtimeConfig) ([]corev1.Node, []corev1.Pod, error) {

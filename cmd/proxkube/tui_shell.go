@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/MarcelSchindel/proxkube/internal/mcpserver"
 	"github.com/MarcelSchindel/proxkube/internal/ui"
 )
 
@@ -50,6 +51,8 @@ type shell struct {
 	toast    toastMsg
 	toastEnd int
 
+	claude mcpserver.Level // what Claude may do, see pages_claude.go
+
 	first func() tea.Cmd // opens a page at the start
 	onEnd func(error)    // hears how the last command ended
 }
@@ -57,6 +60,7 @@ type shell struct {
 func newShell(cfg runtimeConfig, cfgPath string, cfgLoaded bool) *shell {
 	s := &shell{cfg: cfg, cfgPath: cfgPath, cfgLoaded: cfgLoaded, hubAt: map[int]int{}, hubFrom: map[int]int{}}
 	s.over = newOverview(cfg, cfgLoaded)
+	s.initClaude()
 	return s
 }
 
@@ -99,7 +103,7 @@ func (s *shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			p.scr.base().spinFrame = s.frame
 		}
 		s.over.frame = s.frame
-		return s, tea.Batch(tick(), s.over.maybeReload())
+		return s, tea.Batch(tick(), s.over.maybeReload(), s.lookForClaude())
 	case fromScreen:
 		if p := s.find1(msg.id); p != nil {
 			return s, s.send(p, msg.msg)
@@ -110,8 +114,15 @@ func (s *shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		s.toast, s.toastEnd = msg, s.frame+40
 	case configMsg:
 		s.reloadConfig(msg.path)
+		if s.claude > mcpserver.Off { // Claude looks at the cluster that is open here
+			if err := allowClaude(s.claude, s.cfgPath); err != nil {
+				return s, s.say(err.Error(), true)
+			}
+		}
+	case claudeMsg:
+		return s, s.setClaude(msg.level)
 	case overviewMsg:
-		s.over.got(msg)
+		return s, s.news(s.over.got(msg))
 	case tea.PasteMsg:
 		return s, s.paste(msg.Content)
 	case tea.MouseMsg:
@@ -139,14 +150,42 @@ func (s *shell) resize() {
 // send gives a message to a page and closes the page if it is finished.
 func (s *shell) send(p *running, msg tea.Msg) tea.Cmd {
 	cmd := tagged(p.id, p.scr.update(msg))
-	if e, ok := msg.(jobEndMsg); ok && s.onEnd != nil {
-		s.onEnd(e.err)
+	if e, ok := msg.(jobEndMsg); ok && p.scr.page().Busy == "" {
+		if s.onEnd != nil {
+			s.onEnd(e.err)
+		}
+		if m, ok := p.scr.model().(jobUIModel); ok {
+			if m.took > notifyAfter {
+				cmd = tea.Batch(cmd, notify(m.spec.title, map[bool]string{true: "finished after ", false: "did not work, after "}[e.err == nil]+clock(m.took), e.err != nil))
+			}
+		}
 	}
 	if b := p.scr.base(); b.backToMenu {
 		b.backToMenu = false
 		return tea.Batch(cmd, s.close(p))
 	}
 	return cmd
+}
+
+// notifyAfter: who waits only this long is still there.
+const notifyAfter = 20 * time.Second
+
+// notify shows a message of the desktop, if the terminal can do that and the
+// user looks at something else.
+func notify(title, text string, urgent bool) tea.Cmd {
+	n := tea.Notification{Title: "proxkube: " + title, Body: text, OnlyWhenUnfocused: true}
+	if urgent {
+		n.Urgency = tea.UrgencyHigh
+	}
+	return tea.SendNotification(n)
+}
+
+// news tells about problems that were not there before.
+func (s *shell) news(list []string) tea.Cmd {
+	if len(list) == 0 {
+		return nil
+	}
+	return notify(s.cfg.ClusterName, strings.Join(list, ", "), true)
 }
 
 // push opens a page on top of parent.
@@ -163,7 +202,7 @@ func (s *shell) push(name string, mk func(runtimeConfig, string) (screen, tea.Cm
 
 // drop forgets a page. Pages that stream something are told to stop.
 func (s *shell) drop(p *running) {
-	if c, ok := p.scr.(interface{ stop() }); ok {
+	if c, ok := p.scr.model().(interface{ stop() }); ok {
 		c.stop()
 	}
 	s.pages = slices.DeleteFunc(s.pages, func(q *running) bool { return q == p })
@@ -387,6 +426,7 @@ func (s *shell) View() tea.View {
 	f, page := s.render()
 	v := tea.NewView(f)
 	v.AltScreen = true
+	v.ReportFocus = true // see notify
 	v.BackgroundColor, v.ForegroundColor = ui.Back, ui.Text
 	v.WindowTitle = "proxkube"
 	if s.cfg.ClusterName != "" {

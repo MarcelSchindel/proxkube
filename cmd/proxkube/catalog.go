@@ -13,7 +13,7 @@ func catalog() []entry {
 		{section: secCluster, group: "Nodes and versions", title: "Kubernetes version", desc: "Upgrade node by node", action: "upgrade", also: "update kubernetes", needsCfg: true, looks: true, open: openUpgrade},
 		{section: secCluster, group: "Nodes and versions", title: "Update the system", desc: "Newest packages on all nodes", action: "os-upgrade", also: "ubuntu apt linux reboot", needsCfg: true, open: openOSUpdate},
 		{section: secCluster, group: "Nodes and versions", title: "Certificates", desc: "How long they are valid, renew them", action: "certs", also: "tls cert-rotate expired", needsCfg: true, looks: true, open: openCerts},
-		{section: secCluster, group: "Nodes and versions", title: "Maintenance now", desc: "Snapshot, backup and a test of it", action: "maintenance", also: "weekly", needsCfg: true, open: openMaintenance},
+		{section: secCluster, group: "Nodes and versions", title: "Maintenance", desc: "Backup, test and updates, once a week", action: "maintenance", also: "weekly cron now", needsCfg: true, looks: true, open: openMaintenance},
 		{section: secCluster, group: "Look at it", title: "Picture of the cluster", desc: "Servers, nodes and what runs on them", action: "diagram", also: "architecture", needsCfg: true, looks: true, open: openDiagram},
 		{section: secCluster, group: "Look at it", title: "Nodes and system pods", desc: "VMs, versions and addresses", action: "status", also: "status", needsCfg: true, looks: true, open: openStatus},
 		{section: secCluster, group: "Look at it", title: "How full the VMs are", desc: "CPU, memory and disk", action: "load", also: "cost usage", needsCfg: true, looks: true, open: openLoad},
@@ -30,6 +30,8 @@ func catalog() []entry {
 		{section: secApps, group: "Apps", title: "Bundles", desc: "Several apps at once", action: "bundles", also: "homelab wizard stack", needsCfg: true, looks: true, open: openBundles},
 		{section: secApps, group: "Apps", title: "Own container", desc: "An image or a docker-compose file", action: "own", also: "docker compose deploy", needsCfg: true, open: openOwnApp},
 		{section: secApps, group: "Apps", title: "Add-ons", desc: "Storage, network, monitoring, login", action: "addons", also: "helm longhorn traefik grafana authentik values expose", needsCfg: true, looks: true, open: openAddons},
+		{section: secApps, group: "Apps", title: "What still fits?", desc: "Adds up the memory before you install", action: "fits", also: "calculator memory ram capacity", needsCfg: true, looks: true, open: openFits},
+		{section: secApps, group: "Apps", title: "What needs what", desc: "Before you remove an add-on", action: "needs", also: "dependencies", needsCfg: true, looks: true, open: openNeeds},
 		{section: secApps, group: "Use them", title: "Logins", desc: "Addresses, users and passwords", action: "secrets", also: "password secrets access", needsCfg: true, looks: true, open: openLogins},
 		{section: secApps, group: "Use them", title: "Addresses", desc: "And whether their certificates are valid", action: "ingress", also: "ingress domain url tls", needsCfg: true, looks: true, open: openIngress},
 		{section: secApps, group: "Use them", title: "Volumes", desc: "Where the data is, and how many copies", action: "volumes", also: "pvc storage longhorn disk", needsCfg: true, looks: true, open: openVolumes},
@@ -39,12 +41,13 @@ func catalog() []entry {
 
 		// Health
 		{section: secHealth, group: "Check", title: "Check everything", desc: "Nodes, add-ons, certificates, security", action: "health", also: "health diagnose", needsCfg: true, looks: true, open: openHealth},
+		{section: secHealth, group: "Check", title: "Problems and solutions", desc: "What is wrong, why, and what helps", action: "problems", also: "advice help fix oom crash", needsCfg: true, looks: true, open: openProblems},
 		{section: secHealth, group: "Check", title: "Programs with problems", desc: "Why they do not run, and start them again", action: "pods", also: "pods crash restart describe", needsCfg: true, looks: true, open: openPods},
 		{section: secHealth, group: "Check", title: "Security", desc: "What protects the cluster", action: "security", also: "psa kyverno tls", needsCfg: true, looks: true, open: openSecurity},
 		{section: secHealth, group: "Check", title: "Known security holes", desc: "In all images, with Trivy", action: "scan", also: "cve trivy vulnerabilities", needsCfg: true, looks: true, open: openScan},
 		{section: secHealth, group: "Keep it running", title: "Updates", desc: "New versions of the add-ons", action: "updates", also: "outdated upgrade", needsCfg: true, looks: true, open: openUpdates},
 		{section: secHealth, group: "Keep it running", title: "If a server fails", desc: "What goes on, and what does not", action: "ha", also: "high availability quorum", needsCfg: true, looks: true, open: openHA},
-		{section: secHealth, group: "Keep it running", title: "Act out all failures", desc: "Switches VMs off and watches", action: "ha-test", also: "chaos failure test", needsCfg: true, danger: true, open: openHATest},
+		{section: secHealth, group: "Keep it running", title: "Act out failures", desc: "Switches VMs off and watches", action: "ha-test", also: "chaos failure test", needsCfg: true, danger: true, open: openHATest},
 		{section: secHealth, group: "Keep it running", title: "Monitors in Uptime Kuma", desc: "One for each address", action: "kuma", also: "uptime notifications", needsCfg: true, open: openKuma},
 
 		// Backups
@@ -57,14 +60,18 @@ func catalog() []entry {
 		// Logs
 		{section: secLogs, group: "Logs", title: "Programs", desc: "What they write, live", action: "logs", also: "pods follow tail", needsCfg: true, looks: true, open: openPrograms},
 		{section: secLogs, group: "Logs", title: "What happened", desc: "The last hour in Kubernetes", action: "events", also: "events warnings", needsCfg: true, looks: true, open: openEvents},
+		{section: secLogs, group: "Logs", title: "What was done", desc: "From here, with all output", action: "history", also: "actions output", looks: true, open: openHistory},
 		{section: secLogs, group: "Logs", title: "The last installation", desc: "Every line of it", action: "install-log", also: "install", looks: true, open: openLastInstall},
 
 		// Settings
 		{section: secSettings, group: "Settings", title: "Configuration", desc: "Everything that can be set", action: "config", also: "env edit password domain", open: openConfig},
+		{section: secSettings, group: "Settings", title: "Earlier configurations", desc: "Compare, and go back to one", action: "versions", also: "history undo restore config", needsCfg: true, looks: true, open: openVersions},
+		{section: secSettings, group: "Settings", title: "Domain at Cloudflare", desc: "Checks the token, you choose the domain", action: "cloudflare", also: "dns zone token tls", needsCfg: true, looks: true, open: openCloudflare},
 		{section: secSettings, group: "Settings", title: "Log in with Authentik", desc: "An account for everyone who uses kubectl", action: "oidc", also: "oidc sso kubectl", needsCfg: true, looks: true, open: openOIDC},
 		{section: secSettings, group: "Connect", title: "iPhone app", desc: "Address, code and how to add it", action: "mobile", also: "phone qr", needsCfg: true, looks: true, open: openMobile},
-		{section: secSettings, group: "Connect", title: "Claude", desc: "Ask it how the cluster is doing", action: "claude", also: "mcp ai assistant", needsCfg: true, looks: true, open: openClaude},
+		{section: secSettings, group: "Connect", title: "Claude", desc: "Let it look after the cluster", action: "claude", also: "mcp ai assistant", needsCfg: true, looks: true, open: openClaude},
 		{section: secSettings, group: "Connect", title: "Nautik", desc: "Another app, with full access", action: "nautik", also: "phone", needsCfg: true, danger: true, open: openNautik},
+		{section: secSettings, group: "proxkube", title: "Move to another computer", desc: "All settings in one encrypted file", action: "transfer", also: "export import backup password", open: openTransfer},
 		{section: secSettings, group: "proxkube", title: "Update proxkube", desc: "Load the newest version", action: "self-update", also: "version", open: openSelfUpdate},
 		{section: secSettings, group: "proxkube", title: "Report", desc: "To look through, or to ask for help", action: "audit", also: "audit support", needsCfg: true, looks: true, open: openAudit},
 		{section: secSettings, group: "proxkube", title: "About proxkube", desc: "Version and where the files are", action: "about", also: "version", looks: true, open: openAbout},

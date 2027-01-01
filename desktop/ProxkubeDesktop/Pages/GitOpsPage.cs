@@ -89,7 +89,12 @@ namespace ProxkubeDesktop.Pages
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
                 if (!auto) buttons.Children.Add(Act("Wieder an Git binden", "\uE71B", () => Run($"{addon} wieder an Git binden", $"gitops auto {name} on", ok => { if (ok) LoadSoon(); }, refreshAfter: false),
                     tip: "Der automatische Abgleich ist pausiert, zum Beispiel nach der Rückkehr zu einem früheren Stand"));
-                else buttons.Children.Add(Act("Abgleichen", "\uE895", () => Run($"{addon} abgleichen", $"gitops sync {name}", ok => { if (ok) LoadSoon(); }, refreshAfter: false)));
+                else
+                {
+                    buttons.Children.Add(Act("Abgleichen", "\uE895", () => Run($"{addon} abgleichen", $"gitops sync {name}", ok => { if (ok) LoadSoon(); }, refreshAfter: false)));
+                    buttons.Children.Add(Act("Pausieren", "\uE769", () => Run($"{addon} pausieren", $"gitops auto {name} off", ok => { if (ok) LoadSoon(); }, refreshAfter: false),
+                        tip: "Änderungen in Git warten, bis du die App wieder an Git bindest"));
+                }
                 buttons.Children.Add(Ui.Btn("Verlauf …", "\uE81C", (_, _) => History(name, addon)));
                 buttons.Children.Add(Ui.Btn("Werte …", "\uE70F", (_, _) => Values(addon)));
                 Grid.SetColumn(buttons, 2);

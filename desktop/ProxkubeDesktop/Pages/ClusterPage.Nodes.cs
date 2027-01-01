@@ -20,6 +20,39 @@ namespace ProxkubeDesktop.Pages
         readonly TextBox _joinName = Ui.Input("Node-Name", "", "z. B. minipc-1", 170);
         List<(string name, int vmid, int cores, int mem)> _resizeNodes = new();
 
+        readonly ComboBox _node = Ui.Combo("Node", Array.Empty<string>(), 0, 240);
+
+        Border SystemCard() => Ui.Card("Betriebssystem der Nodes", "Spielt die neuesten Pakete ein, ein Node nach dem anderen. Braucht einer danach einen Neustart, wird er vorher geleert. Der nächste folgt erst, wenn alle Daten wieder vollständig kopiert sind.",
+            Act("Alle Nodes aktualisieren …", "\uE895", UpdateSystem));
+
+        Border NodeCard() => Ui.Card("Arbeiten an einem Node", "Zum Beispiel für neue Hardware. Ein gesperrter Node behält seine Apps, bekommt aber keine neuen. Beim Leeren ziehen alle Apps auf andere Nodes um.",
+            Ui.Inline(_node,
+                Act("Leeren …", "\uE8AB", DrainNode),
+                Act("Sperren", "\uE72E", () => NodeAction("sperren", "cordon")),
+                Act("Wieder freigeben", "\uE785", () => NodeAction("freigeben", "uncordon"))));
+
+        async void UpdateSystem()
+        {
+            var snap = await ConfirmWithSnapshot("Betriebssystem aktualisieren",
+                "Alle Nodes nacheinander aktualisieren, die Worker zuerst? Klappt es bei einem Node nicht, bleiben die übrigen unverändert.", "Aktualisieren", "system");
+            if (snap == null) return;
+            RunSteps("Betriebssystem aktualisieren", WithSnapshot(snap, Pk.JobStep("Alle Nodes aktualisieren", "maint", "os-upgrade --yes")),
+                ok => { if (!ok) OfferRollback(snap, "Die Aktualisierung"); });
+        }
+
+        void NodeAction(string what, string command)
+        {
+            if (_node.SelectedItem is not string n || !Pk.SafeName(n)) { AppState.Toast("Erst einen Node wählen.", InfoBarSeverity.Warning); return; }
+            Run($"{n} {what}", $"node {command} {n}");
+        }
+
+        async void DrainNode()
+        {
+            if (_node.SelectedItem is not string n || !Pk.SafeName(n)) { AppState.Toast("Erst einen Node wählen.", InfoBarSeverity.Warning); return; }
+            if (!await Confirm("Node leeren", $"Alle Apps von {n} auf andere Nodes umziehen? Neue starten dort erst wieder, wenn du ihn freigibst.", "Leeren")) return;
+            RunSteps($"{n} leeren", new List<Step> { Pk.JobStep($"{n} leeren", "maint", $"node drain {n}") });
+        }
+
         Border ResizeCard() => Ui.Card("VM-Größe", "Mehr oder weniger Arbeitsspeicher und Kerne für einen Node. Er wird dafür geleert und neu gestartet.",
             Ui.Inline(_resizeNode, _resizeMem, _resizeCores), _resizeHint,
             Ui.Row(Act("Größe ändern …", "\uE70F", ResizeVm, accent: true), Ui.Btn("Was passt noch hinein?", "\uE8EF", (_, _) => Calculator())));

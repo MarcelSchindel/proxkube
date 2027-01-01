@@ -34,7 +34,8 @@ namespace ProxkubeDesktop.Pages
                 Act("Zeitpläne speichern", "\uE74E", SavePlans, accent: true), _planState));
 
             Add(Ui.Card("Cluster-Sicherungen", "Alle Einstellungen und Objekte in Kubernetes, ohne die Daten in Volumes. „Testen“ spielt die Sicherung probeweise zurück, der laufende Cluster bleibt unberührt.",
-                Ui.Row(Act("Jetzt sichern", "\uE722", () => Run("Cluster-Zustand sichern", "etcd-snap create", ok => { if (ok) LoadEtcd(); }, refreshAfter: false), accent: true), Ui.Btn("Aktualisieren", "\uE72C", (_, _) => LoadEtcd())),
+                Ui.Row(Act("Jetzt sichern", "\uE722", () => Run("Cluster-Zustand sichern", "etcd-snap create", ok => { if (ok) LoadEtcd(); }, refreshAfter: false), accent: true), Ui.Btn("Aktualisieren", "\uE72C", (_, _) => LoadEtcd()),
+                    Act("Aus Datei zurückholen …", "\uE8B5", ImportEtcd, tip: "Eine heruntergeladene Sicherung wieder auf die Control-Planes kopieren und testen")),
                 _etcd));
 
             Add(Ui.Card("VM-Snapshots", "Alle Cluster-VMs samt Daten. Vor Installationen und Upgrades legt die App auf Wunsch selbst einen an.",
@@ -149,6 +150,7 @@ namespace ProxkubeDesktop.Pages
                 var row = Item(when, Gb((long)HetznerApi.D(s, "size")) + (copies > 1 ? " · " + $"{copies} Kopien" : ""),
                     Act("Testen", "\uE9D5", () => Run("Sicherung testen", $"etcd-snap verify {name}", refreshAfter: false)),
                     Act("Wiederherstellen …", "\uE777", () => RestoreEtcd(name, when)),
+                    Act("", "\uE896", () => DownloadEtcd(name), tip: "Auf diesen PC herunterladen, damit sie auch den Ausfall der Server übersteht"),
                     Act("", "\uE74D", () => DeleteEtcd(name, when), tip: "Diese Sicherung löschen"));
                 ToolTipService.SetToolTip(row, name);
                 _etcd.Children.Add(row);
@@ -160,6 +162,41 @@ namespace ProxkubeDesktop.Pages
         {
             if (!await Confirm("Cluster zurücksetzen", $"Den Cluster auf den Stand von {when} zurücksetzen? Alles, was seitdem in Kubernetes geändert wurde, geht verloren. Kubernetes lässt sich dabei ein paar Minuten nicht steuern, laufende Apps bleiben an. Klappt etwas nicht, kommt der jetzige Stand zurück.", "Wiederherstellen", AppState.Cfg.ConfigLabel)) return;
             RunSteps("Cluster zurücksetzen", new List<Step> { Pk.JobStep("Cluster zurücksetzen", "maint", $"etcd-snap restore {name} --yes") });
+        }
+
+        static IntPtr Hwnd => WinRT.Interop.WindowNative.GetWindowHandle(AppState.Window);
+
+        async void DownloadEtcd(string name)
+        {
+            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = AppState.Cfg.ConfigLabel + "-" + Path.GetFileNameWithoutExtension(name) };
+            picker.FileTypeChoices.Add("etcd", new List<string> { ".db" });
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
+            var file = await picker.PickSaveFileAsync();
+            if (file == null) return;
+            // erst daneben, dann ersetzen: Klappt es nicht, bleibt eine vorhandene Datei, wie sie ist
+            var part = Path.Combine(Path.GetDirectoryName(file.Path)!, Path.GetRandomFileName());
+            Run("Sicherung herunterladen", $"etcd-snap download {name} --to \"{part}\"", ok =>
+            {
+                try
+                {
+                    if (!ok) { File.Delete(part); return; }
+                    File.Move(part, file.Path, true);
+                    AppState.Toast("Gespeichert. Die Datei enthält alle Passwörter des Clusters, bewahre sie sicher auf.", InfoBarSeverity.Success);
+                }
+                catch (Exception ex) { AppState.Toast("Die Datei lässt sich nicht ersetzen: " + ex.Message, InfoBarSeverity.Error); }
+            }, refreshAfter: false);
+        }
+
+        async void ImportEtcd()
+        {
+            if (!AppState.EnsureReady()) return;
+            var picker = new Windows.Storage.Pickers.FileOpenPicker();
+            picker.FileTypeFilter.Add(".db");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
+            var file = await picker.PickSingleFileAsync();
+            if (file == null) return;
+            if (!await Confirm("Sicherung zurückholen", "Die Datei muss aus genau diesem Cluster stammen. Sie wird auf die Control-Planes kopiert und getestet. Der Cluster ändert sich erst, wenn du sie danach wiederherstellst.", "Zurückholen")) return;
+            Run("Sicherung zurückholen", $"etcd-snap import \"{file.Path}\"", ok => { if (ok) LoadEtcd(); }, refreshAfter: false);
         }
 
         async void DeleteEtcd(string name, string when)

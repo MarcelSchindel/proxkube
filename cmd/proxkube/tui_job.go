@@ -39,6 +39,16 @@ type jobSpec struct {
 	reload bool   // the config was changed
 	path   string // the config to use from now on, empty: the same
 	done   string // what to do next, shown at the end
+	// private: the output contains a password and is not kept
+	private bool
+	// watch hears every line, and with a state instead how it goes
+	watch func(state, line string)
+}
+
+func (s jobSpec) tell(state, line string) {
+	if s.watch != nil {
+		s.watch(state, line)
+	}
 }
 
 type jobState int
@@ -103,6 +113,7 @@ func openJob(spec jobSpec) tea.Cmd { return open("job", job(spec)) }
 // begin runs the first command, with the snapshot before it.
 func (m jobUIModel) begin() (jobUIModel, tea.Cmd) {
 	m.started = time.Now()
+	m.spec.tell("running", "")
 	m.queue = append([][]string{m.spec.args}, m.spec.more...)
 	if m.snap {
 		name := "pre-" + m.spec.snap + "-" + time.Now().Format("060102-1504")
@@ -203,6 +214,9 @@ func (p *jobProcess) next() tea.Msg {
 }
 
 func (m jobUIModel) stop() {
+	if m.state == jobAsks {
+		m.spec.tell("denied", "")
+	}
 	if m.state == jobRuns && m.proc != nil && m.proc.cmd != nil && m.proc.cmd.Process != nil {
 		if m.proc.cmd.Process.Signal(os.Interrupt) != nil {
 			_ = m.proc.cmd.Process.Kill()
@@ -227,6 +241,10 @@ func (m jobUIModel) update(msg tea.Msg) (jobUIModel, tea.Cmd) {
 			m.state = jobFailed
 		}
 		m.live.ended(msg.err == nil)
+		m.spec.tell(map[bool]string{true: "done", false: "failed"}[msg.err == nil], "")
+		if err := keepHistory(m.cfg, m); err != nil {
+			m.lines = append(m.lines, "(not kept under “What was done”: "+err.Error()+")")
+		}
 		if msg.err == nil && m.spec.reload {
 			path := firstNonEmpty(m.spec.path, m.cfgPath)
 			return m, func() tea.Msg { return configMsg{path: path} }
@@ -244,6 +262,7 @@ func (m jobUIModel) line(l string) jobUIModel {
 	}
 	l = strings.TrimRight(stripANSI(l), "\r ")
 	m.lines = append(m.lines, l)
+	m.spec.tell("", l)
 	if len(m.lines) > 20000 {
 		m.lines = m.lines[5000:]
 	}

@@ -239,6 +239,9 @@ func TestFlowFailureTest(t *testing.T) {
 	cfg, path := demoCluster(t)
 	r := newTUI(t, cfg, path, true, 112, 31)
 	r.openPage("ha-test")
+	r.want("Server pve2")
+	r.press("enter")
+	r.settle()
 	r.press("enter")
 	r.want("Type homelab to confirm") // nothing starts without the word
 	r.typed("homelab")
@@ -279,7 +282,9 @@ func TestFlowFailedJob(t *testing.T) {
 	cfg, path := demoCluster(t)
 	r := newTUI(t, cfg, path, true, 112, 31)
 	r.openPage("maintenance")
-	r.press("tab", "enter")
+	r.press("n")
+	r.settle()
+	r.press("enter")
 	r.settle()
 	r.want("✗  snapshot status: the file is damaged")
 }

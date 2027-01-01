@@ -96,7 +96,8 @@ namespace ProxkubeDesktop.Core
                 Directory.CreateDirectory(HistoryDir);
                 var safe = new string(title.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()).Trim('-');
                 var path = Path.Combine(HistoryDir, $"{DateTime.Now:yyyyMMdd-HHmmss}-{(safe.Length > 40 ? safe[..40] : safe)}.log");
-                File.WriteAllText(path, text);
+                // was nur einmal angezeigt wird, gehört nicht ins Protokoll
+                File.WriteAllText(path, System.Text.RegularExpressions.Regex.Replace(text, @"(shown only now: ).+", "$1••••"));
                 foreach (var old in Directory.GetFiles(HistoryDir, "*.log").OrderByDescending(f => f).Skip(100))
                     try { File.Delete(old); } catch { }
                 return path;
