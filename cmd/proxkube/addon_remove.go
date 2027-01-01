@@ -14,17 +14,25 @@ import (
 // Use from TUI contexts where confirmation is handled separately.
 func runAddonRemoveNoConfirm(cfg runtimeConfig, addon string) error {
 	return withoutMonitors(cfg, addon, func() error {
-		return lc.RunAddonRemoveNoConfirm(buildLifecycleDeps(), cfg, addon)
+		return refreshed(cfg, addon, lc.RunAddonRemoveNoConfirm(buildLifecycleDeps(), cfg, addon))
 	})
 }
 
 func runAddonRemove(cfg runtimeConfig, addon string, hasAddon bool) error {
 	err := withoutMonitors(cfg, addon, func() error {
-		return lc.RunAddonRemove(buildLifecycleDeps(), cfg, addon, hasAddon)
+		return refreshed(cfg, addon, lc.RunAddonRemove(buildLifecycleDeps(), cfg, addon, hasAddon))
 	})
 	if errors.Is(err, lc.ErrAborted) {
 		fmt.Println("Aborted.")
 		return nil
+	}
+	return err
+}
+
+// refreshed takes the tile of a removed add-on off the start page.
+func refreshed(cfg runtimeConfig, addon string, err error) error {
+	if err == nil && addon != "homepage" {
+		pi.HomepageRefresh(buildPostInstallDeps(), cfg)
 	}
 	return err
 }

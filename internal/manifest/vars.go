@@ -33,13 +33,10 @@ const (
 	AllowArgocdIngress        = "network-policies/allow-argocd-ingress.yaml"
 	AllowDNSEgress            = "network-policies/allow-dns-egress.yaml"
 	AllowKubeAPIEgress        = "network-policies/allow-kube-api-egress.yaml"
-	AllowPrometheusScrape     = "network-policies/allow-prometheus-scrape.yaml"
 	AllowSameNamespace        = "network-policies/allow-same-namespace.yaml"
-	AllowTraefikIngress       = "network-policies/allow-traefik-ingress.yaml"
 	AllowTraefikBackendEgress = "network-policies/allow-traefik-backend-egress.yaml"
 	AllowExternalToTraefik    = "network-policies/allow-external-to-traefik.yaml"
 	DefaultDenyAll            = "network-policies/default-deny-all.yaml"
-	DefaultDenyIngress        = "network-policies/default-deny-ingress.yaml"
 
 	MobileStack            = "mobile/stack.yaml"
 	MobileTailscaleIngress = "mobile/tailscale-ingress.yaml"

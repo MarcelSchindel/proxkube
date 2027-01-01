@@ -378,11 +378,13 @@ const deadline = setTimeout(() => { process.stderr.write('deadline_exceeded\n');
 s.on('connect_error', e => { process.stderr.write('connect_error:' + e.message + '\n'); clearTimeout(deadline); process.exit(1); });
 s.on('disconnect', () => { clearTimeout(deadline); });
 
+// addresses that earlier versions got wrong
+const moved = {'http://authentik-server.authentik.svc.cluster.local:9000': 'http://authentik-server.authentik.svc.cluster.local:80/-/health/live/'};
 // After login the server pushes the full monitor list; remember the names so a
 // re-run (sync after an addon install) never creates duplicates.
-const existing = new Set();
+const existing = new Map();
 let gotList = false;
-s.on('monitorList', list => { gotList = true; Object.values(list || {}).forEach(m => existing.add(m.name)); });
+s.on('monitorList', list => { gotList = true; Object.values(list || {}).forEach(m => existing.set(m.name, m)); });
 
 s.on('connect', () => {
   s.emit('login', {username: d.username, password: d.password}, (r) => {
@@ -392,7 +394,12 @@ s.on('connect', () => {
     const doAdd = () => {
       if (i >= d.monitors.length) { clearTimeout(deadline); s.disconnect(); process.exit(0); }
       const m = d.monitors[i++];
-      if (existing.has(m.name)) { console.log('SKIP:' + m.name); doAdd(); return; }
+      const old = existing.get(m.name);
+      if (old && moved[old.url]) {
+        s.emit('editMonitor', {...old, url: moved[old.url], retryInterval: old.retryInterval || 60, timeout: old.timeout || 48}, (resp) => { console.log((resp && resp.ok ? 'FIXED:' : 'ERR:') + m.name + (resp && resp.ok ? '' : ':' + (resp && resp.msg))); doAdd(); });
+        return;
+      }
+      if (old) { console.log('SKIP:' + m.name); doAdd(); return; }
       const t = setTimeout(() => { console.log('ERR:' + m.name + ':timeout'); doAdd(); }, 30000);
       s.emit('add', m, (resp) => {
         clearTimeout(t);
@@ -437,14 +444,16 @@ const sqlite3 = require('@louislam/sqlite3').verbose();
 const db = new sqlite3.Database('/app/data/kuma.db');
 const args = JSON.parse(Buffer.from('` + b64 + `', 'base64').toString('utf8'));
 
+// syncs of earlier versions gave every monitor the same tag again
+db.run("DELETE FROM monitor_tag WHERE tag_id IN (?,?) AND id NOT IN (SELECT MIN(id) FROM monitor_tag GROUP BY monitor_id, tag_id, value)", [args.extId, args.intId]);
 db.all("SELECT id, name FROM monitor", [], (err, rows) => {
   if (err) { console.error(err.message); db.close(); return; }
   let n = 0;
   rows.forEach(r => {
     const tagId = r.name.includes('[ext]') ? args.extId : r.name.includes('[int]') ? args.intId : null;
     if (!tagId) return;
-    db.run("INSERT OR IGNORE INTO monitor_tag (monitor_id, tag_id, value) VALUES (?,?,'')", [r.id, tagId],
-      (e) => { if (!e) n++; });
+    db.run("INSERT INTO monitor_tag (monitor_id, tag_id, value) SELECT ?,?,'' WHERE NOT EXISTS (SELECT 1 FROM monitor_tag WHERE monitor_id=? AND tag_id=?)", [r.id, tagId, r.id, tagId],
+      function (e) { if (!e) n += this.changes; });
   });
   setTimeout(() => { console.log('tags_assigned:' + n); db.close(); }, 500);
 });

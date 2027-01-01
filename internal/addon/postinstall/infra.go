@@ -620,8 +620,25 @@ func HubbleUIRemove(deps *Deps, cfg core.Config) error {
 	if err != nil {
 		return fmt.Errorf("hubble-ui: cilium hubble disable: %w: %s", err, strings.TrimSpace(out))
 	}
+	hubbleTile(deps, cfg, false)
 	fmt.Println("Hubble UI removed.")
 	return nil
+}
+
+// hubbleTile shows or hides Hubble among the apps of authentik.
+func hubbleTile(deps *Deps, cfg core.Config, show bool) {
+	if !isAddonInstalled(deps, cfg, "authentik") || clusterDomain(cfg) == "" {
+		return
+	}
+	hide := "True"
+	if show {
+		hide = "False"
+	}
+	script := "from authentik.core.models import Application\nApplication.objects.filter(slug='hubble-ui').update(meta_hide=" + hide + ")"
+	if out, stderr, err := deps.ExecInFirstPod(cfg, "authentik", "app.kubernetes.io/component=worker",
+		[]string{"python", "manage.py", "shell", "-c", script}, nil); err != nil {
+		fmt.Printf("  hubble-ui: warn: tile in authentik: %v %s\n", err, withoutAuthentikLog(out+"\n"+stderr))
+	}
 }
 
 // RunHubbleUIInstall enables Hubble UI and creates an Ingress.
@@ -664,6 +681,7 @@ func RunHubbleUIInstall(deps *Deps, cfg core.Config) error {
 	}); err != nil {
 		return fmt.Errorf("hubble-ui: ingress: %w", err)
 	}
+	hubbleTile(deps, cfg, true)
 	printAddonURL(deps, cfg, "hubble-ui")
 	return nil
 }

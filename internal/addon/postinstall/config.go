@@ -973,6 +973,12 @@ func homepageValuesYAML(deps *Deps, cfg core.Config) string {
 		return ""
 	}
 	homeFQDN := "home." + domain
+	// with one certificate for all apps, Traefik has it already
+	issuer, tls := "", ""
+	if !wildcardTLSInUse(cfg) {
+		issuer = "      cert-manager.io/cluster-issuer: letsencrypt-prod\n"
+		tls = "    tls:\n      - secretName: wildcard-tls\n        hosts:\n          - " + homeFQDN + "\n"
+	}
 	// Homepage rejects requests whose Host is not listed. Keep localhost:3000
 	// so `kubectl port-forward svc/homepage 3000:3000` (proxkube Desktop's
 	// "Open" button) works alongside the ingress host.
@@ -1054,13 +1060,6 @@ serviceAccount:
     fullWidth: false
     useEqualHeights: true
     hideVersion: true
-    cardBlur: xl
-    background:
-      image: https://images.unsplash.com/photo-1502790671504-542ad42d5189?auto=format&fit=crop&w=2560&q=80
-      blur: sm
-      saturate: 50
-      brightness: 50
-      opacity: 50
     theme: dark
     color: slate
     iconStyle: theme
@@ -1093,23 +1092,18 @@ ingress:
   main:
     enabled: true
     annotations:
-      cert-manager.io/cluster-issuer: letsencrypt-prod
       external-dns.alpha.kubernetes.io/hostname: "%s"
-%s    ingressClassName: %s
+%s%s    ingressClassName: %s
     hosts:
       - host: %s
         paths:
           - path: /
             pathType: Prefix
-    tls:
-      - secretName: wildcard-tls
-        hosts:
-          - %s
-`, envFromBlock, allowedHosts, tlsRejectBlock,
+%s`, envFromBlock, allowedHosts, tlsRejectBlock,
 		cfg.ClusterName, cfg.ClusterName, cfg.ClusterName, homeFQDN,
-		homepageTargetAnnotation(deps, cfg),
+		homepageTargetAnnotation(deps, cfg), issuer,
 		deps.AddonIngressClass(cfg, "homepage"),
-		homeFQDN, homeFQDN)
+		homeFQDN, tls)
 }
 
 // homepageTargetAnnotation returns the external-dns target annotation line

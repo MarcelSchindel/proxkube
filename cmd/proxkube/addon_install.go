@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 	"github.com/MarcelSchindel/proxkube/internal/core"
@@ -33,6 +34,9 @@ func runAddonInstall(cfg runtimeConfig, addonName string, hasAddon bool) error {
 	}
 	if slices.Contains(addonsWithData, addonName) {
 		syncBackupApps(cfg)
+	}
+	if hasAddon && addonName != "homepage" {
+		pi.HomepageRefresh(buildPostInstallDeps(), cfg)
 	}
 	if hasAddon && addonName != "uptime-kuma" && uptimeKumaInstalled(cfg) {
 		// new addon → give it a monitor in Uptime Kuma (existing ones are kept)
@@ -68,10 +72,6 @@ func approvePendingKubeletCSRs(cfg runtimeConfig) {
 
 func ensureHelmRepo(ctx context.Context, chart string) error {
 	return lc.EnsureHelmRepo(ctx, chart)
-}
-
-func runHelm(ctx context.Context, args ...string) error {
-	return lc.RunHelm(ctx, args...)
 }
 
 func runHelmCapture(ctx context.Context, args []string, printOutput bool) (string, error) {
@@ -113,13 +113,25 @@ func installManifestOnlyAddon(cfg runtimeConfig, name string) (bool, error) {
 		return true, pi.FluxInstall(cfg)
 	case "mobile":
 		// not onboarded to GitOps: its Secrets and Proxmox user come from the installer
-		return true, pi.MobileInstall(buildPostInstallDeps(), cfg, versionString())
+		if err := pi.MobileInstall(buildPostInstallDeps(), cfg, versionString()); err != nil {
+			return true, err
+		}
+		isolateAddon(cfg, name)
+		return true, nil
 	default:
 		return false, nil
 	}
 	if err != nil {
 		return true, err
 	}
+	isolateAddon(cfg, name)
 	maybeGitopsOnboard(cfg, name)
 	return true, nil
+}
+
+// isolateAddon does for add-ons without a chart what comes after Helm otherwise.
+func isolateAddon(cfg runtimeConfig, name string) {
+	if d := addonpkg.ByName(name); d != nil {
+		applyNetworkPolicies(cfg, d.Namespace, name)
+	}
 }

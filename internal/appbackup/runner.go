@@ -35,6 +35,7 @@ const (
 	stopLimit  = 5 * time.Minute
 	startLimit = 15 * time.Minute
 	copyLimit  = 12 * time.Hour // the first time can take long
+	placeLimit = 5 * time.Minute
 )
 
 // Load reads what the setup has stored.
@@ -168,11 +169,8 @@ func (r *Runner) Backup(ctx context.Context, app, run, before string) (AppResult
 		return AppResult{}, err
 	}
 	defer w.remove()
-	r.Say("→ %s: copying while it runs", app)
-	for _, v := range vols {
-		if err := w.job(ctx, v, true, backupArgs(app, v.name, run, tagLive)); err != nil {
-			return AppResult{}, fmt.Errorf("%s: %w", v.name, err)
-		}
+	if err := w.copyLive(ctx, vols, run); err != nil {
+		return AppResult{}, err
 	}
 	gone := r.Now()
 	r.Say("→ %s: stopped for a moment, copying the rest", app)
@@ -656,6 +654,7 @@ type volume struct {
 	name        string
 	node        string // where a pod uses it now
 	tolerations []corev1.Toleration
+	onePod      bool // no second pod may open it while the app runs
 }
 
 func claimsOf(p corev1.PodSpec) []string {
@@ -682,7 +681,7 @@ func (r *Runner) volumes(ctx context.Context, app string) ([]volume, error) {
 	}
 	var out []volume
 	for _, c := range list.Items {
-		v := volume{name: c.Name}
+		v := volume{name: c.Name, onePod: slices.Contains(c.Spec.AccessModes, corev1.ReadWriteOncePod)}
 		for _, p := range pods.Items {
 			if p.Status.Phase == corev1.PodRunning && p.Labels[ours] == "" && slices.Contains(claimsOf(p.Spec), c.Name) {
 				v.node, v.tolerations = p.Spec.NodeName, p.Spec.Tolerations
@@ -770,6 +769,25 @@ func (w *workspace) remove() {
 	_ = w.r.Client.CoreV1().Secrets(w.app).Delete(ctx, w.name, metav1.DeleteOptions{})
 }
 
+// copyLive is the first pass, while the app runs. A volume that cannot be read
+// then is left for the second one.
+func (w *workspace) copyLive(ctx context.Context, vols []volume, run string) error {
+	said := false
+	for _, v := range vols {
+		if v.onePod {
+			continue
+		}
+		if !said {
+			w.r.Say("→ %s: copying while it runs", w.app)
+			said = true
+		}
+		if err := w.job(ctx, v, true, backupArgs(w.app, v.name, run, tagLive)); err != nil && !errors.Is(err, errNoPlace) {
+			return fmt.Errorf("%s: %w", v.name, err)
+		}
+	}
+	return nil
+}
+
 // copyAll runs one job for every volume, while nothing else uses them.
 func (w *workspace) copyAll(ctx context.Context, vols []volume, args func(volume) []string) error {
 	for _, v := range vols {
@@ -796,17 +814,23 @@ func (w *workspace) job(ctx context.Context, v volume, live bool, args []string)
 		defer cancel()
 		_ = w.r.endJob(ctx, w.app, j.Name)
 	}()
-	failed := ""
+	failed, begun := "", w.r.Now()
+	var placeless error // until() would try again on an error
 	err := w.r.until(ctx, copyLimit, "it took too long", func() (bool, error) {
 		got, err := c.Get(ctx, j.Name, metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
-		for _, cond := range got.Status.Conditions {
-			if cond.Status == corev1.ConditionTrue && (cond.Type == batchv1.JobComplete || cond.Type == batchv1.JobFailed) {
-				if cond.Type == batchv1.JobFailed {
-					failed = firstOf(w.why(ctx, j.Name), cond.Message, "it failed")
-				}
+		switch end, msg := howEnded(got); end {
+		case batchv1.JobFailed:
+			failed = firstOf(w.why(ctx, j.Name), msg, "it failed")
+			return true, nil
+		case batchv1.JobComplete:
+			return true, nil
+		}
+		if w.r.Now().Sub(begun) > placeLimit {
+			if msg := w.noPlace(ctx, j.Name); msg != "" {
+				placeless = fmt.Errorf("%w: %s", errNoPlace, msg)
 				return true, nil
 			}
 		}
@@ -815,7 +839,39 @@ func (w *workspace) job(ctx context.Context, v volume, live bool, args []string)
 	if failed != "" {
 		return errors.New(failed)
 	}
+	if placeless != nil {
+		return placeless
+	}
 	return err
+}
+
+// howEnded is how a job has ended, "" while it runs.
+func howEnded(j *batchv1.Job) (batchv1.JobConditionType, string) {
+	for _, c := range j.Status.Conditions {
+		if c.Status == corev1.ConditionTrue && (c.Type == batchv1.JobComplete || c.Type == batchv1.JobFailed) {
+			return c.Type, c.Message
+		}
+	}
+	return "", ""
+}
+
+var errNoPlace = errors.New("the copy finds no node to run on")
+
+// noPlace is why the pod of a job is on no node, "" if it is on one. Without
+// this, an app would stay off until copyLimit.
+func (w *workspace) noPlace(ctx context.Context, job string) string {
+	pods, err := w.r.Client.CoreV1().Pods(w.app).List(ctx, metav1.ListOptions{LabelSelector: "batch.kubernetes.io/job-name=" + job})
+	if err != nil {
+		return ""
+	}
+	for _, p := range pods.Items {
+		for _, c := range p.Status.Conditions {
+			if p.Status.Phase == corev1.PodPending && c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse {
+				return firstOf(c.Message, c.Reason)
+			}
+		}
+	}
+	return ""
 }
 
 func firstOf(list ...string) string {
@@ -853,7 +909,7 @@ func (r *Runner) jobFor(w *workspace, v volume, live bool, args []string) *batch
 			Name: "copy", Image: r.Settings.Image, ImagePullPolicy: pullPolicy(r.Settings.Image), Args: append([]string{"volume"}, args...), Env: resticEnv(w.name),
 			TerminationMessagePolicy: corev1.TerminationMessageFallbackToLogsOnError,
 			Resources:                corev1.ResourceRequirements{Requests: corev1.ResourceList{"cpu": resource.MustParse("50m"), "memory": resource.MustParse("128Mi")}},
-			SecurityContext: &corev1.SecurityContext{RunAsUser: &root, AllowPrivilegeEscalation: &no,
+			SecurityContext: &corev1.SecurityContext{RunAsUser: &root, SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}, AllowPrivilegeEscalation: &no,
 				Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}, Add: []corev1.Capability{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID"}}},
 			VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: "/data", ReadOnly: args[0] == "backup"}, {Name: "meta", MountPath: "/meta/app.json", SubPath: "app.json", ReadOnly: true}},
 		}},

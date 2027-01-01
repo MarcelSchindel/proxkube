@@ -50,6 +50,33 @@ type Member struct {
 // NodeName is the Proxmox name of the i-th server.
 func NodeName(i int) string { return fmt.Sprintf("%s%d", nodeName, i+1) }
 
+// KeepNames puts servers that are Proxmox nodes already ("pve2") at the place of
+// their name, which Proxmox cannot change any more. The others fill the gaps in
+// the order they were chosen. names[i] is empty for a server without Proxmox.
+func KeepNames(reqs []Request, names []string) []Request {
+	out, taken := make([]Request, len(reqs)), make([]bool, len(reqs))
+	var rest []Request
+	for i, r := range reqs {
+		at := -1
+		for k := range reqs {
+			if names[i] == NodeName(k) && !taken[k] {
+				at = k
+			}
+		}
+		if at < 0 {
+			rest = append(rest, r)
+			continue
+		}
+		out[at], taken[at] = r, true
+	}
+	for k := range out {
+		if !taken[k] {
+			out[k], rest = rest[0], rest[1:]
+		}
+	}
+	return out
+}
+
 func (g *Group) logf(format string, a ...any) { g.Log(fmt.Sprintf(format, a...)) }
 
 func (g *Group) emit(id string) {

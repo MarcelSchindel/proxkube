@@ -99,7 +99,6 @@ func buildInstallDeps() install.Deps {
 		ParseSSHPollOutput:            parseSSHPollOutput,
 		BuildHAProxyConfig:            buildHAProxyConfig,
 		BuildKeepalivedConfig:         buildKeepalivedConfig,
-		LabelNamespaceIfExists:        labelNamespaceIfExists,
 		CleanupKnownHostsLocal:        cleanupKnownHostsLocal,
 		CleanupKubeConfigContextLocal: cleanupKubeConfigContextLocal,
 		CleanupKnownHostsOnProxmox:    cleanupKnownHostsOnProxmox,

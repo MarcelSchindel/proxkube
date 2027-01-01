@@ -61,7 +61,3 @@ func printAddonURL(cfg runtimeConfig, addon string) {
 }
 
 func approveKubeletCSRs(cfg runtimeConfig) (int, []string) { return pi.ApproveKubeletCSRs(cfg) }
-
-func labelNamespaceIfExists(cfg runtimeConfig, ns, enforce string) {
-	pi.LabelNamespaceIfExists(cfg, ns, enforce)
-}

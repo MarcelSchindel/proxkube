@@ -175,16 +175,14 @@ func applyDashboard(deps *Deps, cfg core.Config) {
 	if err := kubectlApply(cfg, grafana.Monitors); err != nil {
 		fmt.Printf("  monitoring: warn: metrics of Traefik, Longhorn and cert-manager: %v\n", err)
 	}
-	// Traefik only lets in what its rules name, and it was there before Prometheus
-	if !isAddonInstalled(deps, cfg, "traefik") || !envBool(cfg, "NETWORK_POLICIES_ENABLED", true) {
-		return
+	if isAddonInstalled(deps, cfg, "longhorn") {
+		if err := kubectlApply(cfg, grafana.LonghornAccess); err != nil {
+			fmt.Printf("  monitoring: warn: metrics of Longhorn: %v\n", err)
+		}
 	}
-	rule, err := manifest.Render(manifest.AllowPrometheusScrape, nil)
-	if err == nil {
-		err = kubectlApply(cfg, strings.Replace(rule, "metadata:\n", "metadata:\n  namespace: traefik\n", 1))
-	}
-	if err != nil {
-		fmt.Printf("  monitoring: warn: rule for the metrics of Traefik: %v\n", err)
+	// Traefik may be there from an earlier version, which did not let Prometheus in
+	if isAddonInstalled(deps, cfg, "traefik") {
+		ApplyNetworkPolicies(deps, cfg, "traefik", "traefik")
 	}
 }
 

@@ -127,7 +127,7 @@ func podSpec(s Settings, args ...string) corev1.PodSpec {
 	pod := corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, ServiceAccountName: account, TerminationGracePeriodSeconds: ptr(int64(120)),
 		Containers: []corev1.Container{{Name: "backup", Image: s.Image, ImagePullPolicy: pullPolicy(s.Image), Args: args, Env: resticEnv(targetSecret),
 			Resources: corev1.ResourceRequirements{Requests: corev1.ResourceList{"cpu": resource.MustParse("20m"), "memory": resource.MustParse("64Mi")}},
-			SecurityContext: &corev1.SecurityContext{RunAsUser: ptr(int64(0)), AllowPrivilegeEscalation: ptr(false),
+			SecurityContext: &corev1.SecurityContext{RunAsUser: ptr(int64(0)), SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}, AllowPrivilegeEscalation: ptr(false),
 				Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}, Add: []corev1.Capability{"DAC_OVERRIDE"}}}}}}
 	attachTarget(&pod, targetSecret, s.Target)
 	return pod

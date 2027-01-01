@@ -17,6 +17,8 @@ import (
 )
 
 func main() {
+	// hints of the API server about stricter levels look like errors
+	rest.SetDefaultWarningHandler(rest.NoWarnings{})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:])
 	stop()

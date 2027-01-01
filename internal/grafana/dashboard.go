@@ -267,8 +267,9 @@ func (b *builder) access() {
 	b.row(b.t("Access (Traefik)", "Zugriffe (Traefik)"))
 	b.add("timeseries", b.t("Requests per second", "Anfragen pro Sekunde"), 0, 14, 8, lines("reqps", nil),
 		query{expr: `topk(8, sum by(app) (` + requests(`rate(traefik_service_requests_total[5m])`) + `))`, legend: "{{app}}"})
-	b.add("bargauge", b.t("Errors in 24 hours (answers 5xx)", "Fehler in 24 Stunden (Antworten 5xx)"), 14, 10, 8,
-		bars("none", nil, thresholds(step{green, nil}, step{orange, 1}, step{red, 50})),
+	errors := bars("none", nil, thresholds(step{green, nil}, step{orange, 1}, step{red, 50}))
+	errors["fieldConfig"].(obj)["defaults"].(obj)["noValue"] = b.t("None", "Keine")
+	b.add("bargauge", b.t("Errors in 24 hours (answers 5xx)", "Fehler in 24 Stunden (Antworten 5xx)"), 14, 10, 8, errors,
 		query{expr: `sort_desc(topk(8, round(sum by(app) (` + requests(`increase(traefik_service_requests_total{code=~"5.."}[24h])`) + `)) > 0))`, legend: "{{app}}"})
 	b.y += 8
 }

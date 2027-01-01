@@ -202,3 +202,24 @@ func TestSite(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepNames(t *testing.T) {
+	for _, c := range []struct {
+		names []string
+		want  string
+	}{
+		{[]string{"", "", ""}, "[1 2 3]"},
+		{[]string{"pve3", "pve1", "pve2"}, "[2 3 1]"},
+		{[]string{"", "pve1", ""}, "[2 1 3]"},
+		{[]string{"pve9", "pve", "pve2"}, "[1 3 2]"}, // names that do not fit: prepare says so
+		{[]string{"pve2", "pve2", ""}, "[2 1 3]"},
+	} {
+		got := []int{}
+		for _, r := range KeepNames([]Request{{Server: 1}, {Server: 2}, {Server: 3}}, c.names) {
+			got = append(got, r.Server)
+		}
+		if fmt.Sprint(got) != c.want {
+			t.Errorf("%v: %v, want %s", c.names, got, c.want)
+		}
+	}
+}

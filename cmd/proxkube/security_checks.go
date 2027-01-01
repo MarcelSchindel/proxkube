@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
+	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
@@ -250,6 +253,10 @@ func secNetworkSection(ctx context.Context, cfg runtimeConfig, client *kubernete
 	case !enforced:
 		// said above, a second line about the setting would look like protection
 	case envBool(cfg, "NETWORK_POLICIES_ENABLED", true):
+		if open := unguardedAddons(ctx, client); len(open) > 0 {
+			gaps++
+			sec.items = append(sec.items, hItem{label: "Add-ons that every pod reaches", value: strings.Join(open, ", ") + ". An update of them adds the rule", status: hWarn, bar: -1})
+		}
 		sec.items = append(sec.items, hItem{
 			label:  "Default-deny-ingress baseline enabled",
 			value:  "NETWORK_POLICIES_ENABLED=true",
@@ -269,6 +276,26 @@ func secNetworkSection(ctx context.Context, cfg runtimeConfig, client *kubernete
 	}
 	sec.summary = cni
 	return sec, gaps
+}
+
+// unguardedAddons are the namespaces of add-ons that should have a rule and have none.
+func unguardedAddons(ctx context.Context, client kubernetes.Interface) []string {
+	rules, err := client.NetworkingV1().NetworkPolicies("").List(ctx, metav1.ListOptions{})
+	spaces, nerr := client.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
+	if err != nil || nerr != nil {
+		return nil
+	}
+	closed := map[string]bool{}
+	for _, p := range rules.Items {
+		closed[p.Namespace] = closed[p.Namespace] || p.Name == pi.WaysInPolicy
+	}
+	var open []string
+	for _, n := range spaces.Items {
+		if pi.Isolated(n.Name) && !closed[n.Name] && slices.ContainsFunc(addonpkg.Registry, func(d addonpkg.Def) bool { return d.Namespace == n.Name }) {
+			open = append(open, n.Name)
+		}
+	}
+	return open
 }
 
 func secTLSSection(ctx context.Context, client *kubernetes.Clientset, domain string) hSection {
