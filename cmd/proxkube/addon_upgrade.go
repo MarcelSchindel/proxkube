@@ -10,6 +10,7 @@ import (
 
 	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
+	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
 	"github.com/MarcelSchindel/proxkube/internal/addon/values"
 	"github.com/MarcelSchindel/proxkube/internal/grafana"
 )
@@ -26,6 +27,10 @@ func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
 		return values.ToYAML(map[string]any{"grafana": map[string]any{"grafana.ini": map[string]any{
 			"dashboards": map[string]any{"default_home_dashboard_path": grafana.HomePath},
 		}}})
+	}
+	if addon == "gitea" { // earlier versions left the registration open
+		_, v := pi.GiteaRegistration(cfg)
+		return values.ToYAML(v)
 	}
 	key, d := neededByNewVersions[addon], addonpkg.ByName(addon)
 	if key == "" || d == nil || d.ExtraArgs == nil {

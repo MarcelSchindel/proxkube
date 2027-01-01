@@ -42,7 +42,7 @@ spec:
               name: vaultwarden-secret
               key: ADMIN_TOKEN
         - name: SIGNUPS_ALLOWED
-          value: "true"
+          value: "{{ .SignupsAllowed }}"
         - name: WEBSOCKET_ENABLED
           value: "true"
 {{ .DomainEnvBlock }}        ports:

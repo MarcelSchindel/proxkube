@@ -808,16 +808,21 @@ func VaultwardenPostInstall(deps *Deps, cfg core.Config) error {
 		domainEnvBlock = fmt.Sprintf("        - name: DOMAIN\n          value: \"https://%s\"\n", vwDomain)
 	}
 
+	signups := envBool(cfg, "VAULTWARDEN_SIGNUPS_ALLOWED", false)
 	fmt.Println("  vaultwarden: applying deployment + service")
 	if err := manifestApply(cfg, manifest.VaultwardenDeploy, manifest.VaultwardenDeployVars{
 		Version:        version,
 		DomainEnvBlock: domainEnvBlock,
+		SignupsAllowed: signups,
 	}); err != nil {
 		fmt.Printf("  vaultwarden: warn: deployment: %v\n", err)
 	}
 
 	if vwDomain == "" {
 		return nil
+	}
+	if !signups {
+		fmt.Printf("  vaultwarden: nobody can sign up by themselves. Invite yourself first: https://%s/admin\n", vwDomain)
 	}
 	fmt.Printf("  vaultwarden: creating Ingress for %s\n", vwDomain)
 	return manifestApply(cfg, manifest.VaultwardenIngress, manifest.VaultwardenIngressVars{

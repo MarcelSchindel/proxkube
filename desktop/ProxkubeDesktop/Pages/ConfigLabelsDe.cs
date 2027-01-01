@@ -177,6 +177,7 @@ namespace ProxkubeDesktop.Pages
             ["VAULTWARDEN_DOMAIN"] = ("Domain", "Standard: vaultwarden.<Cluster-Domain>"),
             ["VAULTWARDEN_VERSION"] = ("Version", "Leer = die mit proxkube getestete Version"),
             ["VAULTWARDEN_ADMIN_TOKEN"] = ("Admin-Token", "Wird erzeugt, wenn leer"),
+            ["VAULTWARDEN_SIGNUPS_ALLOWED"] = ("Offene Registrierung", "Jeder, der die Adresse kennt, kann ein Konto anlegen. Aus: Personen unter /admin einladen"),
             ["VAULTWARDEN_STORAGE"] = ("Speichergröße", "Volume-Größe für die Daten"),
             ["VAULTWARDEN_STORAGE_CLASS"] = ("StorageClass", "StorageClass für das Vaultwarden-Volume"),
             ["ADDON_UPTIME_KUMA"] = ("Uptime Kuma", "Erreichbarkeits-Überwachung mit Statusseite"),
