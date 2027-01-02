@@ -19,7 +19,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/tools/clientcmd"
 )
@@ -310,9 +309,9 @@ func KyvernoPostInstall(cfg core.Config) error {
 
 // ── external-dns ──────────────────────────────────────────────────────────────
 
-// ExternalDNSPostInstall patches the ClusterRole and logs ingresses.
+// ExternalDNSPostInstall sets up the DNS inside the cluster and logs ingresses.
+// The rights for the routes of Traefik come with the chart (source traefik-proxy).
 func ExternalDNSPostInstall(deps *Deps, cfg core.Config) error {
-	ednsPathClusterRole(cfg)
 	ednsLogIngresses(cfg)
 	fmt.Println("  external-dns: records appear in Cloudflare within ~60s after controller startup")
 
@@ -323,26 +322,6 @@ func ExternalDNSPostInstall(deps *Deps, cfg core.Config) error {
 		}
 	}
 	return nil
-}
-
-func ednsPathClusterRole(cfg core.Config) {
-	fmt.Println("  external-dns: patching ClusterRole for Traefik IngressRoute support")
-	patch := []byte(`[
-  {"op":"add","path":"/rules/-","value":{"apiGroups":["traefik.io"],"resources":["ingressroutes","ingressroutetcps","ingressrouteudps"],"verbs":["get","list","watch"]}},
-  {"op":"add","path":"/rules/-","value":{"apiGroups":["traefik.containo.us"],"resources":["ingressroutes","ingressroutetcps","ingressrouteudps"],"verbs":["get","list","watch"]}}
-]`)
-	patchClient, perr := core.NewK8sClient(cfg)
-	if perr != nil {
-		fmt.Printf("  external-dns: warn: k8s client: %v\n", perr)
-		return
-	}
-	pCtx, pCancel := context.WithTimeout(context.Background(), 15*time.Second)
-	_, err := patchClient.RbacV1().ClusterRoles().Patch(pCtx,
-		"external-dns", types.JSONPatchType, patch, metav1.PatchOptions{})
-	pCancel()
-	if err != nil {
-		fmt.Printf("  external-dns: warn: clusterrole patch: %v\n", err)
-	}
 }
 
 func ednsLogIngresses(cfg core.Config) {
