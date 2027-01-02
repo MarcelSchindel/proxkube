@@ -30,9 +30,6 @@ func ukPatchCoreDNS(cfg runtimeConfig, domain string) error {
 
 // runUptimeKumaInstall is the cmd-level orchestrator for the uptime-kuma addon.
 func runUptimeKumaInstall(cfg runtimeConfig) error {
-	if err := blockIfGitopsEnforced(cfg, "install", "uptime-kuma"); err != nil {
-		return err
-	}
 	fmt.Println("Installing addon: uptime-kuma")
 
 	version := strings.TrimSpace(envString(cfg, "UPTIME_KUMA_VERSION"))

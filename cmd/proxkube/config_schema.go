@@ -272,11 +272,7 @@ var configGroups = []cfgGroup{
 	{
 		Title: "GITOPS",
 		Fields: []cfgFieldDef{
-			{Key: "GITOPS_ENFORCE", Type: cfgBool, Label: "Enforce GitOps mode", Desc: "Lock all addon mutations to Git (requires Gitea + ArgoCD)"},
-			{Key: "GITOPS_ARGO_GIT_URL_MODE", Type: cfgSelect, Label: "ArgoCD Git URL mode", Desc: "internal = cluster-internal Gitea; public = external Gitea URL", Options: []string{"internal", "public"}},
 			{Key: "GITEA_URL", Type: cfgString, Label: "Gitea URL override", Desc: "Override auto-detected Gitea API base URL"},
-			{Key: "GITEA_ROOT_URL", Type: cfgString, Label: "Gitea root URL override", Desc: "Alternative Gitea endpoint (e.g. external ingress URL)"},
-			{Key: "GITEA_ADMIN_USER", Type: cfgString, Label: "Gitea admin user override", Desc: "Override auto-detected Gitea admin username"},
 		},
 	},
 	{

@@ -28,9 +28,3 @@ func detectInstalledAddons(helmReleaseList, namespaceList string) []string {
 
 // humanSize delegates to the internal package (used by health.go / health_ui.go).
 func humanSize(bytes int64) string { return clusterinfo.HumanSize(bytes) }
-
-// parseHelmReleaseNameFromSecret delegates to the internal package.
-// Used by addon.go and gitops_deps.go.
-func parseHelmReleaseNameFromSecret(secretName string) string {
-	return clusterinfo.ParseHelmReleaseNameFromSecret(secretName)
-}

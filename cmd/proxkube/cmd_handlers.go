@@ -451,21 +451,3 @@ func runAddonCLI(cfg runtimeConfig, cfgPath string, args []string) error {
 }
 
 // ── gitops ────────────────────────────────────────────────────────────────────
-
-func runGitopsCLI(cfg runtimeConfig, cfgPath string, args []string) error {
-	sub := detectGitopsSubcommand(args)
-	switch sub {
-	case "status", "":
-		return runGitopsStatus(cfg, hasFlag(args, "--json"))
-	case "sync", "history", "rollback", "auto", "values":
-		return runGitopsApps(cfg, sub, args)
-	case "setup":
-		opts, err := parseGitopsSetupOptions(args)
-		if err != nil {
-			return fmt.Errorf("parse gitops setup options: %w", err)
-		}
-		return runGitopsSetup(cfg, cfgPath, opts)
-	default:
-		return errors.New(gitopsUsage)
-	}
-}

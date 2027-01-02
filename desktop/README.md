@@ -54,7 +54,7 @@ Die Ausgaben stehen in `%LOCALAPPDATA%\ProxkubeDesktop\jobs\*.log`.
 | **Architektur** | Welche App auf welchem Server läuft, was voneinander abhängt, und jede App im Detail: Adresse → Pods → Daten |
 | **Add-ons** | Alle 29 Add-ons mit Status: installieren, aktualisieren, entfernen, eigene Helm-Werte, öffentlich oder nur im Tailnet, Weboberfläche öffnen |
 | **Apps** | Jellyfin, Immich, Paperless-ngx, Nextcloud, AdGuard Home, Mealie … mit Volumes, Login, Adresse und Überwachung. Fertige Pakete und eigene Container aus einem Image oder einer `docker-compose.yml` |
-| **GitOps** | Gitea und Argo CD einrichten, Stand jeder App, pausieren, Rückkehr zu einem früheren Stand |
+| **GitOps** | Mit Argo CD oder Flux: Vorschau, Apps folgen Git, das Fundament wird nur verglichen, Verlauf und Rückkehr, jederzeit abschaltbar |
 | **Zugänge** | Adressen, Benutzer und Passwörter aller Apps und Add-ons |
 | **Zustand** | „Alles prüfen“ mit Lösungsvorschlägen, Zertifikate, Speicherplatz, Ausfallsicherheit mit Ausfalltest, Add-on-Updates, Sicherheits-Scan |
 | **Sicherung** | Daten der Apps jede Nacht auf NAS, Platte oder S3 und einzeln zurück, Zeitpläne, Cluster-Zustand (etcd) sichern, testen, herunterladen und zurücksetzen, VM-Snapshots, Wartungsfenster, Velero-Test, Vault |

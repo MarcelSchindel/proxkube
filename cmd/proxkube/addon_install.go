@@ -29,7 +29,9 @@ func runAddonInstall(cfg runtimeConfig, addonName string, hasAddon bool) error {
 		checkAddonKeys(cfg, addonName)
 	}
 	approvePendingKubeletCSRs(cfg)
-	if err := lc.RunAddonInstall(buildLifecycleDeps(), cfg, addonName, hasAddon); err != nil {
+	if err := inGit(cfg, addonName, func(string) error {
+		return lc.RunAddonInstall(buildLifecycleDeps(), cfg, addonName, hasAddon)
+	}); err != nil {
 		return err
 	}
 	if slices.Contains(addonsWithData, addonName) {
@@ -109,10 +111,10 @@ func installManifestOnlyAddon(cfg runtimeConfig, name string) (bool, error) {
 		}
 		return true, pi.AlertmanagerPostInstall(cfg)
 	case "flux":
-		// not onboarded to GitOps: it is a GitOps tool itself
+		// not in Git: it is a GitOps tool itself
 		return true, pi.FluxInstall(cfg)
 	case "mobile":
-		// not onboarded to GitOps: its Secrets and Proxmox user come from the installer
+		// not in Git: its Secrets and Proxmox user come from the installer
 		if err := pi.MobileInstall(buildPostInstallDeps(), cfg, versionString()); err != nil {
 			return true, err
 		}
@@ -125,7 +127,6 @@ func installManifestOnlyAddon(cfg runtimeConfig, name string) (bool, error) {
 		return true, err
 	}
 	isolateAddon(cfg, name)
-	maybeGitopsOnboard(cfg, name)
 	return true, nil
 }
 

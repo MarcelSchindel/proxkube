@@ -16,7 +16,7 @@ var inWindowsApp = map[string]string{
 	"os-upgrade": "os-upgrade --yes", "certs": "cert-rotate --yes", "maintenance": "class Maintenance", "diagram": "ExportPng", "status": `"System-Pods (kube-system)"`, "load": `"Speicherplatz"`,
 	"clusters": `"Alle Cluster"`, "hetzner": `"Deine Server"`, "hetzner-setup": "class HetznerSetupPage", "hetzner-offers": `"Angebote suchen"`, "hetzner-orders": `"Bestellungen"`,
 	"reinstall": "install --reinstall", "destroy": `"destroy"`, "apps": "app install", "bundles": "class BundlePicker", "own": `"Eigener Container"`, "addons": "addon install", "fits": `"Was passt noch hinein?"`,
-	"needs": `"Wird gebraucht von"`, "secrets": "secrets --json", "ingress": "ingress", "volumes": "persistentvolumeclaims|pvc", "gitops": "gitops auto {name} off", "gitops-setup": "gitops setup", "gitops-rules": "GITOPS_ENFORCE",
+	"needs": `"Wird gebraucht von"`, "secrets": "secrets --json", "ingress": "ingress", "volumes": "persistentvolumeclaims|pvc", "gitops": "gitops auto {name} off", "gitops-setup": "gitops setup",
 	"health": "health --json", "problems": "class Advisor", "pods": `"Logs vor dem Absturz"`, "security": "security --json", "scan": "class Trivy", "updates": "addon-outdated", "ha": "ha status --json", "ha-test": "ha test --node",
 	"kuma": "uptime-kuma-sync", "app-backup": "app-backup setup", "app-restore": "app-backup restore", "etcd": "etcd-snap import", "vm-snaps": "vm-snap rollback", "schedule": "backup-schedule status", "velero": "velero-check", "vault": "vault unseal",
 	"logs": "class LogsPage", "events": `"Letzte Ereignisse"`, "history": "HistoryDir", "install-log": `"Letzte Installation ansehen"`, "config": "class ConfigPage", "versions": "class ConfigHistory",

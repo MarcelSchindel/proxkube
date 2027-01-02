@@ -15,14 +15,11 @@ type addonDef = addon.Def
 // shared slice (addon.Registry), which is exactly what callers expect.
 var addonRegistry = addon.Registry
 
-// addonNames, homelabStack, exposableAddons, gitopsBootstrapAddons and
-// gitopsManifestOnlyAddons are all derived from the canonical registry.
+// addonNames, homelabStack and exposableAddons are all derived from the canonical registry.
 var (
-	addonNames               = addon.Names
-	homelabStack             = addon.HomelabStack
-	exposableAddons          = addon.ExposableAddons
-	gitopsBootstrapAddons    = addon.GitOpsBootstrapAddons
-	gitopsManifestOnlyAddons = addon.GitOpsManifestOnlyAddons
+	addonNames      = addon.Names
+	homelabStack    = addon.HomelabStack
+	exposableAddons = addon.ExposableAddons
 )
 
 // ── lookup helpers ────────────────────────────────────────────────────────────

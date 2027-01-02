@@ -37,8 +37,7 @@ func catalog() []entry {
 		{section: secApps, group: "Use them", title: "Addresses", desc: "And whether their certificates are valid", action: "ingress", also: "ingress domain url tls", needsCfg: true, looks: true, open: openIngress},
 		{section: secApps, group: "Use them", title: "Volumes", desc: "Where the data is, and how many copies", action: "volumes", also: "pvc storage longhorn disk", needsCfg: true, looks: true, open: openVolumes},
 		{section: secApps, group: "From Git", title: "Apps from Git", desc: "Compare, go back, pause", action: "gitops", also: "argocd gitops sync rollback", needsCfg: true, looks: true, open: openGitops},
-		{section: secApps, group: "From Git", title: "Set up Git", desc: "Gitea and Argo CD take care of the add-ons", action: "gitops-setup", also: "gitops gitea argocd", needsCfg: true, open: openGitSetup},
-		{section: secApps, group: "From Git", title: "Git rules", desc: "Whether changes go through Git only", action: "gitops-rules", also: "enforce", needsCfg: true, open: openGitRules},
+		{section: secApps, group: "From Git", title: "Set up Git", desc: "With Argo CD or Flux, after a preview", action: "gitops-setup", also: "gitops gitea argocd flux", needsCfg: true, open: openGitSetup},
 
 		// Health
 		{section: secHealth, group: "Check", title: "Check everything", desc: "Nodes, add-ons, certificates, security", action: "health", also: "health diagnose", needsCfg: true, looks: true, open: openHealth},

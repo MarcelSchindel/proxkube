@@ -1,10 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/MarcelSchindel/proxkube/internal/core"
 )
 
 func detectCommand(args []string) string {
@@ -113,45 +114,6 @@ func parseAddonActionArgs(args []string) (subcmd, addon string, hasAddon bool) {
 	return subcmd, strings.TrimSpace(rest[1]), strings.TrimSpace(rest[1]) != ""
 }
 
-type gitopsSetupOptions struct {
-	SyncMode        string
-	ReportOnly      bool
-	NoEnforcePrompt bool // skip stdin prompt when called from TUI
-}
-
-func parseGitopsSetupOptions(args []string) (gitopsSetupOptions, error) {
-	opts := gitopsSetupOptions{SyncMode: "preserve"}
-	rest := collectCommandArgs(args, "gitops")
-	for i := 0; i < len(rest); i++ {
-		a := strings.TrimSpace(rest[i])
-		if a == "" {
-			continue
-		}
-		if a == "setup" {
-			continue
-		}
-		if a == "--report-only" {
-			opts.ReportOnly = true
-			continue
-		}
-		if strings.HasPrefix(a, "--sync-mode=") {
-			opts.SyncMode = strings.TrimSpace(strings.TrimPrefix(a, "--sync-mode="))
-			continue
-		}
-		if a == "--sync-mode" && i+1 < len(rest) {
-			i++
-			opts.SyncMode = strings.TrimSpace(rest[i])
-			continue
-		}
-	}
-	switch opts.SyncMode {
-	case "preserve", "prompt", "force":
-	default:
-		return opts, fmt.Errorf("invalid --sync-mode '%s' (allowed: preserve|prompt|force)", opts.SyncMode)
-	}
-	return opts, nil
-}
-
 type installOptions struct {
 	Debug     bool
 	Trace     bool
@@ -176,3 +138,7 @@ func exportKubeconfig(cfg runtimeConfig) {
 		_ = os.Setenv("KUBECONFIG", p)
 	}
 }
+
+// upsertEnvValue sets key=value in the env file at path, adding it if absent
+// (an encrypted config stays encrypted).
+func upsertEnvValue(path, key, value string) error { return core.UpsertEnvValue(path, key, value) }

@@ -58,8 +58,6 @@ type Def struct {
 	DeleteNSOnRemove bool
 
 	// GitOps
-	GitOpsBootstrap    bool
-	GitOpsManifestOnly bool
 
 	// Hooks — wired by the main package in init() to avoid import cycles.
 	// The hook functions live in cmd/proxkube and reference many unexported helpers.

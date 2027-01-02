@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,14 +88,16 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 	if !hasAddon {
 		return fmt.Errorf("usage: proxkube --config <env> addon upgrade <name>")
 	}
-	if err := blockIfGitopsEnforced(cfg, "upgrade", addon); err != nil {
-		return err
-	}
 	if !addonNameValid(addon) {
 		return fmt.Errorf("unknown addon '%s'", addon)
 	}
 	approvePendingKubeletCSRs(cfg)
+	return inGit(cfg, addon, func(fromGit string) error { return upgradeAddon(cfg, addon, fromGit) })
+}
 
+// upgradeAddon brings an add-on to the current version. fromGit are its values
+// if it follows Git: somebody may have changed them there.
+func upgradeAddon(cfg runtimeConfig, addon, fromGit string) error {
 	release, ns, ok := addonHelmInfo(addon)
 	if !ok {
 		switch addon {
@@ -132,6 +135,22 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 	}
 	defer cleanup()
 	args = append(args, fresh...)
+	if fromGit != "" { // they are complete, what was installed no longer counts
+		f, err := os.CreateTemp("", "proxkube-git-*.yaml")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(f.Name())
+		if _, err := f.WriteString(fromGit); err != nil {
+			return errors.Join(err, f.Close())
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		fmt.Println("  values from Git")
+		args[slices.Index(args, "--reuse-values")] = "--reset-values"
+		args = append(args, "--values", f.Name())
+	}
 	// --reuse-values behält die installierten Werte; eigene Werte des Nutzers gelten zusätzlich obendrauf
 	if f, err := values.OverrideFile(addon); err != nil {
 		return err

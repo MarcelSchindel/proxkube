@@ -367,33 +367,6 @@ func TestCheckAddons(t *testing.T) {
 	}
 }
 
-// ── CheckGitopsEnforcement ────────────────────────────────────────────────────
-
-func TestCheckGitopsEnforcement(t *testing.T) {
-	tests := []struct {
-		name     string
-		enforced bool
-		want     Status
-	}{
-		{"not enforced → skip", false, StatusSkip},
-		{"enforced → pass", true, StatusPass},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			deps := Deps{
-				IsGitopsEnforced: func(cfg core.Config) bool { return tc.enforced },
-			}
-			checks := CheckGitopsEnforcement(core.Config{}, deps)
-			if len(checks) == 0 {
-				t.Fatal("no checks returned")
-			}
-			if checks[0].Status != tc.want {
-				t.Errorf("status = %q, want %q", checks[0].Status, tc.want)
-			}
-		})
-	}
-}
-
 // ── installedAddonSet ─────────────────────────────────────────────────────────
 
 func TestInstalledAddonSet(t *testing.T) {

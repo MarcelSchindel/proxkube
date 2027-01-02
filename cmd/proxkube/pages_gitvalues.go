@@ -22,6 +22,7 @@ type gitValuesUIModel struct {
 	cfg      runtimeConfig
 	addon    string
 	old, sha string
+	name     string // the file in Git
 	file     string // the copy that is being edited
 	what     string
 	done     string
@@ -29,8 +30,8 @@ type gitValuesUIModel struct {
 }
 
 type gitValuesMsg struct {
-	text, sha string
-	err       error
+	text, sha, name string
+	err             error
 }
 
 type gitEditedMsg struct{ err error }
@@ -41,8 +42,14 @@ func editGitValues(name string) openFunc {
 	return func(cfg runtimeConfig, _ string) (screen, tea.Cmd) {
 		m := gitValuesUIModel{cfg: cfg, addon: name, what: "Fetching the values from Git …"}
 		return newScreen(m), func() tea.Msg {
-			text, sha, err := gitopspkg.FetchAddonValuesFromGitea(cfg, name, buildGitopsDeps(), newKubernetesClient)
-			return gitValuesMsg{text, sha, err}
+			ctx, cancel := gitopsContext()
+			defer cancel()
+			text, sha, files, err := gitopspkg.File(ctx, cfg, buildGitopsDeps(), name, "")
+			msg := gitValuesMsg{text: text, sha: sha, err: err}
+			if len(files) > 0 {
+				msg.name = files[0]
+			}
+			return msg
 		}
 	}
 }
@@ -65,7 +72,7 @@ func (m gitValuesUIModel) update(msg tea.Msg) (gitValuesUIModel, tea.Cmd) {
 		if msg.err != nil {
 			return m.fail(msg.err)
 		}
-		m.old, m.sha = msg.text, msg.sha
+		m.old, m.sha, m.name = msg.text, msg.sha, msg.name
 		dir, err := os.MkdirTemp("", "proxkube-values-") // only for this user
 		if err != nil {
 			return m.fail(err)
@@ -82,7 +89,7 @@ func (m gitValuesUIModel) update(msg tea.Msg) (gitValuesUIModel, tea.Cmd) {
 		if msg.err != nil {
 			return m.fail(msg.err)
 		}
-		m.what, m.done = "", "Saved in Git. Argo CD applies it within some minutes."
+		m.what, m.done = "", "Saved in Git. It is applied within some minutes."
 	case tea.KeyPressMsg:
 		if isBack(msg.String()) || msg.String() == "enter" && m.what == "" {
 			m.backToMenu = true
@@ -111,9 +118,11 @@ func (m gitValuesUIModel) edited(err error) (gitValuesUIModel, tea.Cmd) {
 		return m.fail(fmt.Errorf("nothing was saved, the file is not valid: %w", err))
 	}
 	m.what = "Saving in Git …"
-	cfg, name, sha := m.cfg, m.addon, m.sha
+	cfg, name, file, sha := m.cfg, m.addon, m.name, m.sha
 	return m, func() tea.Msg {
-		return gitSavedMsg{gitopspkg.CommitAddonValuesToGitea(cfg, name, text, sha, buildGitopsDeps(), newKubernetesClient)}
+		ctx, cancel := gitopsContext()
+		defer cancel()
+		return gitSavedMsg{gitopspkg.Save(ctx, cfg, buildGitopsDeps(), name, file, text, sha)}
 	}
 }
 

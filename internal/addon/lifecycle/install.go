@@ -26,9 +26,6 @@ func RunAddonInstall(deps *Deps, cfg core.Config, addonName string, hasAddon boo
 	if !hasAddon {
 		return fmt.Errorf("usage: proxkube --config <env> addon install <name>")
 	}
-	if err := deps.BlockIfGitopsEnforced(cfg, "install", addonName); err != nil {
-		return err
-	}
 	if !AddonNameValid(addonName) {
 		return fmt.Errorf("unknown addon '%s'", addonName)
 	}
@@ -137,11 +134,7 @@ func installAddonViaHelmStream(deps *Deps, ctx context.Context, cfg core.Config,
 	if err := runHelmWatched(ctx, args, func() string { return waitingFor(cfg, ns) }); err != nil {
 		return err
 	}
-	if err := AfterHelm(deps, cfg, addonName, ns); err != nil {
-		return err
-	}
-	deps.MaybeGitopsOnboard(cfg, addonName)
-	return nil
+	return AfterHelm(deps, cfg, addonName, ns)
 }
 
 // AfterHelm sets up what belongs to an add-on besides its chart: logins,
@@ -157,11 +150,7 @@ func installTailscaleWithRetry(deps *Deps, ctx context.Context, cfg core.Config,
 	helmOut, err := RunHelmCapture(ctx, args, false)
 	if err == nil {
 		printIfNonEmpty(helmOut)
-		if err := AfterHelm(deps, cfg, addonName, ns); err != nil {
-			return err
-		}
-		deps.MaybeGitopsOnboard(cfg, addonName)
-		return nil
+		return AfterHelm(deps, cfg, addonName, ns)
 	}
 
 	for attempt := 0; attempt < 30; attempt++ {

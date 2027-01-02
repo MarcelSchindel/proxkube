@@ -43,10 +43,6 @@ func runAddonExpose(cfg runtimeConfig, cfgPath, addon, mode string, hasArgs bool
 		return fmt.Errorf("addon '%s' has no web-UI Ingress managed by proxkube (exposable addons: %s)",
 			addon, strings.Join(exposableAddons, ", "))
 	}
-	if err := blockIfGitopsEnforced(cfg, "expose", addon); err != nil {
-		return fmt.Errorf("%w\n  → edit ADDON_%s_EXPOSURE in %s, commit to Git, then run 'proxkube gitops setup'",
-			err, strings.ToUpper(strings.ReplaceAll(addon, "-", "_")), cfgPath)
-	}
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	switch mode {
 	case "public", "tailnet":
@@ -79,22 +75,8 @@ func runAddonExpose(cfg runtimeConfig, cfgPath, addon, mode string, hasArgs bool
 	}
 
 	fmt.Printf("  re-applying %s Ingress with class=%s\n", addon, ingressClassForExposure(addonExposure(mode)))
-	if err := addonPostInstall(cfg, addon); err != nil {
+	if err := inGit(cfg, addon, func(string) error { return addonPostInstall(cfg, addon) }); err != nil {
 		return fmt.Errorf("re-apply ingress: %w", err)
-	}
-
-	// For manifest-only addons (uptime-kuma, vaultwarden, hubble-ui) the rendered
-	// Ingress lives in the Gitea repo managed by ArgoCD. A local Ingress re-apply
-	// would be overwritten on the next Argo sync, so push the updated manifest
-	// back to Gitea when GitOps is reachable.  Non-fatal: if Gitea is absent we
-	// still succeeded locally.
-	if gitopsManifestOnlyAddons[addon] {
-		if err := gitopsOnboardAddon(cfg, addon); err != nil {
-			fmt.Printf("  gitops: warn: could not refresh Gitea repo for %s: %v\n", addon, err)
-			fmt.Println("         (local Ingress is updated; run 'proxkube gitops setup' to sync Git)")
-		} else {
-			fmt.Printf("  gitops: %s manifest pushed to Gitea → ArgoCD will reconcile\n", addon)
-		}
 	}
 
 	fmt.Printf("\n  ✓ %s exposure updated to %s\n", addon, mode)
