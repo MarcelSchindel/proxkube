@@ -22,7 +22,7 @@
 <script src="terminal.js" defer></script>
 </head>
 <body>
-<header class="wrap top"><a class="logo" href="/"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<header class="wrap top"><a class="logo" href="/"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a><a href="/docs/">Docs</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
 <main>
 <div class="wrap hero">
   <h1>Kubernetes for your Proxmox server.</h1>
@@ -80,7 +80,7 @@
   <div><h3>Several hosts</h3><p>Spread the cluster, so it survives losing one server.</p></div>
 </section>
 </main>
-<footer class="wrap bottom"><span>MIT License</span><a href="https://github.com/MarcelSchindel/proxkube#readme">Docs</a><a href="https://github.com/MarcelSchindel/proxkube/releases">Releases</a><a href="impressum">About</a></footer>
+<footer class="wrap bottom"><span>MIT License</span><a href="/docs/">Docs</a><a href="https://github.com/MarcelSchindel/proxkube/releases">Releases</a><a href="impressum">About</a></footer>
 <script>
 for (const b of document.querySelectorAll(".cmd button")) b.onclick = async () => {
   try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = "Copied"; }

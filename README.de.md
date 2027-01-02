@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://proxkube.dev/#windows"><b>Demo ausprobieren</b></a> ·
+  <a href="https://proxkube.dev/docs/de/"><b>Dokumentation</b></a> ·
   <a href="#installation">Installation</a> ·
   <a href="#gitops">GitOps</a> ·
   <a href="#hochverfügbarkeit">Hochverfügbarkeit</a> ·
@@ -217,6 +218,7 @@ Es handelt nur, solange die Windows-App oder die Oberfläche im Terminal offen i
 | `internal/mobile/` | die iPhone-App |
 | `desktop/` | [Windows-App](desktop/README.md) (WinUI 3) |
 | `configs/` | Beispielkonfiguration mit allen Optionen |
+| `docs/site/` | die Texte der [Dokumentation](https://proxkube.dev/docs/de/). `go test ./cmd/proxkube -run TestDocsSite -update` erzeugt die Seiten |
 | `landing/` | die Webseite [proxkube.dev](https://proxkube.dev) |
 
 ## Selbst bauen

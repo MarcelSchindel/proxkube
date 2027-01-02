@@ -262,7 +262,7 @@ Applications:
   vault      HashiCorp Vault bootstrap / unseal  (init [--export <file>] | unseal [--from <file>] | status | auto-unseal <enable|disable> [--schedule "*/1 * * * *"])
 
 GitOps:
-  gitops     Manage GitOps / ArgoCD  (status | setup | sync | history | rollback | values)
+  gitops     Apps follow Git, with Argo CD or Flux  (status | plan | setup | off | sync | follow | auto | history | rollback | values)
   logs       Stream addon logs
 
 Other:

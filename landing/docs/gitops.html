@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitOps – proxkube</title>
+<meta name="description" content="Your apps follow a Git repository.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/gitops">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/gitops">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/gitops">
+<meta property="og:title" content="GitOps – proxkube">
+<meta property="og:description" content="Your apps follow a Git repository.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/gitops" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops" aria-current="page">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>GitOps</h1><p class="lead">Your apps follow a Git repository.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#set-it-up">Set it up</a></li><li><a href="#what-follows-git">What follows Git</a></li><li><a href="#change-something">Change something</a></li><li><a href="#take-it-back">Take it back</a></li><li><a href="#updates">Updates</a></li><li><a href="#argo-cd-do-not-use-the-delete-button">Argo CD: do not use the delete button</a></li></ul></details>
+<p>With GitOps the state of your apps is in files. You change one, and the cluster does the same. You can read every change later and take it back. You do not need it to use proxkube.</p>
+<p><strong>Gitea</strong> stores the files. <strong>Argo CD</strong> or <strong>Flux</strong> brings them into the cluster. Argo CD has an interface in the browser, Flux is leaner and has none.</p>
+<h2 id="set-it-up">Set it up</h2>
+<pre><code>proxkube addon install gitea
+proxkube addon install argocd      # or flux
+proxkube gitops plan               # a preview, changes nothing
+proxkube gitops setup
+</code></pre>
+<p>In the Windows app it is on the page <strong>GitOps</strong>, with the same preview. Apps can restart once.</p>
+<h2 id="what-follows-git">What follows Git</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Follows Git</strong></td>
+<td>apps such as Homepage, monitoring, Uptime Kuma and Vaultwarden. Changes arrive within minutes</td>
+</tr>
+<tr>
+<td><strong>Is compared only</strong></td>
+<td>the foundation, such as storage and network. You see when it differs. Git cannot change it, so a mistake there takes nothing down</td>
+</tr>
+<tr>
+<td><strong>Not in Git</strong></td>
+<td>add-ons that need a password in their values, such as Gitea and Authentik</td>
+</tr>
+</tbody>
+</table></div>
+<p>Some add-ons can be moved into the first group: <code>proxkube gitops follow falco on</code>.</p>
+<h2 id="change-something">Change something</h2>
+<p>On the page <strong>GitOps</strong> under <strong>Values</strong>, in Gitea in the repository <code>proxkube/cluster</code>, or with your own Git program.</p>
+<blockquote class="warning"><p>Never write a password into a file in Git. It would stay in the history for ever. proxkube refuses to save such a file, Gitea does not.</p>
+</blockquote>
+<h2 id="take-it-back">Take it back</h2>
+<pre><code>proxkube gitops history homepage
+proxkube gitops rollback homepage --id 1a2b3c4d5e
+</code></pre>
+<p>The earlier state is written as a new change, so the history stays complete. The data of the app does not change.</p>
+<h2 id="updates">Updates</h2>
+<p>Update add-ons with proxkube as before. It writes the new state into Git. What you have changed there yourself is kept.</p>
+<h2 id="argo-cd-do-not-use-the-delete-button">Argo CD: do not use the delete button</h2>
+<p>It removes the app from the cluster. proxkube blocks the button once Argo CD has been updated with version 1.6.71 or newer. To end GitOps, use this instead. All apps keep running:</p>
+<pre><code>proxkube gitops off
+</code></pre>
+<p>To change between Argo CD and Flux, switch it off and set it up again with the other one.</p>
+
+<div class="next"><a href="/docs/backup" rel="prev"><span>Back</span>Backups</a><a href="/docs/upkeep" rel="next"><span>Next</span>Keep it running</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/gitops.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

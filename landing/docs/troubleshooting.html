@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>If something does not work – proxkube</title>
+<meta name="description" content="Find the cause, step by step.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/troubleshooting">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/troubleshooting">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/troubleshooting">
+<meta property="og:title" content="If something does not work – proxkube">
+<meta property="og:description" content="Find the cause, step by step.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/troubleshooting" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting" aria-current="page">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>If something does not work</h1><p class="lead">Find the cause, step by step.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#first-look">First look</a></li><li><a href="#the-installation-failed">The installation failed</a></li><li><a href="#an-app-does-not-open">An app does not open</a></li><li><a href="#no-storage-or-a-pod-that-waits">&#34;No storage&#34; or a pod that waits</a></li><li><a href="#an-update-broke-an-app">An update broke an app</a></li><li><a href="#ask-for-help">Ask for help</a></li></ul></details>
+<h2 id="first-look">First look</h2>
+<ol>
+<li>Windows app: <strong>Overview</strong> → <strong>Problems and solutions</strong>. Terminal: <strong>Health</strong>. Both name the cause and what helps.</li>
+<li><code>proxkube doctor</code> checks access, storage, addresses and DNS.</li>
+<li><code>proxkube audit</code> looks at the whole cluster and changes nothing.</li>
+</ol>
+<h2 id="the-installation-failed">The installation failed</h2>
+<p>Start it again. proxkube has removed the VMs of the failed attempt. If your computer went off in the middle, the next start finds the unfinished VMs and removes them. It never touches VMs it has not made itself.</p>
+<p>Common reasons:</p>
+<ul>
+<li><strong>An address is taken.</strong> Choose addresses outside of the DHCP range of your router.</li>
+<li><strong>Not enough memory.</strong> Use fewer or smaller VMs.</li>
+<li><strong>The computer does not reach the VMs.</strong> It has to be in the same network or have a way there.</li>
+</ul>
+<h2 id="an-app-does-not-open">An app does not open</h2>
+<ol>
+<li>Does it run? See <strong>Architecture</strong> in the Windows app, or <code>proxkube status</code>.</li>
+<li>Does its name exist? <code>nslookup photos.example.com</code></li>
+<li>Have you opened it too early? See <a href="/docs/domain#a-new-address-does-not-open">A new address does not open</a>.</li>
+<li>Look into the logs: page <strong>Logs</strong>, or <code>proxkube logs traefik</code>.</li>
+</ol>
+<h2 id="no-storage-or-a-pod-that-waits">&quot;No storage&quot; or a pod that waits</h2>
+<p>Usually there is no room for another copy. Look at Longhorn, free some space or lower the number of copies.</p>
+<h2 id="an-update-broke-an-app">An update broke an app</h2>
+<ul>
+<li>Apps from the catalog go back by themselves, if a <a href="/docs/backup">backup target</a> is set.</li>
+<li>Apps that follow Git: <a href="/docs/gitops#take-it-back">take the change back</a>.</li>
+<li>Otherwise bring it back from the backup.</li>
+</ul>
+<h2 id="ask-for-help">Ask for help</h2>
+<p>Create a report in the Windows app under <strong>Settings</strong>. It leaves out passwords as far as proxkube recognizes them, but look through it before you share it. Then open an <a href="https://github.com/MarcelSchindel/proxkube/issues">issue on GitHub</a>.</p>
+
+<div class="next"><a href="/docs/claude" rel="prev"><span>Back</span>With Claude</a><a href="/docs/addons" rel="next"><span>Next</span>All add-ons</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/troubleshooting.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

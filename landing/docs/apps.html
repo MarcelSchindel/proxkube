@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apps – proxkube</title>
+<meta name="description" content="Install apps from the catalog, or bring your own container.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/apps">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/apps">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/apps">
+<meta property="og:title" content="Apps – proxkube">
+<meta property="og:description" content="Install apps from the catalog, or bring your own container.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/apps" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps" aria-current="page">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Apps</h1><p class="lead">Install apps from the catalog, or bring your own container.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#from-the-catalog">From the catalog</a></li><li><a href="#your-own-container">Your own container</a></li><li><a href="#update">Update</a></li><li><a href="#remove">Remove</a></li><li><a href="#change-an-add-on">Change an add-on</a></li></ul></details>
+<h2 id="from-the-catalog">From the catalog</h2>
+<p>In the Windows app under <strong>Apps</strong>, in the terminal:</p>
+<pre><code>proxkube app list
+proxkube app install jellyfin
+proxkube app login jellyfin      # address and password
+</code></pre>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>App</th>
+<th>What it is</th>
+<th>Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mealie</strong> (<code>mealie</code>)</td>
+<td>Collect recipes (import via link), weekly plan and shopping list.</td>
+<td>300 MB</td>
+</tr>
+<tr>
+<td><strong>Nextcloud</strong> (<code>nextcloud</code>)</td>
+<td>Your own cloud for files, calendars and contacts – with apps for phone and PC.</td>
+<td>400 MB</td>
+</tr>
+<tr>
+<td><strong>Paperless-ngx</strong> (<code>paperless-ngx</code>)</td>
+<td>Scan paperwork, make it searchable via OCR automatically and file it.</td>
+<td>700 MB</td>
+</tr>
+<tr>
+<td><strong>Immich</strong> (<code>immich</code>)</td>
+<td>Back up photos and videos from the phone automatically – like Google Photos, but at home.</td>
+<td>900 MB</td>
+</tr>
+<tr>
+<td><strong>Jellyfin</strong> (<code>jellyfin</code>)</td>
+<td>Media server for movies, shows and music – in the browser, on the TV and on the phone.</td>
+<td>500 MB</td>
+</tr>
+<tr>
+<td><strong>AdGuard Home</strong> (<code>adguard-home</code>)</td>
+<td>Blocks ads and trackers for all devices in the home network (DNS server).</td>
+<td>150 MB</td>
+</tr>
+<tr>
+<td><strong>Vaultwarden</strong> (<code>vaultwarden</code>)</td>
+<td>Password manager (Bitwarden-compatible) – installed as a proxkube add-on.</td>
+<td>100 MB</td>
+</tr>
+</tbody>
+</table></div>
+<p>Before an installation proxkube checks whether the app still fits into the memory. There are also bundles, such as <code>medien</code> with Jellyfin and Immich.</p>
+<h2 id="your-own-container">Your own container</h2>
+<p>From an image:</p>
+<pre><code>proxkube app deploy --name blog --image ghost:6 --port 2368 --volume /var/lib/ghost/content=5Gi
+</code></pre>
+<p>Or from a <code>docker-compose.yml</code> you already have:</p>
+<pre><code>proxkube app deploy --name blog --compose docker-compose.yml
+</code></pre>
+<p>Always give a version such as <code>ghost:6</code>. With <code>latest</code> nobody knows later what runs there.</p>
+<h2 id="update">Update</h2>
+<pre><code>proxkube app updates             # what has a newer version
+proxkube app update nextcloud
+</code></pre>
+<p>proxkube saves the app first. If the new version does not work, it goes back to the old one with its data. For that you need a <a href="/docs/backup">backup target</a>.</p>
+<h2 id="remove">Remove</h2>
+<pre><code>proxkube app remove jellyfin               # with its data
+proxkube app remove jellyfin --keep-data   # the data stays
+</code></pre>
+<h2 id="change-an-add-on">Change an add-on</h2>
+<p>Add-ons are Helm charts, and you can change all their values. proxkube keeps yours, also when it updates the add-on:</p>
+<pre><code>proxkube addon values traefik              # show
+proxkube addon values traefik --save my.yaml
+proxkube addon values traefik --reset
+</code></pre>
+<p>In the Windows app this is under <strong>Add-ons</strong>. If your apps follow Git, change the values <a href="/docs/gitops">there</a>.</p>
+
+<div class="next"><a href="/docs/first-steps" rel="prev"><span>Back</span>First steps</a><a href="/docs/domain" rel="next"><span>Next</span>Domain and login</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/apps.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

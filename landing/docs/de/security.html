@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sicherheit – proxkube</title>
+<meta name="description" content="Was geschützt ist und worum du dich kümmern musst.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/security">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/security">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/security">
+<meta property="og:title" content="Sicherheit – proxkube">
+<meta property="og:description" content="Was geschützt ist und worum du dich kümmern musst.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/security" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security" aria-current="page">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Sicherheit</h1><p class="lead">Was geschützt ist und worum du dich kümmern musst.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#ohne-dein-zutun">Ohne dein Zutun</a></li><li><a href="#was-von-deiner-wahl-abh%c3%a4ngt">Was von deiner Wahl abhängt</a></li><li><a href="#proxmox-sch%c3%bctzen">Proxmox schützen</a></li><li><a href="#geheimnisse-h%c3%bcten">Geheimnisse hüten</a></li><li><a href="#pr%c3%bcfen">Prüfen</a></li><li><a href="#eine-sicherheitsl%c3%bccke-melden">Eine Sicherheitslücke melden</a></li></ul></details>
+<p>proxkube ist ein Werkzeug fürs Homelab und nicht zertifiziert. Die ganze Liste mit allen Einzelheiten steht in der <a href="https://github.com/MarcelSchindel/proxkube/blob/main/SECURITY.md">SECURITY.md</a> (englisch).</p>
+<h2 id="ohne-dein-zutun">Ohne dein Zutun</h2>
+<ul>
+<li>Passwörter, die du nicht festlegst, werden erzeugt und stehen nie im Log einer Installation.</li>
+<li>Die Windows-App verschlüsselt die Konfiguration mit deinem Windows-Konto.</li>
+<li>Bei Vaultwarden und Gitea kann sich niemand selbst registrieren.</li>
+<li>Jedes Add-on läuft mit den Regeln für Pods, mit denen es arbeiten kann.</li>
+</ul>
+<h2 id="was-von-deiner-wahl-abhängt">Was von deiner Wahl abhängt</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Thema</th>
+<th>Was du brauchst</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Apps voneinander trennen</strong></td>
+<td>Cilium oder Calico. Mit Flannel wirken die Regeln nicht, und jede App erreicht jede andere</td>
+</tr>
+<tr>
+<td><strong>Passwörter in Kubernetes verschlüsseln</strong></td>
+<td>die <a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></td>
+</tr>
+<tr>
+<td><strong>Zertifikate</strong></td>
+<td>eine <a href="/docs/de/domain">Domain</a></td>
+</tr>
+<tr>
+<td><strong>Eine Anmeldung</strong></td>
+<td>das Add-on <code>authentik</code></td>
+</tr>
+<tr>
+<td><strong>Angriffe bemerken</strong></td>
+<td>das Add-on <code>falco</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="proxmox-schützen">Proxmox schützen</h2>
+<p>Wer Proxmox kontrolliert, kontrolliert alles, was darauf läuft.</p>
+<ul>
+<li>Nimm ein langes Passwort für die Weboberfläche und Schlüssel für SSH.</li>
+<li>Mach Port 8006 zu Hause nie aus dem Internet erreichbar. Auf einem <a href="/docs/de/hetzner">gemieteten Server</a> ist er es: Schränk ihn mit einer Firewall ein oder geh über Tailscale.</li>
+<li>Installiere die Updates von Proxmox.</li>
+</ul>
+<h2 id="geheimnisse-hüten">Geheimnisse hüten</h2>
+<ul>
+<li>Leg <code>*.env</code>-Dateien nie in Git ab. Darin stehen Tokens und Passwörter.</li>
+<li>Die kubeconfig und der SSH-Schlüssel geben vollen Zugriff auf den Cluster.</li>
+</ul>
+<h2 id="prüfen">Prüfen</h2>
+<pre><code>proxkube security
+proxkube audit
+</code></pre>
+<p>In der Windows-App: <strong>Zustand</strong> → <strong>Alles prüfen</strong>.</p>
+<h2 id="eine-sicherheitslücke-melden">Eine Sicherheitslücke melden</h2>
+<p>Bitte kein öffentliches Issue öffnen. Nimm das <a href="https://github.com/MarcelSchindel/proxkube/security/advisories/new">private Formular auf GitHub</a>.</p>
+
+<div class="next"><a href="/docs/de/production" rel="prev"><span>Zurück</span>Vorlage für den produktiven Einsatz</a><a href="/docs/de/hetzner" rel="next"><span>Weiter</span>Gemietete Server bei Hetzner</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/security.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

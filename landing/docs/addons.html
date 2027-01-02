@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All add-ons – proxkube</title>
+<meta name="description" content="What the cluster can get on top.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/addons">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/addons">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/addons">
+<meta property="og:title" content="All add-ons – proxkube">
+<meta property="og:description" content="What the cluster can get on top.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/addons" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons" aria-current="page">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>All add-ons</h1><p class="lead">What the cluster can get on top.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#infrastructure">Infrastructure</a></li><li><a href="#storage">Storage</a></li><li><a href="#observability">Observability</a></li><li><a href="#gitops--dev">GitOps &amp; Dev</a></li><li><a href="#security">Security</a></li><li><a href="#apps">Apps</a></li></ul></details>
+<pre><code>proxkube addon install &lt;name&gt;
+proxkube addon upgrade &lt;name&gt;
+proxkube addon remove &lt;name&gt;
+</code></pre>
+<p>If an add-on needs another one, proxkube says so before it starts.</p>
+<h2 id="infrastructure">Infrastructure</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>metrics-server</code></td>
+<td>Required for kubectl top and HPA</td>
+</tr>
+<tr>
+<td><code>metallb</code></td>
+<td>Assigns real IPs to LoadBalancer services (bare-metal only)</td>
+</tr>
+<tr>
+<td><code>cert-manager</code></td>
+<td>Automatic TLS (DNS01 wildcard with Cloudflare, or HTTP01)</td>
+</tr>
+<tr>
+<td><code>traefik</code></td>
+<td>Ingress controller and TLS termination</td>
+</tr>
+<tr>
+<td><code>external-dns</code></td>
+<td>Auto-create Cloudflare DNS records for Ingress/Services</td>
+</tr>
+<tr>
+<td><code>tailscale</code></td>
+<td>Tailscale VPN operator — exposes services via Tailnet</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="storage">Storage</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>longhorn</code></td>
+<td>Distributed replicated block storage (recommended for HA)</td>
+</tr>
+<tr>
+<td><code>local-path</code></td>
+<td>Node-local StorageClass (Rancher local-path) — light alternative to Longhorn for small/single-node clusters</td>
+</tr>
+<tr>
+<td><code>velero</code></td>
+<td>Cluster state + PVC backup</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="observability">Observability</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hubble-ui</code></td>
+<td>Shows who talks to whom, needs Cilium</td>
+</tr>
+<tr>
+<td><code>monitoring</code></td>
+<td>Prometheus + Grafana + Loki + Alloy + Alertmanager (full observability stack)</td>
+</tr>
+<tr>
+<td><code>uptime-kuma</code></td>
+<td>Self-hosted uptime / status monitoring</td>
+</tr>
+<tr>
+<td><code>loki</code></td>
+<td>Keeps the logs, comes with monitoring</td>
+</tr>
+<tr>
+<td><code>alertmanager</code></td>
+<td>Sends the warnings, comes with monitoring</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gitops--dev">GitOps &amp; Dev</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gitea</code></td>
+<td>Self-hosted Git server — single source of truth for GitOps</td>
+</tr>
+<tr>
+<td><code>argocd</code></td>
+<td>GitOps continuous delivery</td>
+</tr>
+<tr>
+<td><code>flux</code></td>
+<td>Flux CD GitOps operator</td>
+</tr>
+<tr>
+<td><code>woodpecker</code></td>
+<td>CI/CD pipeline runner (requires ADDON_GITEA=true)</td>
+</tr>
+<tr>
+<td><code>renovate</code></td>
+<td>Automated dependency update PRs (requires ADDON_GITEA=true)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="security">Security</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>authentik</code></td>
+<td>SSO / Identity Provider (OIDC, SAML, LDAP)</td>
+</tr>
+<tr>
+<td><code>vault</code></td>
+<td>HashiCorp Vault secret management + KMS</td>
+</tr>
+<tr>
+<td><code>external-secrets</code></td>
+<td>External-Secrets Operator — syncs Vault secrets into K8s</td>
+</tr>
+<tr>
+<td><code>vaultwarden</code></td>
+<td>Bitwarden-compatible self-hosted password manager</td>
+</tr>
+<tr>
+<td><code>falco</code></td>
+<td>eBPF-based runtime security and threat detection</td>
+</tr>
+<tr>
+<td><code>kyverno</code></td>
+<td>Policy engine — audit + enforce best-practice policies</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="apps">Apps</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>harbor</code></td>
+<td>Private container registry</td>
+</tr>
+<tr>
+<td><code>headlamp</code></td>
+<td>Kubernetes web UI with token login</td>
+</tr>
+<tr>
+<td><code>mobile</code></td>
+<td>Web app for the home screen: cluster and Proxmox status with notifications</td>
+</tr>
+<tr>
+<td><code>homepage</code></td>
+<td>Start page with all your apps</td>
+</tr>
+</tbody>
+</table></div>
+
+<div class="next"><a href="/docs/troubleshooting" rel="prev"><span>Back</span>If something does not work</a><a href="/docs/commands" rel="next"><span>Next</span>All commands</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/addons.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

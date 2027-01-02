@@ -7,18 +7,22 @@ on:
       - main
     paths-ignore:
       - 'desktop/**'
-      - '**.md'
-      - 'docs/**'
-      - 'landing/**'
+      - '*.md'          # docs/site is checked: its pages must be up to date
+      - 'desktop/**.md'
+      - 'docs/images/**'
+      - 'landing/*'
+      - 'landing/img/**'
       - '.github/workflows/desktop.yml'
   pull_request:
     branches:
       - main
     paths-ignore:
       - 'desktop/**'
-      - '**.md'
-      - 'docs/**'
-      - 'landing/**'
+      - '*.md'          # docs/site is checked: its pages must be up to date
+      - 'desktop/**.md'
+      - 'docs/images/**'
+      - 'landing/*'
+      - 'landing/img/**'
       - '.github/workflows/desktop.yml'
 
 # ein neuer Push auf denselben PR/Branch bricht den alten Lauf ab

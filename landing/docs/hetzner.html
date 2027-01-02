@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rented servers at Hetzner – proxkube</title>
+<meta name="description" content="From an empty dedicated server to the cluster.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/hetzner">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/hetzner">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/hetzner">
+<meta property="og:title" content="Rented servers at Hetzner – proxkube">
+<meta property="og:description" content="From an empty dedicated server to the cluster.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/hetzner" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner" aria-current="page">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Rented servers at Hetzner</h1><p class="lead">From an empty dedicated server to the cluster.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#access">Access</a></li><li><a href="#set-up-a-server">Set up a server</a></li><li><a href="#order">Order</a></li><li><a href="#costs-and-cancelling">Costs and cancelling</a></li><li><a href="#what-is-open-to-the-internet">What is open to the internet</a></li></ul></details>
+<blockquote class="note"><p>proxkube is an independent project, neither made nor supported by Hetzner Online GmbH. Orders and their costs are a matter between you and Hetzner.</p>
+</blockquote>
+<p>proxkube sets up dedicated servers from the rescue system: Debian, Proxmox VE and the cluster. In the Windows app this is part of the setup.</p>
+<h2 id="access">Access</h2>
+<p>Create a login in Robot under <strong>Settings → Web service and app settings</strong>. It is not your normal login.</p>
+<pre><code>export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'
+proxkube hetzner servers
+</code></pre>
+<h2 id="set-up-a-server">Set up a server</h2>
+<pre><code>proxkube hetzner setup --server 1234567 --install
+</code></pre>
+<blockquote class="warning"><p>This erases everything on the server. proxkube asks for its address before it starts.</p>
+</blockquote>
+<p>For a highly available cluster, three to eight servers at <strong>one location</strong>:</p>
+<pre><code>proxkube hetzner setup --servers 1234567,1234568,1234569 --install
+</code></pre>
+<p>They are connected through a private network (vSwitch), which costs nothing.</p>
+<h2 id="order">Order</h2>
+<pre><code>proxkube hetzner offers --auction --min-ram 64 --ssd
+proxkube hetzner order --auction --product 2781001          # only a test
+proxkube hetzner order --auction --product 2781001 --buy    # for real
+</code></pre>
+<p>Without <code>--buy</code> nothing is ordered. With it you see the price first and confirm by typing.</p>
+<h2 id="costs-and-cancelling">Costs and cancelling</h2>
+<blockquote class="warning"><p>A server costs money until it is cancelled at Hetzner. <code>proxkube destroy</code> only deletes the cluster on it.</p>
+</blockquote>
+<pre><code>proxkube hetzner costs
+</code></pre>
+<p>Cancel in Robot, or on the page <strong>Hetzner</strong> in the Windows app. Servers from the auction are billed by the hour. With <code>--cancel-after 4</code> proxkube cancels four hours after the delivery, but your computer has to be on for it.</p>
+<p>Afterwards delete the DNS records that still point to the servers. Their addresses will belong to somebody else one day.</p>
+<h2 id="what-is-open-to-the-internet">What is open to the internet</h2>
+<ul>
+<li>Ports 80, 443 and 6443 lead to the cluster.</li>
+<li>SSH accepts keys only.</li>
+<li>The Proxmox interface on port 8006 is reachable too. Set a long password, and <a href="/docs/security#protect-proxmox">restrict it</a>.</li>
+</ul>
+
+<div class="next"><a href="/docs/security" rel="prev"><span>Back</span>Security</a><a href="/docs/claude" rel="next"><span>Next</span>With Claude</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/hetzner.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

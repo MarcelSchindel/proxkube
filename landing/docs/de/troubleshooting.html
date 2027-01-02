@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wenn etwas nicht klappt – proxkube</title>
+<meta name="description" content="Schritt für Schritt zur Ursache.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/troubleshooting">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/troubleshooting">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/troubleshooting">
+<meta property="og:title" content="Wenn etwas nicht klappt – proxkube">
+<meta property="og:description" content="Schritt für Schritt zur Ursache.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/troubleshooting" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting" aria-current="page">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Wenn etwas nicht klappt</h1><p class="lead">Schritt für Schritt zur Ursache.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#zuerst-nachsehen">Zuerst nachsehen</a></li><li><a href="#die-installation-ist-fehlgeschlagen">Die Installation ist fehlgeschlagen</a></li><li><a href="#eine-app-%c3%b6ffnet-sich-nicht">Eine App öffnet sich nicht</a></li><li><a href="#kein-speicher-oder-ein-pod-wartet">Kein Speicher, oder ein Pod wartet</a></li><li><a href="#ein-update-hat-eine-app-besch%c3%a4digt">Ein Update hat eine App beschädigt</a></li><li><a href="#um-hilfe-bitten">Um Hilfe bitten</a></li></ul></details>
+<h2 id="zuerst-nachsehen">Zuerst nachsehen</h2>
+<ol>
+<li>Windows-App: <strong>Übersicht</strong> → <strong>Probleme &amp; Lösungen</strong>. Terminal: <strong>Health</strong>. Beide nennen die Ursache und was hilft.</li>
+<li><code>proxkube doctor</code> prüft Zugang, Speicher, Adressen und DNS.</li>
+<li><code>proxkube audit</code> sieht sich den ganzen Cluster an und ändert nichts.</li>
+</ol>
+<h2 id="die-installation-ist-fehlgeschlagen">Die Installation ist fehlgeschlagen</h2>
+<p>Starte sie noch einmal. proxkube hat die VMs des gescheiterten Versuchs entfernt. Ging dein Computer mittendrin aus, findet der nächste Start die unfertigen VMs und entfernt sie. VMs, die es nicht selbst angelegt hat, fasst es nie an.</p>
+<p>Häufige Gründe:</p>
+<ul>
+<li><strong>Eine Adresse ist belegt.</strong> Nimm Adressen außerhalb des DHCP-Bereichs deines Routers.</li>
+<li><strong>Zu wenig Speicher.</strong> Nimm weniger oder kleinere VMs.</li>
+<li><strong>Der Computer erreicht die VMs nicht.</strong> Er muss im selben Netz sein oder einen Weg dorthin haben.</li>
+</ul>
+<h2 id="eine-app-öffnet-sich-nicht">Eine App öffnet sich nicht</h2>
+<ol>
+<li>Läuft sie? Sieh in der Windows-App unter <strong>Architektur</strong> nach oder mit <code>proxkube status</code>.</li>
+<li>Gibt es ihren Namen? <code>nslookup fotos.example.com</code></li>
+<li>Hast du sie zu früh geöffnet? Siehe <a href="/docs/de/domain#eine-neue-adresse-%C3%B6ffnet-sich-nicht">Eine neue Adresse öffnet sich nicht</a>.</li>
+<li>Sieh in die Logs: Seite <strong>Logs</strong> oder <code>proxkube logs traefik</code>.</li>
+</ol>
+<h2 id="kein-speicher-oder-ein-pod-wartet">Kein Speicher, oder ein Pod wartet</h2>
+<p>Meist ist kein Platz für eine weitere Kopie. Sieh in Longhorn nach, schaff Platz oder verringere die Zahl der Kopien.</p>
+<h2 id="ein-update-hat-eine-app-beschädigt">Ein Update hat eine App beschädigt</h2>
+<ul>
+<li>Apps aus dem Katalog kehren von selbst zurück, wenn ein <a href="/docs/de/backup">Ziel für die Sicherung</a> eingerichtet ist.</li>
+<li>Apps, die Git folgen: <a href="/docs/de/gitops#zur%C3%BCcknehmen">Nimm die Änderung zurück</a>.</li>
+<li>Sonst hol sie aus der Sicherung zurück.</li>
+</ul>
+<h2 id="um-hilfe-bitten">Um Hilfe bitten</h2>
+<p>Erstell in der Windows-App unter <strong>Einstellungen</strong> einen Fehlerbericht. Er lässt Passwörter weg, soweit proxkube sie erkennt, aber sieh ihn durch, bevor du ihn weitergibst. Öffne dann ein <a href="https://github.com/MarcelSchindel/proxkube/issues">Issue auf GitHub</a>.</p>
+
+<div class="next"><a href="/docs/de/claude" rel="prev"><span>Zurück</span>Mit Claude</a><a href="/docs/de/addons" rel="next"><span>Weiter</span>Alle Add-ons</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/troubleshooting.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation – proxkube</title>
+<meta name="description" content="From an empty Proxmox server to a running cluster.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/install">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/install">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/install">
+<meta property="og:title" content="Installation – proxkube">
+<meta property="og:description" content="From an empty Proxmox server to a running cluster.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/install" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install" aria-current="page">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Installation</h1><p class="lead">From an empty Proxmox server to a running cluster.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#windows">Windows</a></li><li><a href="#linux">Linux</a></li><li><a href="#what-happens">What happens</a></li><li><a href="#one-or-three-control-planes">One or three control planes</a></li><li><a href="#the-network-between-the-apps">The network between the apps</a></li></ul></details>
+<h2 id="what-you-need">What you need</h2>
+<ul>
+<li><strong>Proxmox VE 7 or newer</strong>, with root access over SSH</li>
+<li><strong>Free IP addresses</strong> in your network for the VMs, outside of what your router hands out by itself (DHCP)</li>
+<li><strong>A computer that stays on</strong> during the installation: Windows 10 or 11, or Linux on amd64</li>
+</ul>
+<p>It has to reach Proxmox and the VMs: SSH, and port 6443 for Kubernetes. In your home network that is the case. A domain and Tailscale are optional and can come later.</p>
+<p>No Proxmox server of your own? proxkube also sets up <a href="/docs/hetzner">rented servers from Hetzner</a>.</p>
+<h2 id="windows">Windows</h2>
+<ol>
+<li>Download <a href="https://github.com/MarcelSchindel/proxkube/releases/latest/download/ProxkubeDesktop-Setup.exe">ProxkubeDesktop-Setup.exe</a> and run it. It needs no admin rights.</li>
+<li>The app opens with the <strong>Setup</strong>. Enter the address of your Proxmox server.</li>
+<li>Create a key and store it on the server. This asks for the root password once.</li>
+<li>Let it look at the server. proxkube suggests sizes that fit your hardware.</li>
+<li>Check the suggestion and start.</li>
+</ol>
+<h2 id="linux">Linux</h2>
+<pre><code>curl -fsSL https://proxkube.dev/install.sh | sh
+proxkube
+</code></pre>
+<p><code>proxkube</code> connects with your server, suggests sizes and installs. If you prefer a file, <code>proxkube init</code> creates a commented configuration. All its options are under <a href="/docs/settings">Settings</a>.</p>
+<p>Before you start, <code>proxkube doctor</code> checks access, storage, addresses and DNS.</p>
+<h2 id="what-happens">What happens</h2>
+<ol>
+<li>A template with the operating system is made in Proxmox.</li>
+<li>The VMs are cloned from it.</li>
+<li>Kubernetes is installed, and all nodes join.</li>
+<li>The add-ons you have chosen follow.</li>
+</ol>
+<p>If the installation of the cluster fails, proxkube removes the VMs it has just made. Start it again then.</p>
+<h2 id="one-or-three-control-planes">One or three control planes</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>One</th>
+<th>Three</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Good for</strong></td>
+<td>one Proxmox server</td>
+<td>three Proxmox servers</td>
+</tr>
+<tr>
+<td><strong>If it fails</strong></td>
+<td>apps keep running, but nothing can be changed</td>
+<td>nothing happens, the others take over</td>
+</tr>
+<tr>
+<td><strong>Needs</strong></td>
+<td>less memory</td>
+<td>two load balancers on top</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three control planes on a single server cost memory and do not help when that server fails. See <a href="/docs/high-availability">High availability</a>.</p>
+<h2 id="the-network-between-the-apps">The network between the apps</h2>
+<p>The network plugin is decided at the installation and cannot be changed later.</p>
+<ul>
+<li><strong>Flannel</strong> is the default and needs the least.</li>
+<li><strong>Cilium</strong> and <strong>Calico</strong> can also separate apps from each other. Choose one of them if apps should be reachable from the internet.</li>
+</ul>
+
+<div class="next"><a href="/docs/" rel="prev"><span>Back</span>What proxkube is</a><a href="/docs/first-steps" rel="next"><span>Next</span>First steps</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/install.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All settings – proxkube</title>
+<meta name="description" content="What the configuration of a cluster can contain.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/settings">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/settings">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/settings">
+<meta property="og:title" content="All settings – proxkube">
+<meta property="og:description" content="What the configuration of a cluster can contain.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/settings" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings" aria-current="page">All settings</a></li></ul></nav></details>
+<main id="text"><h1>All settings</h1><p class="lead">What the configuration of a cluster can contain.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#cluster-identity">Cluster identity</a></li><li><a href="#proxmox-connection">Proxmox connection</a></li><li><a href="#proxmox-api-token">Proxmox API token</a></li><li><a href="#hetzner">Hetzner</a></li><li><a href="#vm-template">VM template</a></li><li><a href="#kubernetes-network">Kubernetes network</a></li><li><a href="#control-plane">Control plane</a></li><li><a href="#workers">Workers</a></li><li><a href="#load-balancer">Load balancer</a></li><li><a href="#local-access">Local access</a></li><li><a href="#cloudflare">Cloudflare</a></li><li><a href="#traefik">Traefik</a></li><li><a href="#cert-manager">cert-manager</a></li><li><a href="#externaldns">ExternalDNS</a></li><li><a href="#metallb">MetalLB</a></li><li><a href="#local-path-storage">Local path storage</a></li><li><a href="#longhorn">Longhorn</a></li><li><a href="#monitoring">Monitoring</a></li><li><a href="#argo-cd">Argo CD</a></li><li><a href="#gitea">Gitea</a></li><li><a href="#woodpecker-ci">Woodpecker CI</a></li><li><a href="#renovate">Renovate</a></li><li><a href="#flux-cd">Flux CD</a></li><li><a href="#gitops">GitOps</a></li><li><a href="#authentik">Authentik</a></li><li><a href="#tailscale">Tailscale</a></li><li><a href="#vault">Vault</a></li><li><a href="#external-secrets">External secrets</a></li><li><a href="#harbor">Harbor</a></li><li><a href="#app-backup">App backup</a></li><li><a href="#velero">Velero</a></li><li><a href="#vaultwarden">Vaultwarden</a></li><li><a href="#iphone-app">iPhone app</a></li><li><a href="#uptime-kuma">Uptime Kuma</a></li><li><a href="#cluster-tools">Cluster tools</a></li><li><a href="#security-baseline">Security baseline</a></li></ul></details>
+<p>You rarely need this page: the setup fills in what matters, and the editor in proxkube explains every setting. Most of them may stay empty. Settings for VMs and network take effect at the installation only.</p>
+<h2 id="cluster-identity">Cluster identity</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CLUSTER_NAME</code></td>
+<td><strong>Cluster Name</strong><br>Used in kubeconfig context, labels, and DNS records</td>
+</tr>
+<tr>
+<td><code>DEPLOY_TARGET</code></td>
+<td><strong>Deploy Target</strong><br>Deployment environment<br><code>onprem</code> <code>hetzner</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="proxmox-connection">Proxmox connection</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PROXMOX_HOST</code></td>
+<td><strong>Proxmox host</strong><br>IP or hostname of the Proxmox server</td>
+</tr>
+<tr>
+<td><code>PROXMOX_USER</code></td>
+<td><strong>Proxmox user</strong><br>SSH user (default: root)</td>
+</tr>
+<tr>
+<td><code>PROXMOX_SSH_KEY</code></td>
+<td><strong>SSH key path</strong><br>Path to SSH private key — auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>PROXMOX_NODE</code></td>
+<td><strong>Proxmox node</strong><br>Proxmox node name (default: pve)</td>
+</tr>
+<tr>
+<td><code>PROXMOX_NODES</code></td>
+<td><strong>Multi-node</strong><br>Comma-separated nodes for VM distribution (e.g. pve1,pve2,pve3)</td>
+</tr>
+<tr>
+<td><code>CP_PVE_NODES</code></td>
+<td><strong>Control-plane hosts</strong><br>Proxmox node per control plane, comma-separated (e.g. pve1,pve2,pve3)</td>
+</tr>
+<tr>
+<td><code>WORKER_PVE_NODES</code></td>
+<td><strong>Worker hosts</strong><br>Proxmox node per worker, comma-separated (repeats cyclically)</td>
+</tr>
+<tr>
+<td><code>PROXMOX_STORAGE</code></td>
+<td><strong>Storage</strong><br>Proxmox storage ID (local-lvm | local-zfs | ceph | dir)</td>
+</tr>
+<tr>
+<td><code>PROXMOX_BRIDGE</code></td>
+<td><strong>Network bridge</strong><br>Network bridge (vmbr0 = on-prem, vmbr1 = Hetzner private)</td>
+</tr>
+<tr>
+<td><code>DISK_FORMAT</code></td>
+<td><strong>Disk format</strong><br>raw = faster; qcow2 = snapshot-capable<br><code>raw</code> <code>qcow2</code></td>
+</tr>
+<tr>
+<td><code>VM_CPU_TYPE</code></td>
+<td><strong>CPU type</strong><br>QEMU CPU type (default: host)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="proxmox-api-token">Proxmox API token</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PROXMOX_API_TOKEN_ID</code></td>
+<td><strong>Token ID</strong><br>e.g. root@pam!proxkube</td>
+</tr>
+<tr>
+<td><code>PROXMOX_API_TOKEN_SECRET</code></td>
+<td><strong>Token secret</strong><br>API token secret value</td>
+</tr>
+<tr>
+<td><code>PROXMOX_API_INSECURE_TLS</code></td>
+<td><strong>Insecure TLS</strong><br>Skip TLS verification for self-signed certs</td>
+</tr>
+<tr>
+<td><code>PROXMOX_API_TLS_SHA256</code></td>
+<td><strong>TLS key pin</strong><br>SHA-256 of the host's public key; accepts exactly this self-signed certificate</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="hetzner">Hetzner</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HETZNER_PUBLIC_IP</code></td>
+<td><strong>Public IP</strong><br>Public IP of the Hetzner dedicated server</td>
+</tr>
+<tr>
+<td><code>HETZNER_SERVER_NUMBER</code></td>
+<td><strong>Server number</strong><br>Server number in Hetzner Robot (written by 'proxkube hetzner setup')</td>
+</tr>
+<tr>
+<td><code>HETZNER_HOSTS</code></td>
+<td><strong>Servers</strong><br>All servers of a cluster over several servers: node=address,… (written by 'proxkube hetzner setup --servers')</td>
+</tr>
+<tr>
+<td><code>HETZNER_ROBOT_USER</code></td>
+<td><strong>Robot user</strong><br>Web service user for 'proxkube hetzner' (Robot → Settings → Web service)</td>
+</tr>
+<tr>
+<td><code>HETZNER_ROBOT_PASSWORD</code></td>
+<td><strong>Robot password</strong><br>Web service password for 'proxkube hetzner'</td>
+</tr>
+<tr>
+<td><code>HETZNER_PRIVATE_NET</code></td>
+<td><strong>Private net base</strong><br>Private VM subnet base (e.g. 10.10.10)</td>
+</tr>
+<tr>
+<td><code>HETZNER_VM_GW</code></td>
+<td><strong>VM gateway</strong><br>VM gateway IP (Proxmox host on vmbr1)</td>
+</tr>
+<tr>
+<td><code>HETZNER_SSH_PORT_BASE</code></td>
+<td><strong>SSH port base</strong><br>Port-forward base (CP→base+1, Workers→base+10)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="vm-template">VM template</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TEMPLATE_VMID</code></td>
+<td><strong>Template VM ID</strong><br>Proxmox VM ID for the cloud-init template</td>
+</tr>
+<tr>
+<td><code>TEMPLATE_USER</code></td>
+<td><strong>Template user</strong><br>Cloud-init default user (ubuntu | debian)</td>
+</tr>
+<tr>
+<td><code>TEMPLATE_SSH_KEY_FILE</code></td>
+<td><strong>SSH public key</strong><br>Public key injected into VMs via cloud-init</td>
+</tr>
+<tr>
+<td><code>TEMPLATE_AUTO_CREATE</code></td>
+<td><strong>Auto-create template</strong><br>Build template automatically if TEMPLATE_VMID is missing</td>
+</tr>
+<tr>
+<td><code>UBUNTU_CODENAME</code></td>
+<td><strong>OS codename</strong><br>Cloud image to use<br><code>noble</code> <code>jammy</code> <code>bookworm</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="kubernetes-network">Kubernetes network</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CNI_PLUGIN</code></td>
+<td><strong>CNI plugin</strong><br>Pod network. Flannel does not enforce network policies, Cilium and Calico do<br><code>flannel</code> <code>calico</code> <code>cilium</code></td>
+</tr>
+<tr>
+<td><code>POD_CIDR</code></td>
+<td><strong>Pod CIDR</strong><br>Pod network (flannel default: 10.244.0.0/16)</td>
+</tr>
+<tr>
+<td><code>SERVICE_CIDR</code></td>
+<td><strong>Service CIDR</strong><br>Service network (default: 10.96.0.0/12)</td>
+</tr>
+<tr>
+<td><code>DNS_DOMAIN</code></td>
+<td><strong>DNS domain</strong><br>Cluster DNS domain (default: cluster.local)</td>
+</tr>
+<tr>
+<td><code>CALICO_VERSION</code></td>
+<td><strong>Calico version</strong><br>Pin Calico version — empty = latest stable</td>
+</tr>
+<tr>
+<td><code>CALICO_BPF</code></td>
+<td><strong>Calico eBPF dataplane</strong><br>Enable eBPF dataplane (replaces kube-proxy, requires kernel ≥5.3)<br><code>false</code> <code>true</code></td>
+</tr>
+<tr>
+<td><code>FLANNEL_VERSION</code></td>
+<td><strong>Flannel version</strong><br>Pin Flannel version — empty = latest stable</td>
+</tr>
+<tr>
+<td><code>CILIUM_KUBE_PROXY_REPLACEMENT</code></td>
+<td><strong>Cilium kube-proxy replacement</strong><br>Replace kube-proxy with Cilium eBPF (requires kernel ≥5.3)<br><code>false</code> <code>true</code></td>
+</tr>
+<tr>
+<td><code>CILIUM_ENCRYPTION</code></td>
+<td><strong>Encrypt pod traffic</strong><br>Traffic between the nodes goes through WireGuard (Cilium only, decided at the installation)<br><code>false</code> <code>true</code></td>
+</tr>
+<tr>
+<td><code>CILIUM_HUBBLE</code></td>
+<td><strong>Cilium Hubble</strong><br>Enable Hubble relay + UI at install time<br><code>false</code> <code>true</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="control-plane">Control plane</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CP_COUNT</code></td>
+<td><strong>Node count</strong><br>1 = single, 3 = HA (requires LB_ENABLED=true)</td>
+</tr>
+<tr>
+<td><code>CP_VMID_START</code></td>
+<td><strong>VMID start</strong><br>First control plane VMID (default: 200)</td>
+</tr>
+<tr>
+<td><code>CP_CORES</code></td>
+<td><strong>vCPUs</strong><br>vCPU count per control plane node</td>
+</tr>
+<tr>
+<td><code>CP_MEMORY</code></td>
+<td><strong>Memory (MB)</strong><br>RAM per control plane node in MB</td>
+</tr>
+<tr>
+<td><code>CP_DISK</code></td>
+<td><strong>Disk size</strong><br>Root disk size (e.g. 50G)</td>
+</tr>
+<tr>
+<td><code>CP_IP_START</code></td>
+<td><strong>IP start</strong><br>First control plane IP — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>CP_GATEWAY</code></td>
+<td><strong>Gateway</strong><br>Gateway IP — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>CP_DNS</code></td>
+<td><strong>DNS</strong><br>DNS server — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>CP_NETMASK</code></td>
+<td><strong>Netmask</strong><br>Subnet mask — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>CP_LABELS</code></td>
+<td><strong>Labels</strong><br>Node labels (key=value,key=value)</td>
+</tr>
+<tr>
+<td><code>CP_TAINTS</code></td>
+<td><strong>Taints</strong><br>Node taints (key=value:Effect)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="workers">Workers</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WORKER_COUNT</code></td>
+<td><strong>Node count</strong><br>Number of worker nodes</td>
+</tr>
+<tr>
+<td><code>WORKER_VMID_START</code></td>
+<td><strong>VMID start</strong><br>First worker VMID (default: 210)</td>
+</tr>
+<tr>
+<td><code>WORKER_CORES</code></td>
+<td><strong>vCPUs</strong><br>vCPU count per worker node</td>
+</tr>
+<tr>
+<td><code>WORKER_MEMORY</code></td>
+<td><strong>Memory (MB)</strong><br>RAM per worker node in MB</td>
+</tr>
+<tr>
+<td><code>WORKER_DISK</code></td>
+<td><strong>Disk size</strong><br>Root disk size (e.g. 50G)</td>
+</tr>
+<tr>
+<td><code>WORKER_IP_START</code></td>
+<td><strong>IP start</strong><br>First worker IP — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>WORKER_GATEWAY</code></td>
+<td><strong>Gateway</strong><br>Gateway IP — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>WORKER_DNS</code></td>
+<td><strong>DNS</strong><br>DNS server — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>WORKER_NETMASK</code></td>
+<td><strong>Netmask</strong><br>Subnet mask — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>WORKER_LABELS</code></td>
+<td><strong>Labels</strong><br>Node labels (key=value,key=value)</td>
+</tr>
+<tr>
+<td><code>WORKER_TAINTS</code></td>
+<td><strong>Taints</strong><br>Node taints (key=value:Effect)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="load-balancer">Load balancer</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LB_ENABLED</code></td>
+<td><strong>Enable LB</strong><br>Required when CP_COUNT=3 for HA control plane</td>
+</tr>
+<tr>
+<td><code>LB_VMID</code></td>
+<td><strong>LB VMID</strong><br>VM ID for the HAProxy load balancer (default: 199)</td>
+</tr>
+<tr>
+<td><code>LB_CORES</code></td>
+<td><strong>vCPUs</strong><br>vCPU count for LB VM (default: 1)</td>
+</tr>
+<tr>
+<td><code>LB_MEMORY</code></td>
+<td><strong>Memory (MB)</strong><br>RAM for LB VM in MB (default: 1024)</td>
+</tr>
+<tr>
+<td><code>LB_DISK</code></td>
+<td><strong>Disk size</strong><br>Root disk size (default: 25G)</td>
+</tr>
+<tr>
+<td><code>LB_IP</code></td>
+<td><strong>LB IP</strong><br>LB VM IP — auto-detected if empty</td>
+</tr>
+<tr>
+<td><code>LB_VIP</code></td>
+<td><strong>Virtual IP</strong><br>Keepalived VIP (e.g. .198 in host subnet)</td>
+</tr>
+<tr>
+<td><code>LB_COUNT</code></td>
+<td><strong>LB count</strong><br>1 = one HAProxy VM, 2 = keepalived pair (no single point of failure)</td>
+</tr>
+<tr>
+<td><code>LB2_IP</code></td>
+<td><strong>Second LB IP</strong><br>IP of the second LB (default: VIP-1, e.g. .197)</td>
+</tr>
+<tr>
+<td><code>LB2_VMID</code></td>
+<td><strong>Second LB VMID</strong><br>VM ID of the second LB (default: LB_VMID-1)</td>
+</tr>
+<tr>
+<td><code>LB_PVE_NODES</code></td>
+<td><strong>LB hosts</strong><br>Proxmox nodes for the LBs, comma-separated (e.g. pve1,pve2)</td>
+</tr>
+<tr>
+<td><code>CP_EXTERNAL_IPS</code></td>
+<td><strong>External control planes</strong><br>IPs of control planes outside Proxmox (e.g. a Raspberry Pi), added to HAProxy</td>
+</tr>
+<tr>
+<td><code>LB_GATEWAY</code></td>
+<td><strong>Gateway</strong><br>Gateway IP — auto-detected if empty</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="local-access">Local access</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KUBECONFIG_LOCAL</code></td>
+<td><strong>Kubeconfig path</strong><br>Local path for the downloaded kubeconfig file</td>
+</tr>
+<tr>
+<td><code>KUBECTL_ON_PROXMOX</code></td>
+<td><strong>kubectl on Proxmox</strong><br>Install kubectl on the Proxmox host after cluster creation</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="cloudflare">Cloudflare</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CLOUDFLARE_API_TOKEN</code></td>
+<td><strong>API Token</strong><br>Two permissions: Zone → DNS → Edit and Zone → Zone → Read</td>
+</tr>
+<tr>
+<td><code>CLOUDFLARE_EMAIL</code></td>
+<td><strong>Email</strong><br>Account email for Let's Encrypt notifications</td>
+</tr>
+<tr>
+<td><code>CLOUDFLARE_DOMAIN</code></td>
+<td><strong>Cluster domain</strong><br>Services at <addon>.<domain> (e.g. k8s.example.com)</td>
+</tr>
+<tr>
+<td><code>CLOUDFLARE_ZONE</code></td>
+<td><strong>Root zone</strong><br>Root zone — leave empty if same as CLOUDFLARE_DOMAIN</td>
+</tr>
+<tr>
+<td><code>CLOUDFLARE_PROXIED</code></td>
+<td><strong>Proxied</strong><br>Route through Cloudflare CDN (orange cloud)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="traefik">Traefik</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_TRAEFIK</code></td>
+<td><strong>Enable Traefik</strong><br>Ingress controller and TLS termination</td>
+</tr>
+<tr>
+<td><code>ADDON_TRAEFIK_DASHBOARD</code></td>
+<td><strong>Dashboard</strong><br>Expose Traefik dashboard (protected by BasicAuth)</td>
+</tr>
+<tr>
+<td><code>ADMIN_UI_PASSWORD</code></td>
+<td><strong>Dashboard password</strong><br>BasicAuth password — auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>ADDON_TRAEFIK_LETS_ENCRYPT</code></td>
+<td><strong>Let's Encrypt</strong><br>ACME HTTP01 (use cert-manager + Cloudflare for DNS01/wildcard)</td>
+</tr>
+<tr>
+<td><code>ADDON_TRAEFIK_ACME_EMAIL</code></td>
+<td><strong>ACME email</strong><br>Required when Let's Encrypt is enabled</td>
+</tr>
+<tr>
+<td><code>ADDON_TRAEFIK_ACME_DOMAIN</code></td>
+<td><strong>ACME domain</strong><br>Fallback domain when CLOUDFLARE_DOMAIN is not set</td>
+</tr>
+<tr>
+<td><code>GATEWAY_API</code></td>
+<td><strong>Gateway API</strong><br>Install Gateway API CRDs + Traefik GatewayClass</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="cert-manager">cert-manager</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_CERT_MANAGER</code></td>
+<td><strong>Enable Cert-Manager</strong><br>Automatic TLS (DNS01 wildcard with Cloudflare, or HTTP01)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="externaldns">ExternalDNS</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_EXTERNAL_DNS</code></td>
+<td><strong>Enable External-DNS</strong><br>Auto-create Cloudflare DNS records for Ingress/Services</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="metallb">MetalLB</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_METALLB</code></td>
+<td><strong>Enable MetalLB</strong><br>Assigns real IPs to LoadBalancer services (bare-metal only)</td>
+</tr>
+<tr>
+<td><code>METALLB_IP_RANGE</code></td>
+<td><strong>IP Range</strong><br>e.g. 192.168.1.240-192.168.1.250 (must be free in subnet)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="local-path-storage">Local path storage</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_LOCAL_PATH</code></td>
+<td><strong>Enable Local Path</strong><br>Node-local StorageClass (Rancher local-path) — light alternative to Longhorn for small/single-node clusters</td>
+</tr>
+<tr>
+<td><code>LOCAL_PATH_DEFAULT_CLASS</code></td>
+<td><strong>Default StorageClass</strong><br>Mark local-path as default (skipped if another default exists)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="longhorn">Longhorn</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_LONGHORN</code></td>
+<td><strong>Enable Longhorn</strong><br>Distributed replicated block storage (recommended for HA)</td>
+</tr>
+<tr>
+<td><code>LONGHORN_REPLICA_COUNT</code></td>
+<td><strong>Replica count</strong><br>Replicas per volume — set to worker count for full HA</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="monitoring">Monitoring</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_MONITORING</code></td>
+<td><strong>Enable Monitoring</strong><br>Prometheus + Grafana + Loki + Alloy + Alertmanager (full observability stack)</td>
+</tr>
+<tr>
+<td><code>MONITORING_GRAFANA_PASSWORD</code></td>
+<td><strong>Grafana password</strong><br>Grafana admin password — auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>MONITORING_PROFILE</code></td>
+<td><strong>Profile</strong><br>standard = Prometheus, Grafana, Loki, Alertmanager (~1.5 GiB RAM); small = Prometheus + Grafana with limits (~0.6 GiB)<br><code>standard</code> <code>small</code></td>
+</tr>
+<tr>
+<td><code>MONITORING_RETENTION</code></td>
+<td><strong>Retention</strong><br>Prometheus metrics retention (e.g. 7d, 30d, 90d)</td>
+</tr>
+<tr>
+<td><code>ALERTMANAGER_DISCORD_WEBHOOK</code></td>
+<td><strong>Discord webhook</strong><br>Discord webhook URL for alert notifications</td>
+</tr>
+<tr>
+<td><code>ALERTMANAGER_SLACK_WEBHOOK</code></td>
+<td><strong>Slack webhook</strong><br>Slack incoming webhook URL</td>
+</tr>
+<tr>
+<td><code>ALERTMANAGER_SLACK_CHANNEL</code></td>
+<td><strong>Slack channel</strong><br>Slack channel for alerts (e.g. #alerts)</td>
+</tr>
+<tr>
+<td><code>ADDON_FALCO</code></td>
+<td><strong>Enable Falco</strong><br>eBPF-based runtime security and threat detection</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="argo-cd">Argo CD</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_ARGOCD</code></td>
+<td><strong>Enable ArgoCD</strong><br>GitOps continuous delivery</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gitea">Gitea</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_GITEA</code></td>
+<td><strong>Enable Gitea</strong><br>Self-hosted Git server — single source of truth for GitOps</td>
+</tr>
+<tr>
+<td><code>GITEA_ADMIN_PASSWORD</code></td>
+<td><strong>Admin password</strong><br>auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>GITEA_DOMAIN</code></td>
+<td><strong>Domain</strong><br>default: git.&lt;CLOUDFLARE_DOMAIN&gt;</td>
+</tr>
+<tr>
+<td><code>GITEA_STORAGE</code></td>
+<td><strong>Storage size</strong><br>PVC size for repository data</td>
+</tr>
+<tr>
+<td><code>GITEA_STORAGE_CLASS</code></td>
+<td><strong>Storage class</strong><br>empty = auto (longhorn &gt; nfs-client &gt; cluster default)</td>
+</tr>
+<tr>
+<td><code>GITEA_VALKEY_STORAGE</code></td>
+<td><strong>Valkey storage</strong><br>PVC size for Valkey (cache/queue)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="woodpecker-ci">Woodpecker CI</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_WOODPECKER</code></td>
+<td><strong>Enable Woodpecker</strong><br>CI/CD pipeline runner (requires ADDON_GITEA=true)</td>
+</tr>
+<tr>
+<td><code>WOODPECKER_DOMAIN</code></td>
+<td><strong>Domain</strong><br>default: ci.&lt;CLOUDFLARE_DOMAIN&gt;</td>
+</tr>
+<tr>
+<td><code>WOODPECKER_GITEA_CLIENT</code></td>
+<td><strong>Gitea OAuth2 Client ID</strong><br>Create in Gitea → Settings → Applications</td>
+</tr>
+<tr>
+<td><code>WOODPECKER_GITEA_SECRET</code></td>
+<td><strong>Gitea OAuth2 Secret</strong><br>OAuth2 client secret from Gitea</td>
+</tr>
+<tr>
+<td><code>WOODPECKER_AGENT_REPLICAS</code></td>
+<td><strong>Agent replicas</strong><br>Parallel build agents (default: 2)</td>
+</tr>
+<tr>
+<td><code>WOODPECKER_STORAGE</code></td>
+<td><strong>Storage size</strong><br>PVC size for build history</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="renovate">Renovate</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_RENOVATE</code></td>
+<td><strong>Enable Renovate</strong><br>Automated dependency update PRs (requires ADDON_GITEA=true)</td>
+</tr>
+<tr>
+<td><code>RENOVATE_CRON_SCHEDULE</code></td>
+<td><strong>Cron schedule</strong><br>When to run Renovate (default: 0 2 * * *)</td>
+</tr>
+<tr>
+<td><code>RENOVATE_GITEA_TOKEN</code></td>
+<td><strong>Gitea token</strong><br>Gitea access token — auto-generated placeholder if empty</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="flux-cd">Flux CD</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_FLUX</code></td>
+<td><strong>Enable Flux</strong><br>Flux CD GitOps operator</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gitops">GitOps</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GITEA_URL</code></td>
+<td><strong>Gitea URL override</strong><br>Override auto-detected Gitea API base URL</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="authentik">Authentik</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_AUTHENTIK</code></td>
+<td><strong>Enable Authentik</strong><br>SSO / Identity Provider (OIDC, SAML, LDAP)</td>
+</tr>
+<tr>
+<td><code>AUTHENTIK_ADMIN_PASSWORD</code></td>
+<td><strong>Admin password</strong><br>auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>AUTHENTIK_SECRET_KEY</code></td>
+<td><strong>Secret key</strong><br>auto-generated; DO NOT change after first install</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="tailscale">Tailscale</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_TAILSCALE</code></td>
+<td><strong>Enable Tailscale</strong><br>Tailscale VPN operator — exposes services via Tailnet</td>
+</tr>
+<tr>
+<td><code>TAILSCALE_OAUTH_CLIENT_ID</code></td>
+<td><strong>OAuth2 Client ID</strong><br>From Tailscale admin → Settings → OAuth clients</td>
+</tr>
+<tr>
+<td><code>TAILSCALE_OAUTH_CLIENT_SECRET</code></td>
+<td><strong>OAuth2 Secret</strong><br>OAuth2 client secret from Tailscale admin</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="vault">Vault</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_VAULT</code></td>
+<td><strong>Enable Vault</strong><br>HashiCorp Vault secret management + KMS</td>
+</tr>
+<tr>
+<td><code>VAULT_HA_REPLICAS</code></td>
+<td><strong>HA replicas</strong><br>1 = standalone, 3 = HA Raft cluster</td>
+</tr>
+<tr>
+<td><code>VAULT_STORAGE</code></td>
+<td><strong>Storage size</strong><br>PVC size for Raft data (e.g. 5Gi)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="external-secrets">External secrets</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_EXTERNAL_SECRETS</code></td>
+<td><strong>Enable External-Secrets</strong><br>External-Secrets Operator — syncs Vault secrets into K8s</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="harbor">Harbor</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_HARBOR</code></td>
+<td><strong>Enable Harbor</strong><br>Private container registry</td>
+</tr>
+<tr>
+<td><code>HARBOR_ADMIN_PASSWORD</code></td>
+<td><strong>Admin password</strong><br>auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>HARBOR_DOMAIN</code></td>
+<td><strong>Domain</strong><br>default: harbor.&lt;CLOUDFLARE_DOMAIN&gt;</td>
+</tr>
+<tr>
+<td><code>HARBOR_STORAGE</code></td>
+<td><strong>Registry storage</strong><br>PVC size for container images</td>
+</tr>
+<tr>
+<td><code>HARBOR_STORAGE_CLASS</code></td>
+<td><strong>Storage class</strong><br>StorageClass for Harbor PVCs</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="app-backup">App backup</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>APP_BACKUP_TARGET</code></td>
+<td><strong>Where to</strong><br>disk = a disk in a Proxmox server; nfs = a NAS; sftp = any server with SSH; s3 = a storage on the internet. Applied with: app-backup setup<br>`` <code>disk</code> <code>nfs</code> <code>sftp</code> <code>s3</code></td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_ADDRESS</code></td>
+<td><strong>Address</strong><br>disk: /mnt/usb or pve2:/mnt/usb; nfs: 192.168.1.5:/volume1/backup; sftp: user@host:/path; s3: https://host/bucket</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_S3_ACCESS_KEY</code></td>
+<td><strong>S3 access key</strong><br>S3 access key ID</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_S3_SECRET_KEY</code></td>
+<td><strong>S3 secret key</strong><br>S3 secret access key</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_S3_REGION</code></td>
+<td><strong>S3 region</strong><br>Only if your provider asks for one</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_SCHEDULE</code></td>
+<td><strong>When</strong><br>cron expression (default: 30 2 * * *, every night at 02:30)</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_KEEP</code></td>
+<td><strong>How many to keep</strong><br>days, weeks and months (default: 7 4 6)</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_SKIP</code></td>
+<td><strong>Leave out</strong><br>Apps that are not backed up, separated by commas</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_PASSWORD</code></td>
+<td><strong>Password</strong><br>Generated. Without it nobody can read the backups: keep a copy of it somewhere else</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_SSH_KEY</code></td>
+<td><strong>SSH key</strong><br>Generated, for disk and sftp</td>
+</tr>
+<tr>
+<td><code>APP_BACKUP_IMAGE</code></td>
+<td><strong>Image</strong><br>empty = the one of proxkube</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="velero">Velero</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_VELERO</code></td>
+<td><strong>Enable Velero</strong><br>Cluster state + PVC backup</td>
+</tr>
+<tr>
+<td><code>VELERO_BACKEND</code></td>
+<td><strong>Backend</strong><br>Storage backend<br><code>s3</code> <code>pbs</code></td>
+</tr>
+<tr>
+<td><code>VELERO_S3_URL</code></td>
+<td><strong>S3 URL</strong><br>empty = AWS S3; or MinIO endpoint e.g. http://192.168.1.30:9000</td>
+</tr>
+<tr>
+<td><code>VELERO_S3_BUCKET</code></td>
+<td><strong>S3 Bucket</strong><br>Bucket name for backup storage</td>
+</tr>
+<tr>
+<td><code>VELERO_S3_REGION</code></td>
+<td><strong>S3 Region</strong><br>AWS region or arbitrary string for MinIO</td>
+</tr>
+<tr>
+<td><code>VELERO_S3_ACCESS_KEY</code></td>
+<td><strong>S3 Access Key</strong><br>S3 access key ID</td>
+</tr>
+<tr>
+<td><code>VELERO_S3_SECRET_KEY</code></td>
+<td><strong>S3 Secret Key</strong><br>S3 secret access key</td>
+</tr>
+<tr>
+<td><code>VELERO_PBS_SIZE</code></td>
+<td><strong>PBS PVC size</strong><br>PV/PVC size for PBS mount (e.g. 100Gi)</td>
+</tr>
+<tr>
+<td><code>VELERO_PBS_NFS_SERVER</code></td>
+<td><strong>PBS NFS server</strong><br>Proxmox host IP (auto-set in pbs mode)</td>
+</tr>
+<tr>
+<td><code>VELERO_PBS_NFS_PATH</code></td>
+<td><strong>PBS NFS path</strong><br>NFS export path</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="vaultwarden">Vaultwarden</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_VAULTWARDEN</code></td>
+<td><strong>Enable Vaultwarden</strong><br>Bitwarden-compatible self-hosted password manager</td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_DOMAIN</code></td>
+<td><strong>Domain</strong><br>default: vaultwarden.&lt;CLOUDFLARE_DOMAIN&gt;</td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_VERSION</code></td>
+<td><strong>Version</strong><br>Empty = the version proxkube was tested with</td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_ADMIN_TOKEN</code></td>
+<td><strong>Admin token</strong><br>auto-generated if empty</td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_SIGNUPS_ALLOWED</code></td>
+<td><strong>Open registration</strong><br>Anybody who finds the address can make an account. Off: invite people under /admin</td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_STORAGE</code></td>
+<td><strong>Storage size</strong><br>PVC size for data</td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_STORAGE_CLASS</code></td>
+<td><strong>Storage class</strong><br>StorageClass for Vaultwarden PVC</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="iphone-app">iPhone app</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_MOBILE</code></td>
+<td><strong>Enable iPhone app</strong><br>Web app for the home screen: cluster and Proxmox status with notifications</td>
+</tr>
+<tr>
+<td><code>MOBILE_ACCESS</code></td>
+<td><strong>Access</strong><br>tailscale (default, only inside your tailnet) or domain (app.<domain> behind Authentik)</td>
+</tr>
+<tr>
+<td><code>MOBILE_HOSTNAME</code></td>
+<td><strong>Tailnet name</strong><br>default: proxkube → https://proxkube.<tailnet>.ts.net</td>
+</tr>
+<tr>
+<td><code>MOBILE_ACTIONS</code></td>
+<td><strong>Allow actions</strong><br>Restart apps and create VM snapshots from the phone (default: read-only)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="uptime-kuma">Uptime Kuma</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_UPTIME_KUMA</code></td>
+<td><strong>Enable Uptime Kuma</strong><br>Self-hosted uptime / status monitoring</td>
+</tr>
+<tr>
+<td><code>UPTIME_KUMA_ADMIN_USER</code></td>
+<td><strong>Admin user</strong><br>Login for the automatic setup/monitor sync (default: admin)</td>
+</tr>
+<tr>
+<td><code>UPTIME_KUMA_ADMIN_PASS</code></td>
+<td><strong>Admin password</strong><br>auto-generated if empty; set it if you created the account in the web UI yourself</td>
+</tr>
+<tr>
+<td><code>UPTIME_KUMA_VERSION</code></td>
+<td><strong>Version</strong><br>Image tag — empty = 2-slim (no Chromium/embedded MariaDB); 2 = full image</td>
+</tr>
+<tr>
+<td><code>UPTIME_KUMA_STORAGE</code></td>
+<td><strong>Storage size</strong><br>PVC size for monitor data</td>
+</tr>
+<tr>
+<td><code>UPTIME_KUMA_STORAGE_CLASS</code></td>
+<td><strong>Storage class</strong><br>StorageClass for Uptime Kuma PVC</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="cluster-tools">Cluster tools</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADDON_METRICS_SERVER</code></td>
+<td><strong>Enable Metrics Server</strong><br>Required for kubectl top and HPA</td>
+</tr>
+<tr>
+<td><code>ADDON_HEADLAMP</code></td>
+<td><strong>Enable Headlamp</strong><br>Kubernetes web UI with token login</td>
+</tr>
+<tr>
+<td><code>ADDON_KYVERNO</code></td>
+<td><strong>Enable Kyverno</strong><br>Policy engine — audit + enforce best-practice policies</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="security-baseline">Security baseline</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SECURITY_PROFILE</code></td>
+<td><strong>Profile</strong><br>hardened = Secrets encrypted in etcd, audit log, Pod Security everywhere, strict SSH and kernel settings. Decided at the installation<br><code>standard</code> <code>hardened</code></td>
+</tr>
+<tr>
+<td><code>SECRETS_ENCRYPTION_KEY</code></td>
+<td><strong>Key for the Secrets</strong><br>Created by the template. Never change it for a running cluster, and keep a copy: a cluster backup needs it</td>
+</tr>
+<tr>
+<td><code>NETWORK_POLICIES_ENABLED</code></td>
+<td><strong>Default-deny NetworkPolicies</strong><br>Apply default-deny-ingress + DNS/same-ns/traefik/prom allow policies per app namespace (default: true)</td>
+</tr>
+<tr>
+<td><code>NETWORK_POLICIES_STRICT_EGRESS</code></td>
+<td><strong>Strict egress (advanced)</strong><br>Also deny egress by default — requires per-app egress rules, may break pulls/APIs</td>
+</tr>
+<tr>
+<td><code>KYVERNO_RESTRICT_PRIVILEGED_NS</code></td>
+<td><strong>Restrict privileged namespaces</strong><br>Kyverno audits any new PSA=privileged namespace outside the known allowlist</td>
+</tr>
+<tr>
+<td><code>FALCO_RESPONSE_MODE</code></td>
+<td><strong>Falco response engine</strong><br>off = detect only; annotate = tag offending pod; kill = delete offending pod (homelab-risky)<br><code>off</code> <code>annotate</code> <code>kill</code></td>
+</tr>
+</tbody>
+</table></div>
+
+<div class="next"><a href="/docs/commands" rel="prev"><span>Back</span>All commands</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/settings.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>
