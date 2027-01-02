@@ -288,7 +288,7 @@ func (e *engine) item(ctx context.Context, name string, helm map[string]HelmRele
 	if a, ok := e.apps[name]; ok { // what the user has chosen before
 		it.Group = a.Group
 	}
-	git, err := e.filesInGit(ctx, name)
+	git, err := e.filesInGit(ctx, name, branch)
 	if err != nil {
 		return outside(name, err.Error())
 	}
@@ -335,12 +335,13 @@ func (e *engine) fill(ctx context.Context, it *Item, d *addon.Def, helm map[stri
 	return nil
 }
 
-// filesInGit are the files an add-on has in Git now.
-func (e *engine) filesInGit(ctx context.Context, name string) (map[string]string, error) {
+// filesInGit are the files an add-on has in Git at a revision, of which e.have is
+// the content.
+func (e *engine) filesInGit(ctx context.Context, name, rev string) (map[string]string, error) {
 	out := map[string]string{}
 	for path := range e.have {
 		if f, ok := strings.CutPrefix(path, name+"/"); ok {
-			text, _, err := e.git.file(ctx, path, branch)
+			text, _, err := e.git.file(ctx, path, rev)
 			if err != nil {
 				return nil, err
 			}

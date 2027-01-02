@@ -832,6 +832,9 @@ func renderHomepageGroups(groups map[string][]homepageSvc) string {
 
 // niceName converts an addon name like "uptime-kuma" → "Uptime Kuma".
 func niceName(s string) string {
+	if s == "argocd" {
+		return "Argo CD"
+	}
 	parts := strings.Split(s, "-")
 	for i, p := range parts {
 		if p == "" {

@@ -248,7 +248,7 @@ func gitopsValues(ctx context.Context, cfg runtimeConfig, name string, args []st
 }
 
 // inGit changes an add-on while GitOps waits, then the new state is in Git.
-func inGit(cfg runtimeConfig, name string, do func(values string) error) error {
+func inGit(cfg runtimeConfig, name string, do func(v gitopspkg.Values) error) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	return gitopspkg.Around(ctx, cfg, buildGitopsDeps(), name, do)

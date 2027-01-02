@@ -8,6 +8,8 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	gitopspkg "github.com/MarcelSchindel/proxkube/internal/gitops"
 )
 
 // parseAddonExposeArgs extracts "<addon> <mode>" from the CLI args.
@@ -75,7 +77,7 @@ func runAddonExpose(cfg runtimeConfig, cfgPath, addon, mode string, hasArgs bool
 	}
 
 	fmt.Printf("  re-applying %s Ingress with class=%s\n", addon, ingressClassForExposure(addonExposure(mode)))
-	if err := inGit(cfg, addon, func(string) error { return addonPostInstall(cfg, addon) }); err != nil {
+	if err := inGit(cfg, addon, func(gitopspkg.Values) error { return addonPostInstall(cfg, addon) }); err != nil {
 		return fmt.Errorf("re-apply ingress: %w", err)
 	}
 

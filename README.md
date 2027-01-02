@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://proxkube.dev/#windows"><b>Try the demo</b></a> ·
   <a href="#installation">Installation</a> ·
+  <a href="#gitops">GitOps</a> ·
   <a href="#high-availability">High availability</a> ·
   <a href="#on-a-hetzner-server">Hetzner</a> ·
   <a href="desktop/README.md">Windows app</a> ·
@@ -25,10 +26,18 @@ You use it as a Windows app or in the terminal, both can do the same. An iPhone 
 [![The Windows app: overview of a cluster](docs/images/desktop.jpg)](https://proxkube.dev/#windows)
 
 > [!NOTE]
-> **As of December 2026:** proxkube has set up a highly available cluster on three rented Hetzner servers, and it survived all six simulated failures: a load balancer, a control plane, a worker, and all cluster VMs of each server in turn. The Kubernetes API was gone for 12 seconds at most, a test app had moved after 53 to 80 seconds.
+> **As of January 2027**, on three rented Hetzner servers:
+>
+> - **Installed in one go.** From the bare servers to the production template with its add-ons, domain and certificates took 29 minutes, without a manual step.
+> - **Login and isolation.** Grafana, Gitea, Argo CD and Longhorn use one login with Authentik. Other pods cannot reach the apps and their databases.
+> - **Backups.** The apps were saved to S3, and one was brought back from there.
+> - **GitOps with Argo CD.** A change in Git reached the cluster, and the earlier state came back. Flux has been tested in the lab only.
+>
+> In December 2026 proxkube had set up a highly available cluster there, and it survived all six simulated failures: a load balancer, a control plane, a worker, and all cluster VMs of each server in turn. The Kubernetes API was gone for 12 seconds at most, a test app had moved after 53 to 80 seconds.
 > An app with data on Longhorn (Paperless-ngx) moved to another server after its worker was switched off, and was back with its document after about 8 minutes.
 > Resetting the cluster to a backup and renewing the certificates one control plane after the other worked there too.
-> The Kubernetes upgrade and backups with Velero have so far only been tested in simulation.
+>
+> **Not yet on real servers:** the Kubernetes upgrade and backups with Velero, both only in simulation, and several weeks of operation.
 
 ## What it does
 
@@ -102,6 +111,23 @@ The apps are copied while they run. At the end each is stopped for some seconds,
 
 > [!IMPORTANT]
 > Without the password nobody can read the backup, you neither. It is in the configuration on your computer. Keep a copy somewhere else, such as in a password manager.
+
+## GitOps
+
+Your apps can follow a Git repository: you change a file, and the cluster does the same. Gitea stores the files, and Argo CD or Flux applies them, whichever you prefer.
+
+    proxkube addon install gitea
+    proxkube addon install argocd        # or flux
+    proxkube gitops plan                 # a preview, changes nothing
+    proxkube gitops setup
+
+- **Apps follow Git, the foundation does not.** Storage, network and login are compared only, so a mistake in Git cannot take the cluster down.
+- **No password gets into Git.** An add-on that needs one in its values stays outside. proxkube refuses to save a file with a password in it. Gitea itself does not check, so never type one there.
+- **Nothing is deleted** because it is missing in Git, and your data is never part of it.
+- **Every earlier state can be brought back**, and `proxkube gitops off` ends it while all apps keep running.
+
+> [!WARNING]
+> Do not use the delete button of Argo CD: it removes the app from the cluster. From version 1.6.71 on, proxkube blocks it once Argo CD is updated.
 
 ## Production template
 

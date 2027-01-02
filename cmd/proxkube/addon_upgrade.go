@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	gitopspkg "github.com/MarcelSchindel/proxkube/internal/gitops"
+
 	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
@@ -79,11 +81,16 @@ func upgradeValuesFile(cfg runtimeConfig, addon string) ([]string, func(), error
 	if err != nil || fresh == "" {
 		return nil, nothing, err
 	}
+	return valuesFile(fresh)
+}
+
+// valuesFile is the argument for helm with these values, and how to clean up.
+func valuesFile(content string) ([]string, func(), error) {
 	f, err := os.CreateTemp("", "proxkube-upgrade-*.yaml")
 	if err != nil {
-		return nil, nothing, err
+		return nil, func() {}, err
 	}
-	_, err = f.WriteString(fresh)
+	_, err = f.WriteString(content)
 	return []string{"--values", f.Name()}, func() { os.Remove(f.Name()) }, errors.Join(err, f.Close())
 }
 
@@ -95,12 +102,12 @@ func runAddonUpgrade(cfg runtimeConfig, addon string, hasAddon bool) error {
 		return fmt.Errorf("unknown addon '%s'", addon)
 	}
 	approvePendingKubeletCSRs(cfg)
-	return inGit(cfg, addon, func(fromGit string) error { return upgradeAddon(cfg, addon, fromGit) })
+	return inGit(cfg, addon, func(fromGit gitopspkg.Values) error { return upgradeAddon(cfg, addon, fromGit) })
 }
 
 // upgradeAddon brings an add-on to the current version. fromGit are its values
-// if it follows Git: somebody may have changed them there.
-func upgradeAddon(cfg runtimeConfig, addon, fromGit string) error {
+// if it follows Git.
+func upgradeAddon(cfg runtimeConfig, addon string, fromGit gitopspkg.Values) error {
 	release, ns, ok := addonHelmInfo(addon)
 	if !ok {
 		switch addon {
@@ -137,23 +144,22 @@ func upgradeAddon(cfg runtimeConfig, addon, fromGit string) error {
 		return err
 	}
 	defer cleanup()
-	args = append(args, fresh...)
-	if fromGit != "" { // they are complete, what was installed no longer counts
-		f, err := os.CreateTemp("", "proxkube-git-*.yaml")
+	if fromGit.In { // what runs no longer counts, and a change of the user comes last
+		fmt.Println("  values from Git")
+		args[slices.Index(args, "--reuse-values")] = "--reset-values"
+		ours, drop, err := valuesFile(fromGit.Ours)
 		if err != nil {
 			return err
 		}
-		defer os.Remove(f.Name())
-		if _, err := f.WriteString(fromGit); err != nil {
-			return errors.Join(err, f.Close())
-		}
-		if err := f.Close(); err != nil {
+		defer drop()
+		changed, drop, err := valuesFile(fromGit.Changed)
+		if err != nil {
 			return err
 		}
-		fmt.Println("  values from Git")
-		args[slices.Index(args, "--reuse-values")] = "--reset-values"
-		args = append(args, "--values", f.Name())
+		defer drop()
+		fresh = slices.Concat(ours, fresh, changed)
 	}
+	args = append(args, fresh...)
 	// --reuse-values behält die installierten Werte; eigene Werte des Nutzers gelten zusätzlich obendrauf
 	if f, err := values.OverrideFile(addon); err != nil {
 		return err

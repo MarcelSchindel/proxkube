@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://proxkube.dev/#windows"><b>Demo ausprobieren</b></a> ·
   <a href="#installation">Installation</a> ·
+  <a href="#gitops">GitOps</a> ·
   <a href="#hochverfügbarkeit">Hochverfügbarkeit</a> ·
   <a href="#auf-einem-hetzner-server">Hetzner</a> ·
   <a href="desktop/README.md">Windows-App</a> ·
@@ -25,10 +26,18 @@ Du bedienst es als Windows-App oder im Terminal, beide können dasselbe. Unterwe
 [![Die Windows-App: Übersicht eines Clusters](docs/images/desktop.jpg)](https://proxkube.dev/#windows)
 
 > [!NOTE]
-> **Stand Dezember 2026:** proxkube hat einen hochverfügbaren Cluster auf drei gemieteten Hetzner-Servern eingerichtet. Er hat alle sechs nachgespielten Ausfälle überstanden: einen Load-Balancer, eine Control-Plane, einen Worker und nacheinander alle Cluster-VMs jedes Servers. Die Kubernetes-API war höchstens 12 Sekunden weg, eine Test-App war nach 53 bis 80 Sekunden umgezogen.
+> **Stand Januar 2027**, auf drei gemieteten Hetzner-Servern:
+>
+> - **In einem Rutsch installiert.** Von den leeren Servern bis zur Vorlage für den produktiven Einsatz, mit Add-ons, Domain und Zertifikaten, dauerte es 29 Minuten, ohne einen Handgriff.
+> - **Anmeldung und Abschirmung.** Grafana, Gitea, Argo CD und Longhorn nutzen eine gemeinsame Anmeldung über Authentik. Fremde Pods erreichen die Apps und ihre Datenbanken nicht.
+> - **Sicherungen.** Die Apps wurden nach S3 gesichert, und eine wurde von dort zurückgeholt.
+> - **GitOps mit Argo CD.** Eine Änderung in Git kam im Cluster an, und der frühere Stand kam zurück. Flux ist nur im Labor geprüft.
+>
+> Im Dezember 2026 hatte proxkube dort einen hochverfügbaren Cluster eingerichtet. Er hat alle sechs nachgespielten Ausfälle überstanden: einen Load-Balancer, eine Control-Plane, einen Worker und nacheinander alle Cluster-VMs jedes Servers. Die Kubernetes-API war höchstens 12 Sekunden weg, eine Test-App war nach 53 bis 80 Sekunden umgezogen.
 > Eine App mit Daten auf Longhorn (Paperless-ngx) ist nach dem Abschalten ihres Workers auf einen anderen Server umgezogen und war nach gut 8 Minuten samt Dokument wieder da.
 > Auch das Zurücksetzen auf eine Sicherung und das Erneuern der Zertifikate, eine Control-Plane nach der anderen, haben dort geklappt.
-> Das Kubernetes-Upgrade, die Rückkehr zu einem früheren Stand in GitOps und Sicherungen mit Velero sind bisher nur in der Simulation geprüft.
+>
+> **Noch nicht auf echten Servern geprüft:** das Kubernetes-Upgrade und Sicherungen mit Velero, beides bisher nur in der Simulation, und mehrere Wochen Betrieb.
 
 ## Was es kann
 
@@ -37,7 +46,7 @@ Du bedienst es als Windows-App oder im Terminal, beide können dasselbe. Unterwe
 | VMs aus einer Vorlage | 29 Add-ons, fertig verbunden | Kubernetes-Upgrade, Node für Node | Deine Daten jede Nacht auf NAS, Platte oder S3, verschlüsselt |
 | 1 oder 3 Control-Planes | App-Katalog: Jellyfin, Immich, Nextcloud … | Worker hinzufügen, vergrößern, entfernen | Zertifikate, die sich selbst erneuern |
 | Load-Balancer-Paar | Eigene `docker-compose.yml` | Probleme mit Lösungsvorschlag | Zentrale Anmeldung mit Authentik |
-| Flannel, Calico oder Cilium | Eigene Helm-Werte | GitOps mit Argo CD | Sicherheits-Scan aller Images |
+| Flannel, Calico oder Cilium | Eigene Helm-Werte | GitOps mit Argo CD oder Flux | Sicherheits-Scan aller Images |
 | Raspberry Pi oder Mini-PC als weiterer Worker | Was noch in den Speicher passt | Systemupdates für alle Nodes | Wöchentliche Wartung von selbst |
 
 ## Vom Server zur App
@@ -102,6 +111,23 @@ Die Apps werden im laufenden Betrieb kopiert. Am Ende wird jede für einige Seku
 
 > [!IMPORTANT]
 > Ohne das Passwort kann niemand die Sicherung lesen, auch du nicht. Es steht in der Konfiguration auf deinem PC. Bewahre eine Kopie woanders auf, zum Beispiel im Passwort-Manager.
+
+## GitOps
+
+Deine Apps können einem Git-Repository folgen: Du änderst eine Datei, und der Cluster zieht nach. Gitea speichert die Dateien, Argo CD oder Flux bringt sie in den Cluster, ganz wie du magst.
+
+    proxkube addon install gitea
+    proxkube addon install argocd        # oder flux
+    proxkube gitops plan                 # eine Vorschau, ändert nichts
+    proxkube gitops setup
+
+- **Apps folgen Git, das Fundament nicht.** Speicher, Netzwerk und Anmeldung werden nur verglichen. Ein Fehler in Git legt den Cluster also nicht lahm.
+- **Kein Passwort kommt nach Git.** Ein Add-on, das eines in seinen Werten braucht, bleibt draußen. proxkube speichert keine Datei, in der ein Passwort steht. Gitea selbst prüft das nicht, trag dort also nie eines ein.
+- **Nichts wird gelöscht**, weil es in Git fehlt, und deine Daten gehören nie dazu.
+- **Jeder frühere Stand lässt sich zurückholen**, und `proxkube gitops off` beendet es, während alle Apps weiterlaufen.
+
+> [!WARNING]
+> Nicht den Löschknopf von Argo CD benutzen: Er entfernt die App aus dem Cluster. Ab Version 1.6.71 sperrt proxkube ihn, sobald Argo CD aktualisiert ist.
 
 ## Vorlage für den produktiven Einsatz
 
