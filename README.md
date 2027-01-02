@@ -28,7 +28,7 @@ You use it as a Windows app or in the terminal, both can do the same. An iPhone 
 > **As of December 2026:** proxkube has set up a highly available cluster on three rented Hetzner servers, and it survived all six simulated failures: a load balancer, a control plane, a worker, and all cluster VMs of each server in turn. The Kubernetes API was gone for 12 seconds at most, a test app had moved after 53 to 80 seconds.
 > An app with data on Longhorn (Paperless-ngx) moved to another server after its worker was switched off, and was back with its document after about 8 minutes.
 > Resetting the cluster to a backup and renewing the certificates one control plane after the other worked there too.
-> The Kubernetes upgrade, the return to an earlier state in GitOps and backups with Velero have so far only been tested in simulation.
+> The Kubernetes upgrade and backups with Velero have so far only been tested in simulation.
 
 ## What it does
 
@@ -37,7 +37,7 @@ You use it as a Windows app or in the terminal, both can do the same. An iPhone 
 | VMs from one template | 29 add-ons, ready connected | Kubernetes upgrade, node by node | Your data every night to a NAS, a disk or S3, encrypted |
 | 1 or 3 control planes | App catalog: Jellyfin, Immich, Nextcloud … | Add, resize and remove workers | Certificates that renew themselves |
 | Load balancer pair | Your own `docker-compose.yml` | Problems with their solution | Single sign-on with Authentik |
-| Flannel, Calico or Cilium | Your own Helm values | GitOps with Argo CD | Security scan of all images |
+| Flannel, Calico or Cilium | Your own Helm values | GitOps with Argo CD or Flux | Security scan of all images |
 | Raspberry Pi or mini PC as an extra worker | What still fits into the memory | System updates for all nodes | Weekly maintenance by itself |
 
 ## From the server to the app

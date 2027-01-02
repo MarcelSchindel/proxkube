@@ -6,14 +6,16 @@ package gitops
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -24,8 +26,6 @@ const (
 	managedBy  = "app.kubernetes.io/managed-by"
 	ours       = "proxkube-gitops"
 	inCluster  = "https://kubernetes.default.svc"
-	// pausedNote is on an app that follows Git but waits at the moment.
-	pausedNote = "proxkube.dev/paused"
 )
 
 var (
@@ -33,7 +33,7 @@ var (
 	projectsGVR = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "appprojects"}
 )
 
-func appName(addon string) string { return "proxkube-" + addon }
+func objName(addon string) string { return "proxkube-" + addon }
 
 func object(kind, name string, spec map[string]any) *unstructured.Unstructured {
 	return &unstructured.Unstructured{Object: map[string]any{
@@ -89,7 +89,7 @@ func application(it Item, ignore []any) *unstructured.Unstructured {
 		sync["automated"] = automated()
 		sync["retry"] = map[string]any{"limit": int64(3)}
 	}
-	return object("Application", appName(it.Addon), map[string]any{
+	return object("Application", objName(it.Addon), map[string]any{
 		"project": project, "source": source,
 		"destination":       map[string]any{"server": inCluster, "namespace": it.Namespace},
 		"syncPolicy":        sync,
@@ -98,47 +98,124 @@ func application(it Item, ignore []any) *unstructured.Unstructured {
 }
 
 // leaveAlone are differences that do not count: passwords, which are not in
-// Git, and volumes, whose size cannot be taken back.
-func leaveAlone(more []any) []any {
-	return append([]any{
+// Git, volumes, whose size cannot be taken back, and the mark of Argo CD, which
+// what is compared only never gets.
+func leaveAlone(more []Ignored) []any {
+	out := make([]any, 0, 3+len(more))
+	out = append(out,
+		map[string]any{"group": "*", "kind": "*", "jqPathExpressions": []any{`.metadata.annotations["argocd.argoproj.io/tracking-id"]`}},
 		map[string]any{"group": "", "kind": "Secret", "jqPathExpressions": []any{".data", ".stringData"}},
 		map[string]any{"group": "", "kind": "PersistentVolumeClaim", "jqPathExpressions": []any{".spec"}},
-	}, more...)
+	)
+	for _, i := range more {
+		out = append(out, map[string]any{"group": i.Group, "kind": i.Kind, "jsonPointers": []any{i.Path}})
+	}
+	return out
 }
 
-func (e *engine) upsert(ctx context.Context, gvr schema.GroupVersionResource, o *unstructured.Unstructured) error {
-	c := e.dyn.Resource(gvr).Namespace(argoNS)
-	have, err := c.Get(ctx, o.GetName(), metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		_, err = c.Create(ctx, o, metav1.CreateOptions{})
-		return err
-	}
-	if err != nil {
-		return err
-	}
-	if have.GetLabels()[managedBy] != ours {
-		return fmt.Errorf("there is a %s %s already that is not from proxkube", o.GetKind(), o.GetName())
-	}
-	o.SetResourceVersion(have.GetResourceVersion())
-	_, err = c.Update(ctx, o, metav1.UpdateOptions{})
-	return err
+// argoTool is GitOps with Argo CD.
+type argoTool struct{ e *engine }
+
+func (*argoTool) addon() string { return "argocd" }
+func (*argoTool) ns() string    { return argoNS }
+func (*argoTool) title() string { return "Argo CD" }
+
+func (*argoTool) access(token string) (ns string, data, labels map[string]string) {
+	return argoNS, map[string]string{"type": "git", "url": RepoURL, "username": reader, "password": token, "forceHttpBasicAuth": "true"},
+		map[string]string{"argocd.argoproj.io/secret-type": "repository"}
 }
 
-func (e *engine) ourApps(ctx context.Context) (map[string]unstructured.Unstructured, error) {
-	list, err := e.dyn.Resource(appsGVR).Namespace(argoNS).List(ctx, metav1.ListOptions{LabelSelector: managedBy + "=" + ours})
-	if apierrors.IsNotFound(err) { // Argo CD is not installed
-		return nil, nil
+// files: a chart of our own that needs the real one, so that the version stands
+// in Git too.
+func (*argoTool) files(it Item) (map[string]string, error) {
+	if it.chart == nil {
+		return it.objects, nil
 	}
+	c := it.chart
+	meta, err := yaml.Marshal(map[string]any{
+		"apiVersion": "v2", "name": it.Addon, "version": "1.0.0", "description": "Written by proxkube. The version of the chart stands below.",
+		"annotations":  map[string]any{stampNote: c.stamp},
+		"dependencies": []any{map[string]any{"name": c.chart, "version": c.version, "repository": c.source}},
+	})
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]unstructured.Unstructured{}
-	for _, o := range list.Items {
-		if name := o.GetName(); len(name) > len("proxkube-") {
-			out[name[len("proxkube-"):]] = o
+	body, err := yaml.Marshal(map[string]any{c.chart: c.values})
+	return map[string]string{"Chart.yaml": string(meta), "values.yaml": string(body)}, err
+}
+
+func (t *argoTool) prepare(ctx context.Context, items []Item) error {
+	for _, p := range projects(items) {
+		if err := t.e.upsert(ctx, projectsGVR, p); err != nil {
+			return err
 		}
 	}
-	return out, nil
+	return nil
+}
+
+func (t *argoTool) put(ctx context.Context, it Item, paused bool) error {
+	app := application(it, leaveAlone(t.e.d.Ignore(it.Addon)))
+	if paused {
+		unstructured.RemoveNestedField(app.Object, "spec", "syncPolicy", "automated")
+	}
+	return t.e.upsert(ctx, appsGVR, app)
+}
+
+func (t *argoTool) list(ctx context.Context) (map[string]AppState, error) {
+	apps, err := t.e.ourObjects(ctx, appsGVR, argoNS)
+	out := map[string]AppState{}
+	for name, app := range apps {
+		out[name] = argoState(name, app)
+	}
+	return out, err
+}
+
+func argoState(name string, app unstructured.Unstructured) AppState {
+	s := AppState{Addon: name, Group: groupOf(app), Auto: isAuto(app), MayFollow: MayFollow(name),
+		Sync: text(app.Object, "status", "sync", "status"), Health: text(app.Object, "status", "health", "status")}
+	conds, _, _ := unstructured.NestedSlice(app.Object, "status", "conditions")
+	for _, c := range conds {
+		if m, ok := c.(map[string]any); ok && strings.HasSuffix(fmt.Sprint(m["type"]), "Error") {
+			s.Message = fmt.Sprint(m["message"])
+		}
+	}
+	if s.Message == "" && s.Group == Apps {
+		if p := text(app.Object, "status", "operationState", "phase"); p == "Failed" || p == "Error" {
+			s.Message = text(app.Object, "status", "operationState", "message")
+		}
+	}
+	res, _, _ := unstructured.NestedSlice(app.Object, "status", "resources")
+	for _, r := range res {
+		if m, ok := r.(map[string]any); ok && m["status"] == "OutOfSync" {
+			s.Differs = append(s.Differs, fmt.Sprint(m["kind"], "/", m["name"]))
+		}
+	}
+	return s
+}
+
+func (t *argoTool) pause(ctx context.Context, name string, on bool) error {
+	var auto any = automated()
+	if on {
+		auto = nil // null removes a field in a merge patch
+	}
+	return t.e.patch(ctx, appsGVR, argoNS, name, map[string]any{"spec": map[string]any{"syncPolicy": map[string]any{"automated": auto}}})
+}
+
+// look makes Argo CD compare at once instead of within three minutes.
+func (t *argoTool) look(ctx context.Context, name string) error {
+	return t.e.patch(ctx, appsGVR, argoNS, name, map[string]any{"metadata": map[string]any{"annotations": map[string]any{"argocd.argoproj.io/refresh": "hard"}}})
+}
+
+func (t *argoTool) drop(ctx context.Context, name string) error {
+	// a finalizer would delete the app itself
+	if err := t.e.patch(ctx, appsGVR, argoNS, name, map[string]any{"metadata": map[string]any{"finalizers": nil}}); err != nil {
+		return err
+	}
+	return t.e.remove(ctx, appsGVR, argoNS, objName(name))
+}
+
+func (t *argoTool) end(ctx context.Context) error {
+	return errors.Join(t.e.remove(ctx, projectsGVR, argoNS, projApps), t.e.remove(ctx, projectsGVR, argoNS, projBase))
 }
 
 func groupOf(app unstructured.Unstructured) Group {
@@ -153,28 +230,12 @@ func isAuto(app unstructured.Unstructured) bool {
 	return on
 }
 
-func (e *engine) patchApp(ctx context.Context, addon string, patch map[string]any) error {
+// patch changes an object of an add-on.
+func (e *engine) patch(ctx context.Context, gvr schema.GroupVersionResource, ns, name string, patch map[string]any) error {
 	b, err := json.Marshal(patch)
 	if err != nil {
 		return err
 	}
-	_, err = e.dyn.Resource(appsGVR).Namespace(argoNS).Patch(ctx, appName(addon), types.MergePatchType, b, metav1.PatchOptions{})
+	_, err = e.dyn.Resource(gvr).Namespace(ns).Patch(ctx, objName(name), types.MergePatchType, b, metav1.PatchOptions{})
 	return err
-}
-
-// setAuto pauses an app or lets it follow Git again.
-func (e *engine) setAuto(ctx context.Context, addon string, on bool) error {
-	var auto, note any = nil, "true" // null removes a field in a merge patch
-	if on {
-		auto, note = automated(), nil
-	}
-	return e.patchApp(ctx, addon, map[string]any{
-		"metadata": map[string]any{"annotations": map[string]any{pausedNote: note}},
-		"spec":     map[string]any{"syncPolicy": map[string]any{"automated": auto}},
-	})
-}
-
-// look makes Argo CD compare at once instead of within three minutes.
-func (e *engine) look(ctx context.Context, addon string) error {
-	return e.patchApp(ctx, addon, map[string]any{"metadata": map[string]any{"annotations": map[string]any{"argocd.argoproj.io/refresh": "hard"}}})
 }

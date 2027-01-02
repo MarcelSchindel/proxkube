@@ -49,11 +49,15 @@ func TestKnownPasswords(t *testing.T) {
 	}
 }
 
-func TestChartFiles(t *testing.T) {
+func TestChart(t *testing.T) {
 	repos := map[string]string{"prometheus-community": "https://charts.example"}
 	d := &addon.Def{Name: "monitoring", HelmChart: "prometheus-community/kube-prometheus-stack"}
 	config := map[string]any{"grafana": map[string]any{"adminPassword": "geheim-geheim", "replicas": 1}}
-	files, refs, err := chartFiles(d, HelmReleaseInfo{Chart: "kube-prometheus-stack", Version: "90.1.0", Config: config}, repos)
+	c, refs, err := chartOf(d, HelmReleaseInfo{Chart: "kube-prometheus-stack", Version: "90.1.0", Config: config, Stamp: "3-99"}, repos)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := (&argoTool{}).files(Item{Addon: "monitoring", chart: c})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +73,7 @@ func TestChartFiles(t *testing.T) {
 	if config["grafana"].(map[string]any)["adminPassword"] == nil {
 		t.Error("the values of Helm were changed")
 	}
-	_, _, err = chartFiles(&addon.Def{Name: "x", HelmChart: "prometheus-community/x"}, HelmReleaseInfo{Version: "1", Config: map[string]any{"db": map[string]any{"password": "p"}}}, repos)
+	_, _, err = chartOf(&addon.Def{Name: "x", HelmChart: "prometheus-community/x"}, HelmReleaseInfo{Version: "1", Config: map[string]any{"db": map[string]any{"password": "p"}}}, repos)
 	if err == nil || !strings.Contains(err.Error(), "db.password") {
 		t.Errorf("a chart with a password was taken in: %v", err)
 	}
@@ -84,12 +88,16 @@ func TestAppliedFile(t *testing.T) {
 			lastApplied: `{"kind":"Deployment","metadata":{"annotations":{},"name":"a"},"spec":{"replicas":1,"template":{"spec":{"containers":[{"name":"a","image":"a:1"}]}}}}`}},
 		"spec": map[string]any{"replicas": int64(1), "paused": false, "template": map[string]any{"spec": map[string]any{"containers": []any{map[string]any{"name": "a", "image": "a:2", "imagePullPolicy": "Always"}}}}},
 	}}
-	got, err := appliedFile(o)
+	got, err := appliedFile(o, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := "kind: Deployment\nmetadata:\n  name: a\nspec:\n  replicas: 1\n  template:\n    spec:\n      containers:\n      - image: a:2\n        name: a\n"; got != want {
 		t.Errorf("%s", got)
+	}
+	o.SetAnnotations(nil) // as Argo CD leaves it
+	if again, err := appliedFile(o, got); err != nil || again != got {
+		t.Errorf("%v %s", err, again)
 	}
 }
 
@@ -161,5 +169,62 @@ func TestCall(t *testing.T) {
 	var v struct{ N int }
 	if err := r.call(t.Context(), "GET", "/x", nil, &v); err != nil || v.N != 2 {
 		t.Error(err, v)
+	}
+}
+
+// What one tool has written down, the other one can take over.
+func TestBothToolsReadEachOther(t *testing.T) {
+	c := &chartState{chart: "homepage", version: "2.1.0", source: "https://charts.example", stamp: "3-99", values: map[string]any{"title": "Zuhause", "replicas": int64(1)}}
+	it := Item{Addon: "homepage", Namespace: "homepage", Release: "homepage", chart: c}
+	e := &engine{d: Deps{Ignore: func(string) []Ignored { return []Ignored{{Kind: "ConfigMap", Path: "/data/services.yaml"}} }}}
+	for _, tl := range []tool{&argoTool{e}, &fluxTool{e}} {
+		files, err := tl.files(it)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := readChart(files)
+		if !ok || got.chart != c.chart || got.version != c.version || got.source != c.source || got.stamp != c.stamp || !equal(got.values, c.values) {
+			t.Errorf("%s: %+v", tl.title(), got)
+		}
+		if tl.addon() == "flux" && !strings.Contains(files[releaseFile], "/data/services.yaml") {
+			t.Error(files[releaseFile])
+		}
+	}
+}
+
+func TestFluxLeavesReplicasAlone(t *testing.T) {
+	in := "kind: Deployment\nspec:\n  paused: false\n  replicas: 1\n"
+	rules := []Ignored{{Group: "apps", Kind: "Deployment", Path: "/spec/replicas"}}
+	if got, err := without(in, rules); err != nil || got != "kind: Deployment\nspec:\n  paused: false\n" {
+		t.Error(got, err)
+	}
+	in = "kind: Service # a comment\n"
+	if got, _ := without(in, rules); got != in {
+		t.Error(got)
+	}
+}
+
+func TestFluxState(t *testing.T) {
+	app := func(rev, ready string, paused bool) unstructured.Unstructured {
+		k := kustomization(Item{Addon: "homepage"}, paused)
+		if k.Object["spec"].(map[string]any)["prune"] != false {
+			t.Error("Flux would delete something")
+		}
+		k.Object["status"] = map[string]any{"lastAppliedRevision": rev, "conditions": []any{map[string]any{"type": "Ready", "status": ready, "message": "why"}}}
+		return *k
+	}
+	for _, c := range []struct {
+		rev, ready string
+		paused     bool
+		want       AppState
+	}{
+		{"b", "True", false, AppState{Sync: "Synced", Health: "Healthy", Auto: true}},
+		{"a", "Unknown", false, AppState{Sync: "OutOfSync", Health: "Progressing", Auto: true}},
+		{"", "False", true, AppState{Sync: "Unknown", Health: "Degraded", Message: "why"}},
+	} {
+		c.want.Addon, c.want.Group, c.want.MayFollow = "homepage", Apps, true
+		if got := fluxState("homepage", app(c.rev, c.ready, c.paused), "b"); fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Errorf("got %+v, want %+v", got, c.want)
+		}
 	}
 }

@@ -348,7 +348,7 @@ var openVolumes = browse("Volumes", "Looking for volumes …", func(cfg runtimeC
 
 // ── Git ───────────────────────────────────────────────────────────────────────
 
-var openGitops = browse("Apps from Git", "Asking Argo CD …", func(cfg runtimeConfig, _ string) (browserData, error) {
+var openGitops = browse("Apps from Git", "Comparing with Git …", func(cfg runtimeConfig, _ string) (browserData, error) {
 	ctx, cancel := gitopsContext()
 	defer cancel()
 	st, err := gitopspkg.GetStatus(ctx, cfg, buildGitopsDeps())
@@ -363,7 +363,7 @@ var openGitops = browse("Apps from Git", "Asking Argo CD …", func(cfg runtimeC
 	d.actions = []rowAction{{key: "a", label: "compare all now", do: func() tea.Cmd {
 		return openJob(jobSpec{title: "Compare all with Git", args: []string{"gitops", "sync", "--all"}})
 	}}, {key: "x", label: "switch off", do: func() tea.Cmd {
-		return openJob(jobSpec{title: "Switch GitOps off", args: []string{"gitops", "off"}, ask: "Argo CD is disconnected. All apps keep running as they are, and the repository stays in Gitea."})
+		return openJob(jobSpec{title: "Switch GitOps off", args: []string{"gitops", "off"}, ask: "All apps keep running as they are, and the repository stays in Gitea."})
 	}}}
 	for _, g := range []gitopspkg.Group{gitopspkg.Apps, gitopspkg.Base} {
 		for _, a := range st.Apps {
@@ -430,7 +430,7 @@ func gitHistory(name string) openFunc {
 			row := browserRow{cells: []string{when, h.Message, h.Who}}
 			if i > 0 {
 				row.actions = []rowAction{{label: "go back to this", do: func() tea.Cmd {
-					return openJob(jobSpec{title: "Go back to " + when, args: []string{"gitops", "rollback", name, "--id", h.Rev}, ask: name + " gets the files of " + when + " again, as a new change in Git. Argo CD applies it."})
+					return openJob(jobSpec{title: "Go back to " + when, args: []string{"gitops", "rollback", name, "--id", h.Rev}, ask: name + " gets the files of " + when + " again, as a new change in Git."})
 				}}}
 			}
 			d.rows = append(d.rows, row)
@@ -440,21 +440,29 @@ func gitHistory(name string) openFunc {
 }
 
 // openGitSetup shows what would happen, before anything does.
-var openGitSetup = browse("Set up Git", "Looking at the add-ons …", func(cfg runtimeConfig, _ string) (browserData, error) {
-	ctx, cancel := gitopsContext()
-	defer cancel()
-	items, err := gitopspkg.Plan(ctx, cfg, buildGitopsDeps())
-	if err != nil {
-		return browserData{}, err
-	}
-	d := browserData{sub: "a preview, nothing was changed", empty: "No add-ons are installed.", columns: []ui.Column{{Title: "Add-on"}, {Title: "What happens"}},
-		notice: "No passwords get into Git, and Argo CD never deletes anything.",
-		actions: []rowAction{{key: "s", label: "set up", do: func() tea.Cmd {
-			return openJob(jobSpec{title: "Set up Git", args: []string{"gitops", "setup"}, ask: "The add-ons are written into a repository in Gitea. Argo CD keeps the apps in line with it and compares the rest. What runs stays as it is."})
-		}}}}
-	for _, it := range items {
-		what := map[gitopspkg.Group]string{gitopspkg.Apps: "follows Git by itself", gitopspkg.Base: "is compared only", gitopspkg.Outside: ui.C(ui.Dim, "stays outside")}[it.Group]
-		d.rows = append(d.rows, browserRow{cells: []string{ui.Raw(ui.White, it.Addon), what}, detail: it.Why})
-	}
-	return d, nil
-})
+func openGitSetup(cfg runtimeConfig, path string) (screen, tea.Cmd) { return gitSetup("")(cfg, path) }
+
+func gitSetup(with string) openFunc {
+	return browse("Set up Git", "Looking at the add-ons …", func(cfg runtimeConfig, _ string) (browserData, error) {
+		ctx, cancel := gitopsContext()
+		defer cancel()
+		p, err := gitopspkg.Plan(ctx, cfg, buildGitopsDeps(), with)
+		if err != nil {
+			return browserData{}, err
+		}
+		d := browserData{sub: "a preview, nothing was changed", empty: "No add-ons are installed.", columns: []ui.Column{{Title: "Add-on"}, {Title: "What happens"}},
+			notice: "No password gets into Git, and nothing is ever deleted.",
+			actions: []rowAction{{key: "s", label: "set up with " + gitopsTool(p.Tool), do: func() tea.Cmd {
+				return openJob(jobSpec{title: "Set up Git", args: []string{"gitops", "setup", "--with", p.Tool}, ask: "The add-ons are written into a repository in Gitea. Apps then follow it, the rest is compared. Apps can restart briefly once."})
+			}}}}
+		if len(p.Tools) > 1 && !p.On {
+			other := map[string]string{"argocd": "flux", "flux": "argocd"}[p.Tool]
+			d.actions = append(d.actions, rowAction{key: "o", label: "use " + gitopsTool(other), do: func() tea.Cmd { return open("gitops-setup", gitSetup(other)) }})
+		}
+		for _, it := range p.Items {
+			what := map[gitopspkg.Group]string{gitopspkg.Apps: "follows Git by itself", gitopspkg.Base: "is compared only", gitopspkg.Outside: ui.C(ui.Dim, "stays outside")}[it.Group]
+			d.rows = append(d.rows, browserRow{cells: []string{ui.Raw(ui.White, it.Addon), what}, detail: it.Why})
+		}
+		return d, nil
+	})
+}

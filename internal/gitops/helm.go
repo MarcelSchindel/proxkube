@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -19,6 +20,8 @@ import (
 
 // HelmReleaseInfo holds the decoded state of a Helm release secret.
 type HelmReleaseInfo struct {
+	// Stamp changes with everything Helm does to the release.
+	Stamp   string
 	Release string
 	NS      string
 	Chart   string
@@ -62,6 +65,7 @@ func LoadLatestHelmReleaseInfo(ctx context.Context, client kubernetes.Interface)
 			}
 			info.Release = rel
 			info.NS = ns.Name
+			info.Stamp = fmt.Sprintf("%d-%d", item.rev, item.sec.CreationTimestamp.Unix())
 			out[rel+"|"+ns.Name] = info
 		}
 	}

@@ -12,6 +12,10 @@ import (
 // cannot be imported directly (to avoid import cycles). Wire with
 // buildLifecycleDeps() in cmd/proxkube.
 type Deps struct {
+	// OutOfGit takes an add-on out of GitOps before it is removed. It refuses for
+	// one that GitOps itself needs.
+	OutOfGit func(cfg core.Config, addonName string) error
+
 	// AddonPreInstall runs pre-install hooks before the Helm chart is deployed.
 	AddonPreInstall func(cfg core.Config, addonName string) error
 

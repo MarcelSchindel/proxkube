@@ -146,8 +146,8 @@ func traefikApplyGatewayAPI(cfg core.Config) error {
 const fluxURL = "https://github.com/fluxcd/flux2/releases/download/v2.10.2/install.yaml"
 
 // FluxInstall applies the manifest of the Flux release and waits until its
-// controllers run. Which repository they follow is set up with the flux
-// program: flux bootstrap.
+// controllers run. Which repository they follow is set up with
+// proxkube gitops setup.
 func FluxInstall(cfg core.Config) error {
 	fmt.Println("  flux: applying the release v2.10.2…")
 	if out, err := kubectlRun(cfg, "apply", "--server-side", "--force-conflicts", "-f", fluxURL); err != nil {
@@ -156,7 +156,7 @@ func FluxInstall(cfg core.Config) error {
 	if out, err := kubectlRun(cfg, "wait", "-n", "flux-system", "--for=condition=Available", "deployment", "--all", "--timeout=5m"); err != nil {
 		return fmt.Errorf("flux: the controllers do not start: %w: %s", err, strings.TrimSpace(out))
 	}
-	fmt.Println("  flux: ✓ ready. Connect it with a repository: flux bootstrap --help")
+	fmt.Println("  flux: ✓ ready. Let your apps follow Git: proxkube gitops setup --with flux")
 	return nil
 }
 

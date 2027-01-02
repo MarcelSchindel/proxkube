@@ -17,9 +17,9 @@ import (
 )
 
 const gitopsUsage = `usage: proxkube gitops status [--json]
-  proxkube gitops plan [--json]               what "setup" would do, changes nothing
-  proxkube gitops setup                       writes the add-ons into Git and connects Argo CD
-  proxkube gitops off                         disconnects Argo CD, all apps keep running
+  proxkube gitops plan [--with argocd|flux] [--json]   what "setup" would do, changes nothing
+  proxkube gitops setup [--with argocd|flux]  writes the add-ons into Git and connects Argo CD or Flux
+  proxkube gitops off                         disconnects it, all apps keep running
   proxkube gitops sync <addon> | --all        compare with Git now instead of within three minutes
   proxkube gitops follow <addon> on|off       follow Git by itself, or be compared only
   proxkube gitops auto <addon> on|off         off: changes in Git wait
@@ -45,9 +45,9 @@ func runGitopsCLI(cfg runtimeConfig, _ string, args []string) error {
 	case "status", "":
 		return gitopsStatus(ctx, cfg, hasFlag(args, "--json"))
 	case "plan":
-		return gitopsPlan(ctx, cfg, hasFlag(args, "--json"))
+		return gitopsPlan(ctx, cfg, flagString(args, "--with"), hasFlag(args, "--json"))
 	case "setup":
-		return gitopspkg.Setup(ctx, cfg, d)
+		return gitopspkg.Setup(ctx, cfg, d, flagString(args, "--with"))
 	case "off":
 		return gitopspkg.Off(ctx, cfg, d)
 	case "sync", "follow", "auto", "history", "rollback", "values":
@@ -70,7 +70,7 @@ func gitopsOne(ctx context.Context, cfg runtimeConfig, sub string, args []string
 		if err := gitopspkg.Look(ctx, cfg, d, name); err != nil {
 			return err
 		}
-		fmt.Println("✓ Argo CD compares now")
+		fmt.Println("✓ it is compared now")
 		return nil
 	case "history":
 		return gitopsHistory(ctx, cfg, name, hasFlag(args, "--json"))
@@ -82,7 +82,7 @@ func gitopsOne(ctx context.Context, cfg runtimeConfig, sub string, args []string
 		if err := gitopspkg.Back(ctx, cfg, d, name, rev); err != nil {
 			return err
 		}
-		fmt.Printf("✓ %s has its earlier state in Git again, Argo CD applies it\n", name)
+		fmt.Printf("✓ %s has its earlier state in Git again, it is applied now\n", name)
 		return nil
 	case "values":
 		return gitopsValues(ctx, cfg, name, args)
@@ -128,6 +128,7 @@ func gitopsStatus(ctx context.Context, cfg runtimeConfig, asJSON bool) error {
 		fmt.Println("GitOps is off. What it would do: proxkube gitops plan")
 		return nil
 	}
+	fmt.Println("GitOps with " + gitopsTool(st.Tool))
 	for _, g := range []struct {
 		group gitopspkg.Group
 		title string
@@ -154,6 +155,13 @@ func gitopsStatus(ctx context.Context, cfg runtimeConfig, asJSON bool) error {
 	return nil
 }
 
+func gitopsTool(name string) string {
+	if name == "flux" {
+		return "Flux"
+	}
+	return "Argo CD"
+}
+
 func printOutside(list []gitopspkg.Item) {
 	if len(list) == 0 {
 		return
@@ -164,24 +172,24 @@ func printOutside(list []gitopspkg.Item) {
 	}
 }
 
-func gitopsPlan(ctx context.Context, cfg runtimeConfig, asJSON bool) error {
-	items, err := gitopspkg.Plan(ctx, cfg, buildGitopsDeps())
+func gitopsPlan(ctx context.Context, cfg runtimeConfig, with string, asJSON bool) error {
+	p, err := gitopspkg.Plan(ctx, cfg, buildGitopsDeps(), with)
 	if err != nil {
 		return err
 	}
 	if asJSON {
-		return printJSON(items)
+		return printJSON(p)
 	}
 	var out []gitopspkg.Item
 	for _, g := range []gitopspkg.Group{gitopspkg.Apps, gitopspkg.Base} {
 		fmt.Println(map[gitopspkg.Group]string{gitopspkg.Apps: "Would follow Git", gitopspkg.Base: "Would be compared only"}[g])
-		for _, it := range items {
+		for _, it := range p.Items {
 			if it.Group == g {
 				fmt.Printf("  %-18s %d files\n", it.Addon, it.Changes)
 			}
 		}
 	}
-	for _, it := range items {
+	for _, it := range p.Items {
 		if it.Group == gitopspkg.Outside {
 			out = append(out, it)
 		}
@@ -222,7 +230,7 @@ func gitopsValues(ctx context.Context, cfg runtimeConfig, name string, args []st
 		if err := gitopspkg.Save(ctx, cfg, d, name, file, string(b), sha); err != nil {
 			return err
 		}
-		fmt.Printf("✓ %s of %s saved in Git, Argo CD applies it\n", file, name)
+		fmt.Printf("✓ %s of %s saved in Git, it is applied now\n", file, name)
 		return nil
 	}
 	content, sha, files, err := gitopspkg.File(ctx, cfg, d, name, file)
@@ -239,7 +247,7 @@ func gitopsValues(ctx context.Context, cfg runtimeConfig, name string, args []st
 	return nil
 }
 
-// inGit changes an add-on while Argo CD waits, then the new state is in Git.
+// inGit changes an add-on while GitOps waits, then the new state is in Git.
 func inGit(cfg runtimeConfig, name string, do func(values string) error) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
@@ -253,22 +261,22 @@ func outOfGit(cfg runtimeConfig, name string) error {
 }
 
 // ignoreInGit are differences between Git and the cluster that are wanted.
-func ignoreInGit(name string) []any {
-	var out []any
+func ignoreInGit(name string) []gitopspkg.Ignored {
+	var out []gitopspkg.Ignored
 	diff := func(group, kind, path string) {
-		out = append(out, map[string]any{"group": group, "kind": kind, "jqPathExpressions": []any{path}})
+		out = append(out, gitopspkg.Ignored{Group: group, Kind: kind, Path: path})
 	}
 	if slices.Contains(addonsWithData, name) {
-		// the backup stops an app for a moment; Argo CD would start it again and
+		// the backup stops an app for a moment; GitOps would start it again and
 		// the backup would fail
-		diff("apps", "Deployment", ".spec.replicas")
-		diff("apps", "StatefulSet", ".spec.replicas")
+		diff("apps", "Deployment", "/spec/replicas")
+		diff("apps", "StatefulSet", "/spec/replicas")
 	}
 	switch name {
 	case "homepage": // proxkube keeps the tiles up to date
-		diff("", "ConfigMap", `.data["services.yaml"]`)
+		diff("", "ConfigMap", "/data/services.yaml")
 	case "harbor": // the chart makes new checksums every time
-		diff("apps", "Deployment", ".spec.template.metadata.annotations")
+		diff("apps", "Deployment", "/spec/template/metadata/annotations")
 	}
 	return out
 }

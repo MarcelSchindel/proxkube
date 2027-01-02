@@ -384,7 +384,7 @@ namespace ProxkubeDesktop
                 new("Hetzner", "Seite · laufende Kosten · automatisch kündigen · Bestellungen", "\uE753", () => Navigate("hetzner")),
                 new("Hetzner-Server einrichten oder mieten", "Einrichtung · vorhandener Server oder Angebot aus der Serverbörse", "\uE753", () => Navigate("setup-hetzner")),
                 new("Hochverfügbaren Cluster einrichten", "Einrichtung · über mehrere Proxmox-Hosts", "\uE8F1", () => Navigate("ha")),
-                new("GitOps", "Seite · Gitea + ArgoCD", "", () => Navigate("gitops")),
+                new("GitOps", "Seite · Argo CD oder Flux", "", () => Navigate("gitops")),
                 new("Sicherung", "Seite · Zeitpläne, Sicherungen, Snapshots, Wartungsfenster, Vault", "\uE81C", () => Navigate("backup")),
                 new("Logs", "Seite · Add-on-Logs live", "", () => Navigate("logs")),
                 new("Konfiguration", "Seite · Cluster-.env bearbeiten", "", () => Navigate("config")),

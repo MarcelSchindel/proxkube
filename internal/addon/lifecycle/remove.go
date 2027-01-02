@@ -51,6 +51,9 @@ func RunAddonRemove(deps *Deps, cfg core.Config, addonName string, hasAddon bool
 }
 
 func execAddonRemove(deps *Deps, cfg core.Config, addonName string) error {
+	if err := deps.OutOfGit(cfg, addonName); err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 

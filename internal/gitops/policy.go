@@ -1,12 +1,12 @@
 // Package gitops keeps what runs in the cluster in a Git repository. Gitea holds
-// the files, Argo CD compares them with the cluster.
+// the files, Argo CD or Flux compares them with the cluster.
 //
 // Three rules shape it:
 //   - No password ever gets into Git. An add-on whose chart wants one in its
 //     values stays outside.
 //   - Only apps follow Git by themselves. What the cluster stands on is compared,
-//     and Argo CD cannot change it, not even by hand.
-//   - Argo CD deletes nothing: no volume, no namespace, nothing that is missing
+//     and neither tool can change it, not even by hand.
+//   - Nothing is ever deleted: no volume, no namespace, nothing that is missing
 //     in Git.
 package gitops
 

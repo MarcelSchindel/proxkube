@@ -89,7 +89,7 @@ func (m gitValuesUIModel) update(msg tea.Msg) (gitValuesUIModel, tea.Cmd) {
 		if msg.err != nil {
 			return m.fail(msg.err)
 		}
-		m.what, m.done = "", "Saved in Git. Argo CD applies it within some minutes."
+		m.what, m.done = "", "Saved in Git. It is applied within some minutes."
 	case tea.KeyPressMsg:
 		if isBack(msg.String()) || msg.String() == "enter" && m.what == "" {
 			m.backToMenu = true

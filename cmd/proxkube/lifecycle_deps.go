@@ -11,6 +11,7 @@ import (
 
 func buildLifecycleDeps() *lc.Deps {
 	return &lc.Deps{
+		OutOfGit:               outOfGit,
 		AddonPreInstall:        addonPreInstall,
 		AddonPostInstall:       addonPostInstall,
 		ApplyPodSecurityLabels: applyPodSecurityLabels,

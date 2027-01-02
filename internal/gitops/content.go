@@ -1,11 +1,13 @@
 package gitops
 
 // content.go – what stands in Git for an add-on: its chart with version and
-// values, or the objects proxkube has applied.
+// values, or the objects proxkube has applied. How it is written down is up to
+// the tool.
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -30,7 +32,10 @@ type Item struct {
 	Release   string            `json:"-"`
 	Namespace string            `json:"-"`
 	Changes   int               `json:"changes"` // files that differ from Git
+	chart     *chartState       // an add-on with a chart
+	objects   map[string]string // or one without
 	refs      []secretRef
+	same      bool // Git says the same as the cluster, or is ahead of it
 }
 
 // secretRef is a password that leaves the values: it goes into a Secret, and
@@ -60,12 +65,11 @@ func takeOut(name string, v map[string]any) []secretRef {
 	return []secretRef{{namespace: "monitoring", secret: "grafana-admin", data: map[string]string{"admin-user": user, "admin-password": pw}}}
 }
 
-// chartFiles are the files of an add-on with a chart: a chart of our own that
-// needs the real one, so that the version stands in Git too.
-func chartFiles(d *addon.Def, info HelmReleaseInfo, repos map[string]string) (map[string]string, []secretRef, error) {
+// chartOf is an add-on with a chart as Helm has installed it, without passwords.
+func chartOf(d *addon.Def, info HelmReleaseInfo, repos map[string]string) (*chartState, []secretRef, error) {
 	chart, source := chartSource(d.HelmChart, repos)
 	if source == "" || info.Version == "" {
-		return nil, nil, fmt.Errorf("its chart has no known address")
+		return nil, nil, errors.New("has a chart without a known address")
 	}
 	if info.Chart != "" {
 		chart = info.Chart
@@ -73,20 +77,9 @@ func chartFiles(d *addon.Def, info HelmReleaseInfo, repos map[string]string) (ma
 	vals := deepCopy(info.Config)
 	refs := takeOut(d.Name, vals)
 	if bad := findSecrets(vals); len(bad) > 0 {
-		return nil, nil, fmt.Errorf("its chart wants passwords in the values (%s)", short(bad))
+		return nil, nil, fmt.Errorf("wants passwords in the values of its chart (%s)", short(bad))
 	}
-	meta, err := yaml.Marshal(map[string]any{
-		"apiVersion": "v2", "name": d.Name, "version": "1.0.0", "description": "Written by proxkube. The version of the chart stands below.",
-		"dependencies": []any{map[string]any{"name": chart, "version": info.Version, "repository": source}},
-	})
-	if err != nil {
-		return nil, nil, err
-	}
-	body, err := yaml.Marshal(map[string]any{chart: vals})
-	if err != nil {
-		return nil, nil, err
-	}
-	return map[string]string{"Chart.yaml": string(meta), "values.yaml": string(body)}, refs, nil
+	return &chartState{chart: chart, version: info.Version, source: source, stamp: info.Stamp, values: vals}, refs, nil
 }
 
 func short(list []string) string {
@@ -123,17 +116,18 @@ func deepCopy(m map[string]any) map[string]any {
 
 const lastApplied = "kubectl.kubernetes.io/last-applied-configuration"
 
-// applied are the kinds proxkube applies. Not among them: Secret, Namespace and
-// the network rules, they are none of Argo CD's business.
+// applied are the kinds that get into Git. Not among them: volumes, because they
+// are data, and Secret, Namespace and the network rules, which proxkube keeps.
 var applied = []schema.GroupVersionResource{
-	{Version: "v1", Resource: "persistentvolumeclaims"}, {Version: "v1", Resource: "services"}, {Version: "v1", Resource: "configmaps"},
+	{Version: "v1", Resource: "services"}, {Version: "v1", Resource: "configmaps"},
 	{Group: "apps", Version: "v1", Resource: "deployments"}, {Group: "apps", Version: "v1", Resource: "statefulsets"}, {Group: "apps", Version: "v1", Resource: "daemonsets"},
 	{Group: "batch", Version: "v1", Resource: "cronjobs"}, {Group: "networking.k8s.io", Version: "v1", Resource: "ingresses"},
 }
 
 // appliedFiles are the objects in a namespace as proxkube applied them, with
-// the values they have now.
-func appliedFiles(ctx context.Context, dc dynamic.Interface, d *addon.Def) (map[string]string, error) {
+// the values they have now. git are the files from before: Argo CD takes the
+// note of kubectl away from what it applies.
+func appliedFiles(ctx context.Context, dc dynamic.Interface, d *addon.Def, git map[string]string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, gvr := range applied {
 		list, err := dc.Resource(gvr).Namespace(d.Namespace).List(ctx, metav1.ListOptions{})
@@ -144,28 +138,32 @@ func appliedFiles(ctx context.Context, dc dynamic.Interface, d *addon.Def) (map[
 			if d.Namespace == "kube-system" && o.GetName() != d.Name { // shared with others
 				continue
 			}
-			text, err := appliedFile(o)
+			name := strings.ToLower(o.GetKind()) + "-" + o.GetName() + ".yaml"
+			text, err := appliedFile(o, git[name])
 			if err != nil {
 				return nil, err
 			}
 			if text != "" {
-				out[strings.ToLower(o.GetKind())+"-"+o.GetName()+".yaml"] = text
+				out[name] = text
 			}
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("proxkube has nothing to compare for it")
+		return nil, fmt.Errorf("has nothing to compare")
 	}
 	return out, nil
 }
 
-func appliedFile(o unstructured.Unstructured) (string, error) {
+func appliedFile(o unstructured.Unstructured, git string) (string, error) {
 	note := o.GetAnnotations()[lastApplied]
+	if note == "" {
+		note = git
+	}
 	if note == "" {
 		return "", nil
 	}
 	was := map[string]any{}
-	if err := json.Unmarshal([]byte(note), &was); err != nil {
+	if err := yaml.Unmarshal([]byte(note), &was); err != nil {
 		return "", err
 	}
 	now, _ := overlay(was, o.Object).(map[string]any)
@@ -262,6 +260,15 @@ func (e *engine) collect(ctx context.Context) ([]Item, error) {
 		return nil, err
 	}
 	var out []Item
+	if e.apps, err = e.tool.list(ctx); err != nil {
+		return nil, err
+	}
+	e.have = map[string]string{}
+	if e.git.token != "" {
+		if e.have, err = e.git.tree(ctx, branch); err != nil && !errors.Is(err, errNotFound) {
+			return nil, err
+		}
+	}
 	for _, r := range rows {
 		if r.Status != "installed" {
 			continue
@@ -278,24 +285,90 @@ func (e *engine) item(ctx context.Context, name string, helm map[string]HelmRele
 		return outside(name, why)
 	}
 	it := Item{Addon: name, Group: startGroup(name), Namespace: d.Namespace}
-	var err error
-	if d.HelmRelease != "" {
-		it.Release, it.Namespace = d.HelmRelease, d.HelmNamespace
-		info, ok := helm[d.HelmRelease+"|"+d.HelmNamespace]
-		if !ok {
-			return outside(name, "was not installed with its chart")
-		}
-		it.Files, it.refs, err = chartFiles(d, info, e.d.HelmRepos)
-	} else {
-		it.Files, err = appliedFiles(ctx, e.dyn, d)
+	if a, ok := e.apps[name]; ok { // what the user has chosen before
+		it.Group = a.Group
 	}
+	git, err := e.filesInGit(ctx, name)
 	if err != nil {
+		return outside(name, err.Error())
+	}
+	if err := e.fill(ctx, &it, d, helm, git); err != nil {
 		return outside(name, err.Error())
 	}
 	for f, text := range it.Files {
 		if where := pw.in(text); where != "" {
-			return outside(name, fmt.Sprintf("a password would stand in %s (the one in %s)", f, where))
+			return outside(name, fmt.Sprintf("would have a password in %s (the one in %s)", f, where))
 		}
 	}
 	return it
+}
+
+// fill brings together what runs and what stands in Git.
+func (e *engine) fill(ctx context.Context, it *Item, d *addon.Def, helm map[string]HelmReleaseInfo, git map[string]string) (err error) {
+	if d.HelmRelease != "" {
+		it.Release, it.Namespace = d.HelmRelease, d.HelmNamespace
+		info, ok := helm[d.HelmRelease+"|"+d.HelmNamespace]
+		if !ok {
+			return errors.New("was not installed with its chart")
+		}
+		if it.chart, it.refs, err = chartOf(d, info, e.d.HelmRepos); err != nil {
+			return err
+		}
+		was, ok := readChart(git)
+		it.same = ok && was.version == it.chart.version && equal(was.values, it.chart.values)
+		if ok && !it.same && it.Group == Apps && was.stamp == info.Stamp {
+			it.same = true // what follows Git: Helm has done nothing since, so Git is ahead
+			it.chart.values, it.chart.version = was.values, was.version
+		}
+	} else if it.objects, err = appliedFiles(ctx, e.dyn, d, git); err != nil {
+		return err
+	}
+	if it.Files, err = e.tool.files(*it); err != nil {
+		return err
+	}
+	if it.chart == nil {
+		it.same = len(diff(blobs(it.Addon, git), it.Addon, it.Files)) == 0
+	}
+	if it.same && sameNames(git, it.Files) { // word for word, with the comments of the user
+		it.Files = git
+	}
+	return nil
+}
+
+// filesInGit are the files an add-on has in Git now.
+func (e *engine) filesInGit(ctx context.Context, name string) (map[string]string, error) {
+	out := map[string]string{}
+	for path := range e.have {
+		if f, ok := strings.CutPrefix(path, name+"/"); ok {
+			text, _, err := e.git.file(ctx, path, branch)
+			if err != nil {
+				return nil, err
+			}
+			out[f] = text
+		}
+	}
+	return out, nil
+}
+
+func blobs(dir string, files map[string]string) map[string]string {
+	out := map[string]string{}
+	for name, text := range files {
+		out[dir+"/"+name] = blobSHA(text)
+	}
+	return out
+}
+
+func equal(a, b map[string]any) bool {
+	x, err1 := json.Marshal(a)
+	y, err2 := json.Marshal(b)
+	return err1 == nil && err2 == nil && (len(a)+len(b) == 0 || string(x) == string(y))
+}
+
+func sameNames(a, b map[string]string) bool {
+	for name := range b {
+		if _, ok := a[name]; !ok {
+			return false
+		}
+	}
+	return len(a) == len(b)
 }

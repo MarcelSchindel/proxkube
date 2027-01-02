@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// The nightly backup stops an app for a moment. Argo CD must not undo that.
-func TestArgoLeavesTheBackupAlone(t *testing.T) {
+// The nightly backup stops an app for a moment. GitOps must not undo that.
+func TestGitopsLeavesTheBackupAlone(t *testing.T) {
 	for _, a := range addonsWithData {
-		if n := strings.Count(fmt.Sprint(ignoreInGit(a)), ".spec.replicas"); n != 2 {
+		if n := strings.Count(fmt.Sprint(ignoreInGit(a)), "/spec/replicas"); n != 2 {
 			t.Errorf("%s: %d kinds of apps", a, n)
 		}
 	}
