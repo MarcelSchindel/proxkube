@@ -70,19 +70,21 @@ namespace ProxkubeDesktop.Core
             if (code != 0) throw new InvalidOperationException(Remote.FirstLine(json) ?? "kubectl get svc fehlgeschlagen");
             using var doc = JsonDocument.Parse(json.Substring(Math.Max(0, json.IndexOf('{'))));
             var services = new List<(string name, List<(string pname, int port)> ports)>();
+            var headless = new List<(string name, List<(string pname, int port)> ports)>();   // nur wenn es nichts anderes gibt, z. B. Gitea
             foreach (var item in doc.RootElement.GetProperty("items").EnumerateArray())
             {
                 var name = item.GetProperty("metadata").GetProperty("name").GetString() ?? "";
                 var spec = item.GetProperty("spec");
-                if (spec.TryGetProperty("clusterIP", out var cip) && cip.GetString() == "None") continue;   // headless
+                var target = spec.TryGetProperty("clusterIP", out var cip) && cip.GetString() == "None" ? headless : services;
                 var ports = new List<(string, int)>();
                 if (spec.TryGetProperty("ports", out var ps))
                     foreach (var p in ps.EnumerateArray())
                         ports.Add((p.TryGetProperty("name", out var pn) ? pn.GetString() ?? "" : "", p.GetProperty("port").GetInt32()));
-                if (ports.Count > 0) services.Add((name, ports));
+                if (ports.Count > 0) target.Add((name, ports));
             }
             var svc = services.Where(s => s.name == svcHint).Concat(
-                      services.Where(s => s.name.Contains(svcHint, StringComparison.OrdinalIgnoreCase)).OrderBy(s => s.name.Length)).FirstOrDefault();
+                      services.Where(s => s.name.Contains(svcHint, StringComparison.OrdinalIgnoreCase)).OrderBy(s => s.name.Length)).Concat(
+                      headless.Where(s => s.name == svcHint)).FirstOrDefault();
             if (svc.name == null && svcHint == "vault-ui") svc = services.FirstOrDefault(s => s.name == "vault");
             if (svc.name == null) throw new InvalidOperationException($"Kein passender Service in Namespace {ns} gefunden.");
 

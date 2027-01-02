@@ -448,7 +448,6 @@ func buildAddonArgoApp(addon, repoBase string, releaseMap map[string]HelmRelease
 				"selfHeal": false,
 			}
 			syncPolicy["syncOptions"] = []any{"CreateNamespace=true", "ServerSideApply=true", "RespectIgnoreDifferences=true"}
-			spec["ignoreDifferences"] = baseIgnoreDiffs
 		}
 		obj := map[string]any{
 			"apiVersion": "argoproj.io/v1alpha1",
@@ -494,13 +493,13 @@ func buildManifestAddonArgoApp(addon, repoBase string, deps *Deps) *unstructured
 				"namespace": ns,
 			},
 			"syncPolicy": buildManifestSyncPolicy(addon, deps),
-			"ignoreDifferences": []any{
+			"ignoreDifferences": deps.ArgoAppIgnoreDiffs(addon, []any{
 				map[string]any{
 					"group":             "",
 					"kind":              "Secret",
 					"jqPathExpressions": []any{".data"},
 				},
-			},
+			}),
 		},
 	}
 	return &unstructured.Unstructured{Object: obj}

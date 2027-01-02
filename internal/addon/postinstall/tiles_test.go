@@ -53,6 +53,9 @@ func TestForwardAuthScript(t *testing.T) {
 		if !strings.Contains(script, want) {
 			t.Errorf("hubble %v: no %s", hubble, want)
 		}
+		if !strings.Contains(script, `name="k8s-admins"`) {
+			t.Error("without the group the admin may only look at the apps")
+		}
 		py, err := exec.LookPath("python3")
 		if err != nil {
 			t.Skip("no python3")

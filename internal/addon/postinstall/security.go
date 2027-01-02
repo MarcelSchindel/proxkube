@@ -75,7 +75,10 @@ func AuthentikPostInstall(deps *Deps, cfg core.Config) error {
 		fmt.Printf("  authentik: warn: email scope fix: %v\n", err)
 	}
 
-	if envBool(cfg, "ADDON_LONGHORN", false) {
+	// what is in the cluster counts: not everything that was installed later is
+	// in the configuration
+	there := installedAddons(deps, cfg)
+	if there("longhorn") {
 		fmt.Println("  authentik: updating Longhorn Ingress to use ForwardAuth")
 		if err := LonghornPostInstall(deps, cfg); err != nil {
 			fmt.Printf("  authentik: warn: longhorn ingress update: %v\n", err)
@@ -84,29 +87,29 @@ func AuthentikPostInstall(deps *Deps, cfg core.Config) error {
 
 	// Wire Vault OIDC if Vault is already installed — handles the case where
 	// Authentik is installed after Vault.
-	if envBool(cfg, "ADDON_VAULT", false) {
+	if there("vault") {
 		if rootToken := vaultReadRootToken(cfg); rootToken != "" {
 			vaultConfigureOIDC(deps, cfg, rootToken)
 		}
 	}
 	// Same for Headlamp — handles Authentik-after-Headlamp install order.
-	if envBool(cfg, "ADDON_HEADLAMP", false) {
+	if there("headlamp") {
 		headlampConfigureOIDC(deps, cfg)
 	}
 	// Same for Grafana (monitoring) — handles Authentik-after-monitoring install.
-	if envBool(cfg, "ADDON_MONITORING", false) {
+	if there("monitoring") {
 		grafanaConfigureOIDC(deps, cfg)
 	}
 	// Same for ArgoCD — wired via callback (gitops package, can't import directly).
-	if envBool(cfg, "ADDON_ARGOCD", false) && deps.ConfigureArgocdOIDC != nil {
+	if there("argocd") && deps.ConfigureArgocdOIDC != nil {
 		deps.ConfigureArgocdOIDC(cfg)
 	}
 	// Same for Gitea — also wired via callback for the same reason.
-	if envBool(cfg, "ADDON_GITEA", false) && deps.ConfigureGiteaOIDC != nil {
+	if there("gitea") && deps.ConfigureGiteaOIDC != nil {
 		deps.ConfigureGiteaOIDC(cfg)
 	}
 	// Harbor — same package as we are, so call directly.
-	if envBool(cfg, "ADDON_HARBOR", false) {
+	if there("harbor") {
 		domain := clusterDomain(cfg)
 		if domain != "" {
 			harborFQDN := strings.TrimSpace(envString(cfg, "HARBOR_DOMAIN"))
@@ -246,6 +249,15 @@ from django.conf import settings
 from authentik.core.models import Token
 if Token.objects.filter(key=settings.SECRET_KEY).delete()[0]:
     print("  removed: admin token that was the same as the secret key")
+
+# who is in this group manages Grafana, Gitea, Argo CD and the others. Only filled
+# when it is new, so that nobody comes back who was taken out
+from authentik.core.models import Group, User
+group, created = Group.objects.get_or_create(name="k8s-admins")
+if created:
+    admins = list(User.objects.filter(username="akadmin"))
+    group.users.add(*admins)
+    print("  created: group k8s-admins with " + ", ".join(u.username for u in admins))
 
 flow = Flow.objects.filter(slug="default-provider-authorization-implicit-consent").first()
 if not flow:
@@ -523,6 +535,9 @@ func AuthentikCreateOIDCApp(cfg core.Config, appName string, redirectURIs []stri
 	// Authentik (≥2024.x) uses RedirectURI dataclass objects — handled via try/except.
 	uriLines := strings.Join(redirectURIs, "\\n")
 	displayName := strings.ToUpper(appName[:1]) + appName[1:]
+	if appName == "argocd" {
+		displayName = "Argo CD"
+	}
 
 	script := strings.Join([]string{
 		"import os, django, json",
@@ -551,6 +566,7 @@ func AuthentikCreateOIDCApp(cfg core.Config, appName string, redirectURIs []stri
 		"provider.save()",
 		"app, _ = Application.objects.get_or_create(slug='" + appName + "', defaults={'name': '" + displayName + "', 'provider': provider})",
 		"if not app.provider: app.provider = provider; app.save()",
+		"if app.name == 'Argocd': app.name = 'Argo CD'; app.save()", // versions before 1.6.68
 		"if not app.meta_icon: app.meta_icon = '" + appIcon(strings.Replace(appName, "argocd", "argo-cd", 1)) + "'; app.save()",
 		"print(json.dumps({'client_id': provider.client_id, 'client_secret': str(provider.client_secret)}))",
 	}, "\n")

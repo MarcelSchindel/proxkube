@@ -4,6 +4,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"k8s.io/client-go/kubernetes"
@@ -74,7 +75,19 @@ func detectExternalSecretsAPIVersion(client *kubernetes.Clientset) string {
 
 // argoAppIgnoreDiffs appends addon-specific ignoreDifferences entries.
 func argoAppIgnoreDiffs(addon string, base []any) []any {
+	if slices.Contains(addonsWithData, addon) {
+		// the backup stops an app for a moment; Argo CD would start it again and
+		// the backup would fail
+		base = append(append([]any{}, base...),
+			map[string]any{"group": "apps", "kind": "Deployment", "jqPathExpressions": []any{".spec.replicas"}},
+			map[string]any{"group": "apps", "kind": "StatefulSet", "jqPathExpressions": []any{".spec.replicas"}})
+	}
 	switch addon {
+	case "homepage": // proxkube keeps the tiles up to date
+		return append(append([]any{}, base...), map[string]any{
+			"group": "", "kind": "ConfigMap", "name": "homepage", "namespace": "homepage",
+			"jqPathExpressions": []any{`.data["services.yaml"]`},
+		})
 	case "woodpecker":
 		return append(append([]any{}, base...), map[string]any{
 			"group": "", "kind": "Secret",
