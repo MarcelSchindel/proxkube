@@ -14,7 +14,7 @@ import (
 var (
 	secretName = regexp.MustCompile(`(?i)(pass(word|wd|phrase)?|token|secret|credential|apikey|api_key|private_?key|access_?key|encryption_?key|_key)$`)
 	// settings that say where a password is, not what it is
-	pointer = regexp.MustCompile(`(?i)(existing|ref$|name$|namespace$|keys?ref|secretkey$|(user|password|token|secret)key$|enabled$|automount|create$|mount)`)
+	pointer = regexp.MustCompile(`(?i)(existing|fromsecret$|ref$|name$|namespace$|keys?ref|secretkey$|(user|password|token|secret)key$|enabled$|automount|create$|mount)`)
 )
 
 // findSecrets returns the paths of values that look like a password.
