@@ -12,7 +12,7 @@ metadata:
   - host: {{ .FQDN }}
     http:
       paths:
-      - path: /
+      - path: {{ or .Path "/" }}
         pathType: Prefix
         backend:
           service:

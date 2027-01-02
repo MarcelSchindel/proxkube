@@ -83,6 +83,9 @@ func (l *problemList) maintenance(s *State) {
 			l.add("certs:"+c.Name, days < 3, time.Minute, "Zertifikat %s läuft in %d Tagen ab", "Certificate %s expires in %d days", c.Name, days)
 		}
 	}
+	if s.AppBackup != nil && s.AppBackup.Failed {
+		l.add("appbackup:run", false, time.Minute, "Die Sicherung der Apps ist fehlgeschlagen", "The backup of the apps failed")
+	}
 	if len(s.Backups) > 0 {
 		if b := s.Backups[0]; strings.Contains(b.Phase, "Failed") {
 			l.add("backups:"+b.Name, false, time.Minute, "Backup %s ist fehlgeschlagen", "Backup %s failed", b.Name)

@@ -47,6 +47,7 @@ type Config struct {
 	Version    string
 	Namespace  string
 	AccessCode string
+	APIKeyHash string // of the status API, "" switches it off
 	Actions    bool
 	PVEURL     string
 	PVEToken   string // user@realm!name=secret
@@ -64,6 +65,7 @@ type Server struct {
 	cur        atomic.Pointer[State]
 	mu         sync.Mutex
 	restarting map[string]bool
+	since      map[string]time.Time // problem → first seen
 }
 
 // New connects the parts; Run starts them.
@@ -105,6 +107,7 @@ func (s *Server) Run(ctx context.Context) {
 		if st, err := s.col.collect(c); err != nil {
 			log.Printf("collect: %v", err)
 		} else {
+			s.remember(st)
 			s.cur.Store(st)
 			s.push.update(c, st)
 		}
@@ -142,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 			}
 		})
 	}
+	s.statusAPI(mux)
 	api("GET /api/state", s.handleState)
 	api("GET /api/logs", s.handleLogs)
 	api("GET /api/snapshots", s.handleSnapshots)

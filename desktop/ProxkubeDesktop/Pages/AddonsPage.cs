@@ -136,7 +136,7 @@ namespace ProxkubeDesktop.Pages
                 if (r.Name == "uptime-kuma")
                     actions.Children.Add(Icon("\uE9D9", "Monitore abgleichen: für jedes installierte Add-on einen Monitor anlegen (vorhandene bleiben)",
                         () => Run("Uptime Kuma: Monitore abgleichen", "uptime-kuma-sync", refreshAfter: false), !busy));
-                if (r.Name == "mobile") actions.Children.Add(Icon("\uED14", "QR-Code fürs iPhone", () => MobileQr.Show(XamlRoot)));
+                if (r.Name == "mobile") { actions.Children.Add(Icon("\uED14", "QR-Code fürs iPhone", () => MobileQr.Show(XamlRoot))); actions.Children.Add(Icon("\uE943", "Status-API für andere Programme", () => StatusApi.Show(XamlRoot))); }
                 if (WithLogs.Contains(r.Name)) actions.Children.Add(Icon("", "Logs", () => AppState.Window?.Navigate("logs", r.Name)));
                 if (r.Exposable)
                 {

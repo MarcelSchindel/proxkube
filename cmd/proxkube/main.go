@@ -257,7 +257,7 @@ Maintenance:
 
 Applications:
   addon      Manage addons  (install | remove | upgrade | values | list <addon> | expose <addon> <public|tailnet>)
-  mobile     iPhone app: address, QR code and access code  (new-code = log out all devices)
+  mobile     iPhone app: address, QR code and access code  (new-code = log out all devices | api on, off, new-key = the state for other programs)
   nautik     Connect the app Nautik, with full access
   vault      HashiCorp Vault bootstrap / unseal  (init [--export <file>] | unseal [--from <file>] | status | auto-unseal <enable|disable> [--schedule "*/1 * * * *"])
 

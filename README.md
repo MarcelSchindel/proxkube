@@ -75,6 +75,7 @@ You need Proxmox VE 7 or newer with root access over SSH, and free IP addresses 
 <img src="landing/img/terminal.webp" alt="Terminal interface" width="640">
 
 **iPhone:** `proxkube addon install mobile` puts an app on your home screen, with status, logs and notifications. It is private, over Tailscale.
+Other programs such as Home Assistant can ask for the state too, over a [status API](https://proxkube.dev/docs/status-api) that can only read.
 
 <img src="landing/img/phone-home.webp" alt="Overview on the iPhone" width="220"> <img src="landing/img/phone-proxmox.webp" alt="Proxmox hosts on the iPhone" width="220">
 

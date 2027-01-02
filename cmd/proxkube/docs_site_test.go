@@ -42,7 +42,7 @@ var docsNav = []struct {
 }{
 	{"Start", "Start", []string{"index", "install", "first-steps"}},
 	{"Use", "Benutzen", []string{"apps", "domain", "backup", "gitops", "upkeep"}},
-	{"Grow", "Ausbauen", []string{"high-availability", "production", "security", "hetzner", "claude"}},
+	{"Grow", "Ausbauen", []string{"high-availability", "production", "security", "hetzner", "claude", "status-api"}},
 	{"Look up", "Nachschlagen", []string{"troubleshooting", "addons", "commands", "settings"}},
 }
 

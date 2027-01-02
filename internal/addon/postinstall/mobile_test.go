@@ -56,3 +56,17 @@ func TestNewAccessCode(t *testing.T) {
 		t.Errorf("unexpected code format (length %d)", len(a))
 	}
 }
+
+// The status API is the one thing that passes Authentik, and only its own path.
+func TestMobileAPIIngress(t *testing.T) {
+	vars := manifest.IngressVars{Name: mobileAPIIng, Namespace: MobileNamespace, FQDN: "app.example.com", ServiceName: "proxkube-mobile", ServicePort: 80, IngressClassName: "traefik"}
+	all, err := manifest.Render(manifest.SimpleIngress, vars)
+	if err != nil || !strings.Contains(all, "- path: /\n") {
+		t.Errorf("%v\n%s", err, all)
+	}
+	vars.Path = "/api/v1/"
+	api, err := manifest.Render(manifest.SimpleIngress, vars)
+	if err != nil || !strings.Contains(api, "- path: /api/v1/\n") || strings.Contains(api, "- path: /\n") {
+		t.Errorf("%v\n%s", err, api)
+	}
+}

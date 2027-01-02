@@ -20,22 +20,23 @@ import (
 
 // State is everything the app shows; the server refreshes it in the background.
 type State struct {
-	Cluster  string            `json:"cluster"`
-	Version  string            `json:"version"`
-	K8s      string            `json:"k8s"`
-	Time     time.Time         `json:"time"`
-	Actions  bool              `json:"actions"`
-	Problems []Problem         `json:"problems"`
-	Nodes    []Node            `json:"nodes"`
-	Apps     []App             `json:"apps"`
-	Links    []Link            `json:"links"`
-	Volumes  []Volume          `json:"volumes"`
-	Events   []Event           `json:"events"`
-	PVE      *PVE              `json:"pve"`
-	Certs    []Cert            `json:"certs"`
-	Backups  []Backup          `json:"backups"`
-	Updates  []Update          `json:"updates"`
-	Errors   map[string]string `json:"errors"` // source → why its data is missing
+	Cluster   string            `json:"cluster"`
+	Version   string            `json:"version"`
+	K8s       string            `json:"k8s"`
+	Time      time.Time         `json:"time"`
+	Actions   bool              `json:"actions"`
+	Problems  []Problem         `json:"problems"`
+	Nodes     []Node            `json:"nodes"`
+	Apps      []App             `json:"apps"`
+	Links     []Link            `json:"links"`
+	Volumes   []Volume          `json:"volumes"`
+	Events    []Event           `json:"events"`
+	PVE       *PVE              `json:"pve"`
+	Certs     []Cert            `json:"certs"`
+	Backups   []Backup          `json:"backups"`
+	AppBackup *AppBackup        `json:"appBackup"` // null: not set up
+	Updates   []Update          `json:"updates"`
+	Errors    map[string]string `json:"errors"` // source → why its data is missing
 }
 
 // Node is one Kubernetes node. CPU/Mem are -1 without metrics-server.
@@ -116,6 +117,23 @@ type Backup struct {
 	Time  time.Time `json:"time"`
 }
 
+// AppBackup is the nightly backup of the data of the apps.
+type AppBackup struct {
+	LastRun     *time.Time `json:"lastRun"`
+	LastSuccess *time.Time `json:"lastSuccess"`
+	Failed      bool       `json:"failed"`
+}
+
+// check finds out whether the last run had time enough and was not successful.
+// A failure lasts until the next success, not only until the next run begins.
+func (b *AppBackup) check(failedBefore bool, now time.Time) {
+	done := b.LastRun == nil || b.LastSuccess != nil && !b.LastSuccess.Before(*b.LastRun)
+	b.Failed = !done && (failedBefore || now.Sub(*b.LastRun) > backupTime)
+}
+
+// backupTime is what a backup may take, the first one copies everything.
+const backupTime = 8 * time.Hour
+
 type collector struct {
 	k8s     kubernetes.Interface
 	raw     rest.Interface // for API groups without a typed client
@@ -123,6 +141,8 @@ type collector struct {
 	pve     *pveClient
 	updates *updateChecker
 	base    State // constant fields
+
+	backupFailed bool // what the last look has shown
 }
 
 const maxEvents = 15
@@ -154,6 +174,7 @@ func (c *collector) collect(ctx context.Context) (*State, error) {
 	s.Events = c.events(ctx)
 	s.Certs = c.certs(ctx, s.Errors)
 	s.Backups = c.backups(ctx, s.Errors)
+	s.AppBackup = c.appBackup(ctx, s.Errors)
 	if c.pve != nil {
 		if s.PVE, err = c.pve.collect(ctx); err != nil {
 			s.Errors["pve"] = err.Error()
@@ -470,6 +491,30 @@ func (c *collector) backups(ctx context.Context, errs map[string]string) []Backu
 	}
 	slices.SortFunc(out, func(a, b Backup) int { return b.Time.Compare(a.Time) })
 	return out[:min(len(out), 10)]
+}
+
+// appBackup looks at the CronJob of `proxkube app-backup`.
+func (c *collector) appBackup(ctx context.Context, errs map[string]string) *AppBackup {
+	cj, err := c.k8s.BatchV1().CronJobs("proxkube-backup").Get(ctx, "app-backup", metav1.GetOptions{})
+	if err != nil {
+		if !k8serrors.IsNotFound(err) {
+			errs["appbackup"] = err.Error()
+		}
+		return nil
+	}
+	if cj.Spec.Suspend != nil && *cj.Spec.Suspend {
+		return nil
+	}
+	out := &AppBackup{}
+	if t := cj.Status.LastScheduleTime; t != nil {
+		out.LastRun = &t.Time
+	}
+	if t := cj.Status.LastSuccessfulTime; t != nil {
+		out.LastSuccess = &t.Time
+	}
+	out.check(c.backupFailed, time.Now())
+	c.backupFailed = out.Failed
+	return out
 }
 
 func (c *collector) getRaw(ctx context.Context, path string, out any) error {

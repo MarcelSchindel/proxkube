@@ -39,6 +39,8 @@ func printMobileJSON(url, accessCode string, tailnet bool) error {
 	return printJSON(map[string]any{"url": url, "code": accessCode, "tailnet": tailnet, "qr": rows})
 }
 
+var errMobileNoAddress = errors.New("the app has no address yet – enable MagicDNS and HTTPS certificates at https://login.tailscale.com/admin/dns and try again in a minute")
+
 // runMobile is `proxkube mobile [new-code]`: how to open the iPhone app.
 func runMobile(cfg runtimeConfig, args []string) error {
 	if pi.MobileAccessCode(cfg) == "" {
@@ -46,8 +48,11 @@ func runMobile(cfg runtimeConfig, args []string) error {
 	}
 	asJSON := hasFlag(args, "--json")
 	if rest := collectCommandArgs(args, "mobile"); len(rest) > 0 && rest[0] != "--json" {
+		if rest[0] == "api" {
+			return runMobileAPI(cfg, firstPositional(rest), asJSON)
+		}
 		if rest[0] != "new-code" {
-			return errors.New("usage: proxkube mobile [new-code | --json]")
+			return errors.New("usage: proxkube mobile [new-code | api [on | off | new-key]] [--json]")
 		}
 		fmt.Println("Creating a new access code – all devices are logged out …")
 		if err := pi.MobileNewCode(cfg); err != nil {
@@ -56,7 +61,7 @@ func runMobile(cfg runtimeConfig, args []string) error {
 	}
 	url := pi.MobileURL(cfg)
 	if url == "" {
-		return errors.New("the app has no address yet – enable MagicDNS and HTTPS certificates at https://login.tailscale.com/admin/dns and try again in a minute")
+		return errMobileNoAddress
 	}
 	if asJSON {
 		return printMobileJSON(url, pi.MobileAccessCode(cfg), !pi.MobileUsesDomain(cfg))
@@ -74,5 +79,43 @@ func runMobile(cfg runtimeConfig, args []string) error {
 	}
 	fmt.Println("  2. Open the address in Safari › Share › Add to Home Screen")
 	fmt.Println("  3. Open proxkube from the home screen and enter the access code")
+	return nil
+}
+
+// runMobileAPI is `proxkube mobile api`: the state of the cluster for other
+// programs, with a key that can only read.
+func runMobileAPI(cfg runtimeConfig, sub string, asJSON bool) error {
+	if pi.MobileURL(cfg) == "" {
+		return errMobileNoAddress
+	}
+	key := ""
+	switch sub {
+	case "":
+	case "on", "new-key", "off":
+		if sub == "on" && pi.MobileAPIAddress(cfg) != "" {
+			return errors.New("it is on already – a new key instead of the old one: proxkube mobile api new-key")
+		}
+		var err error
+		if key, err = pi.MobileAPI(buildPostInstallDeps(), cfg, versionString(), sub != "off"); err != nil {
+			return fmt.Errorf("status API: %w", err)
+		}
+	default:
+		return errors.New("usage: proxkube mobile api [on | off | new-key] [--json]")
+	}
+	url := pi.MobileAPIAddress(cfg)
+	if asJSON {
+		return printJSON(map[string]any{"on": url != "", "url": url, "key": key})
+	}
+	if url == "" {
+		fmt.Println("The status API is off. Switch it on: proxkube mobile api on")
+		return nil
+	}
+	fmt.Println("The status API is on.")
+	fmt.Println("\n  Address  " + url)
+	if key != "" {
+		fmt.Println("  Key      " + key)
+		fmt.Println("\nThe key is shown only now. Keep it where the other program keeps its passwords.")
+		fmt.Printf("Try it:  curl -H 'Authorization: Bearer %s' %s\n", key, url)
+	}
 	return nil
 }
