@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production template – proxkube</title>
+<meta name="description" content="One template for a cluster you want to rely on.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/production">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/production">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/production">
+<meta property="og:title" content="Production template – proxkube">
+<meta property="og:description" content="One template for a cluster you want to rely on.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/production" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production" aria-current="page">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Production template</h1><p class="lead">One template for a cluster you want to rely on.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#what-it-sets">What it sets</a></li><li><a href="#only-for-a-new-cluster">Only for a new cluster</a></li><li><a href="#what-is-left-for-you">What is left for you</a></li><li><a href="#check-it">Check it</a></li></ul></details>
+<pre><code>proxkube production plan                            # what it sets, and what is missing
+proxkube production setup --domain k8s.example.net
+proxkube production up
+</code></pre>
+<p>In the Windows app you choose it in the setup, or under <strong>Cluster</strong>.</p>
+<h2 id="what-it-sets">What it sets</h2>
+<ul>
+<li><strong>Encrypted</strong>: passwords in Kubernetes and in its backups, and the traffic between the nodes</li>
+<li><strong>Strict</strong>: a log of who changed what, rules for every app, SSH only with a key, security updates by themselves</li>
+<li><strong>Separated</strong>: apps do not reach each other, only through the ways they need</li>
+<li><strong>Watched</strong>: Kyverno, Falco, Prometheus and Grafana</li>
+<li><strong>Saved</strong>: the cluster state every night, and maintenance every Sunday</li>
+<li><strong>Highly available</strong> with three Proxmox servers or more</li>
+</ul>
+<p>With a domain you also get certificates and one login for all.</p>
+<h2 id="only-for-a-new-cluster">Only for a new cluster</h2>
+<p>Encryption and network are decided at the installation. An existing cluster cannot be changed to it. Set up a new one and bring your apps over with the <a href="/docs/backup">backup</a>.</p>
+<h2 id="what-is-left-for-you">What is left for you</h2>
+<ol>
+<li>Choose a target for the <a href="/docs/backup">data of your apps</a>.</li>
+<li>Keep a copy of the configuration in a safe place. The keys for the backups are in it.</li>
+<li>Protect <a href="/docs/security#protect-proxmox">Proxmox itself</a>.</li>
+</ol>
+<h2 id="check-it">Check it</h2>
+<pre><code>proxkube security
+</code></pre>
+<p>This looks on the nodes whether the protection really works.</p>
+
+<div class="next"><a href="/docs/high-availability" rel="prev"><span>Back</span>High availability</a><a href="/docs/security" rel="next"><span>Next</span>Security</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/production.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

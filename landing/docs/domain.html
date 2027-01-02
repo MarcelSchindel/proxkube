@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domain and login – proxkube</title>
+<meta name="description" content="Reach your apps under a name, with a certificate and one login for all.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/domain">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/domain">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/domain">
+<meta property="og:title" content="Domain and login – proxkube">
+<meta property="og:description" content="Reach your apps under a name, with a certificate and one login for all.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/domain" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain" aria-current="page">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Domain and login</h1><p class="lead">Reach your apps under a name, with a certificate and one login for all.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#set-it-up">Set it up</a></li><li><a href="#from-the-internet-or-only-at-home">From the internet, or only at home</a></li><li><a href="#one-login-for-all">One login for all</a></li><li><a href="#a-new-address-does-not-open">A new address does not open</a></li></ul></details>
+<p>You can use your apps without a domain. With one, they get addresses such as <code>photos.example.com</code>, and the browser does not warn.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul>
+<li>A domain whose DNS is at <strong>Cloudflare</strong></li>
+<li>An API token from Cloudflare with two permissions: <strong>Zone → DNS → Edit</strong> and <strong>Zone → Zone → Read</strong>, limited to this one zone</li>
+</ul>
+<p>A subdomain such as <code>k8s.example.com</code> is a good choice. Then the cluster does not get in the way of your website.</p>
+<h2 id="set-it-up">Set it up</h2>
+<ol>
+<li>Enter the domain and the token in the configuration.</li>
+<li>Install the add-ons <code>cert-manager</code>, <code>external-dns</code> and <code>traefik</code>.</li>
+<li>Every app you install from now on gets its address and its certificate by itself.</li>
+</ol>
+<blockquote class="warning"><p>Treat the token like a password. Whoever has it can change your DNS records.</p>
+</blockquote>
+<h2 id="from-the-internet-or-only-at-home">From the internet, or only at home</h2>
+<p>An entry in DNS does not make an app reachable from the internet. At home your router has to forward ports 80 and 443 to the cluster as well. Without that, the addresses work in your own network only.</p>
+<p>To reach an app on the way without opening a port, use <strong>Tailscale</strong>:</p>
+<pre><code>proxkube addon install tailscale
+proxkube addon expose monitoring tailnet    # only for your own devices
+proxkube addon expose monitoring public     # as before
+</code></pre>
+<p>Keep admin interfaces such as Longhorn or Grafana on the tailnet, or behind the login.</p>
+<h2 id="one-login-for-all">One login for all</h2>
+<pre><code>proxkube addon install authentik
+</code></pre>
+<p>Authentik connects by itself with Grafana, Gitea, Argo CD and Harbor. Longhorn and others without a login of their own are protected by it. Members of the group <code>k8s-admins</code> are admins in the apps.</p>
+<p>If Gitea or Argo CD already showed you as a normal user, log out and in again after you have joined the group.</p>
+<h2 id="a-new-address-does-not-open">A new address does not open</h2>
+<p>Wait some minutes. If you opened it too early, your router or computer may remember for up to half an hour that the name did not exist. Another network, such as that of your phone, shows whether that is the reason.</p>
+
+<div class="next"><a href="/docs/apps" rel="prev"><span>Back</span>Apps</a><a href="/docs/backup" rel="next"><span>Next</span>Backups</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/domain.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

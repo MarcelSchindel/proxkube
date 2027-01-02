@@ -37,7 +37,7 @@ It is a homelab tool, not a certified baseline. Check a running cluster with
 | **Policies for images and pods** | Need the add-on Kyverno. It rejects images with `:latest`, the other rules only report |
 | **Detection at runtime** | Needs the add-on Falco. It reports, and acts only with `FALCO_RESPONSE_MODE` |
 | **Copies of the data** | Longhorn keeps one copy (`LONGHORN_REPLICA_COUNT`), on Hetzner clusters over several servers more |
-| **Backups of the data** | Need the add-on Velero with a storage outside the cluster |
+| **Backups of the data** | Need a target outside the cluster: `proxkube app-backup setup` ([how](https://proxkube.dev/docs/backup)) |
 | **Private addresses** | `proxkube addon expose <addon> tailnet` makes an add-on reachable over Tailscale only |
 
 ## The strict profile

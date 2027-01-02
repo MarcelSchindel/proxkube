@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alle Add-ons – proxkube</title>
+<meta name="description" content="Was der Cluster zusätzlich bekommen kann.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/addons">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/addons">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/addons">
+<meta property="og:title" content="Alle Add-ons – proxkube">
+<meta property="og:description" content="Was der Cluster zusätzlich bekommen kann.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/addons" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons" aria-current="page">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Alle Add-ons</h1><p class="lead">Was der Cluster zusätzlich bekommen kann.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#infrastruktur">Infrastruktur</a></li><li><a href="#speicher">Speicher</a></li><li><a href="#beobachtung">Beobachtung</a></li><li><a href="#gitops--dev">GitOps &amp; Dev</a></li><li><a href="#sicherheit">Sicherheit</a></li><li><a href="#apps">Apps</a></li></ul></details>
+<pre><code>proxkube addon install &lt;name&gt;
+proxkube addon upgrade &lt;name&gt;
+proxkube addon remove &lt;name&gt;
+</code></pre>
+<p>Braucht ein Add-on ein anderes, sagt proxkube das vor dem Start.</p>
+<h2 id="infrastruktur">Infrastruktur</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>Was es macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>metrics-server</code></td>
+<td>Nötig für kubectl top, Autoscaling und die RAM-Anzeigen der App</td>
+</tr>
+<tr>
+<td><code>metallb</code></td>
+<td>Echte IPs für LoadBalancer-Services (nur Bare Metal/Heimnetz)</td>
+</tr>
+<tr>
+<td><code>cert-manager</code></td>
+<td>Automatische TLS-Zertifikate (DNS01-Wildcard mit Cloudflare oder HTTP01)</td>
+</tr>
+<tr>
+<td><code>traefik</code></td>
+<td>Ingress-Controller und TLS-Terminierung</td>
+</tr>
+<tr>
+<td><code>external-dns</code></td>
+<td>Legt Cloudflare-DNS-Einträge für Ingresses/Services automatisch an</td>
+</tr>
+<tr>
+<td><code>tailscale</code></td>
+<td>VPN-Operator – Dienste im Tailnet erreichbar machen</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="speicher">Speicher</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>Was es macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>longhorn</code></td>
+<td>Verteilter, replizierter Speicher (für hochverfügbare Cluster)</td>
+</tr>
+<tr>
+<td><code>local-path</code></td>
+<td>Speicher auf der Node-Platte – leicht, ideal für kleine Cluster mit einem Node</td>
+</tr>
+<tr>
+<td><code>velero</code></td>
+<td>Backups von Cluster-Zustand und Volumes</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="beobachtung">Beobachtung</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>Was es macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hubble-ui</code></td>
+<td>Zeigt, wer mit wem spricht, braucht Cilium</td>
+</tr>
+<tr>
+<td><code>monitoring</code></td>
+<td>Prometheus, Grafana, Loki und Alertmanager</td>
+</tr>
+<tr>
+<td><code>uptime-kuma</code></td>
+<td>Erreichbarkeits-Überwachung mit Statusseite</td>
+</tr>
+<tr>
+<td><code>loki</code></td>
+<td>Bewahrt die Logs auf, kommt mit Monitoring</td>
+</tr>
+<tr>
+<td><code>alertmanager</code></td>
+<td>Verschickt die Warnungen, kommt mit Monitoring</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gitops--dev">GitOps &amp; Dev</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>Was es macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gitea</code></td>
+<td>Eigener Git-Server – Quelle für GitOps</td>
+</tr>
+<tr>
+<td><code>argocd</code></td>
+<td>GitOps: Cluster-Zustand aus Git ausrollen</td>
+</tr>
+<tr>
+<td><code>flux</code></td>
+<td>Flux-CD-GitOps-Operator</td>
+</tr>
+<tr>
+<td><code>woodpecker</code></td>
+<td>CI/CD-Pipelines (braucht Gitea)</td>
+</tr>
+<tr>
+<td><code>renovate</code></td>
+<td>Automatische Update-PRs für Abhängigkeiten (braucht Gitea)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sicherheit">Sicherheit</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>Was es macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>authentik</code></td>
+<td>Single Sign-On / Identity Provider (OIDC, SAML, LDAP)</td>
+</tr>
+<tr>
+<td><code>vault</code></td>
+<td>HashiCorp Vault für Geheimnisse und KMS</td>
+</tr>
+<tr>
+<td><code>external-secrets</code></td>
+<td>Holt Geheimnisse aus Vault in Kubernetes-Secrets</td>
+</tr>
+<tr>
+<td><code>vaultwarden</code></td>
+<td>Bitwarden-kompatibler Passwort-Manager</td>
+</tr>
+<tr>
+<td><code>falco</code></td>
+<td>Laufzeit-Sicherheit: erkennt verdächtiges Verhalten per eBPF</td>
+</tr>
+<tr>
+<td><code>kyverno</code></td>
+<td>Richtlinien-Engine – prüft und erzwingt Best Practices</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="apps">Apps</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Add-on</th>
+<th>Was es macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>harbor</code></td>
+<td>Private Container-Registry</td>
+</tr>
+<tr>
+<td><code>headlamp</code></td>
+<td>Kubernetes-Weboberfläche mit Token-Login</td>
+</tr>
+<tr>
+<td><code>mobile</code></td>
+<td>Web-App für den Home-Bildschirm: Status von Cluster und Proxmox mit Mitteilungen</td>
+</tr>
+<tr>
+<td><code>homepage</code></td>
+<td>Startseite mit allen deinen Apps</td>
+</tr>
+</tbody>
+</table></div>
+
+<div class="next"><a href="/docs/de/troubleshooting" rel="prev"><span>Zurück</span>Wenn etwas nicht klappt</a><a href="/docs/de/commands" rel="next"><span>Weiter</span>Alle Befehle</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/addons.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

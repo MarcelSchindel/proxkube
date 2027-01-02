@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitOps – proxkube</title>
+<meta name="description" content="Deine Apps folgen einem Git-Repository.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/gitops">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/gitops">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/gitops">
+<meta property="og:title" content="GitOps – proxkube">
+<meta property="og:description" content="Deine Apps folgen einem Git-Repository.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/gitops" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops" aria-current="page">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>GitOps</h1><p class="lead">Deine Apps folgen einem Git-Repository.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#einrichten">Einrichten</a></li><li><a href="#was-git-folgt">Was Git folgt</a></li><li><a href="#etwas-%c3%a4ndern">Etwas ändern</a></li><li><a href="#zur%c3%bccknehmen">Zurücknehmen</a></li><li><a href="#aktualisieren">Aktualisieren</a></li><li><a href="#argo-cd-nicht-den-l%c3%b6schknopf-benutzen">Argo CD: nicht den Löschknopf benutzen</a></li></ul></details>
+<p>Bei GitOps steht der Zustand deiner Apps in Dateien. Du änderst eine, und der Cluster zieht nach. Jede Änderung lässt sich später nachlesen und zurücknehmen. Um proxkube zu benutzen, brauchst du das nicht.</p>
+<p><strong>Gitea</strong> speichert die Dateien. <strong>Argo CD</strong> oder <strong>Flux</strong> bringt sie in den Cluster. Argo CD hat eine Oberfläche im Browser, Flux ist schlanker und hat keine.</p>
+<h2 id="einrichten">Einrichten</h2>
+<pre><code>proxkube addon install gitea
+proxkube addon install argocd      # oder flux
+proxkube gitops plan               # eine Vorschau, ändert nichts
+proxkube gitops setup
+</code></pre>
+<p>In der Windows-App ist das die Seite <strong>GitOps</strong>, mit derselben Vorschau. Apps können dabei einmal neu starten.</p>
+<h2 id="was-git-folgt">Was Git folgt</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Gruppe</th>
+<th>Was es bedeutet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Folgt Git</strong></td>
+<td>Apps wie Homepage, Monitoring, Uptime Kuma und Vaultwarden. Änderungen kommen nach wenigen Minuten an</td>
+</tr>
+<tr>
+<td><strong>Wird nur verglichen</strong></td>
+<td>das Fundament, zum Beispiel Speicher und Netzwerk. Du siehst, wenn es abweicht. Git kann es nicht ändern, ein Fehler dort legt also nichts lahm</td>
+</tr>
+<tr>
+<td><strong>Nicht in Git</strong></td>
+<td>Add-ons, die ein Passwort in ihren Werten brauchen, zum Beispiel Gitea und Authentik</td>
+</tr>
+</tbody>
+</table></div>
+<p>Einige Add-ons lassen sich in die erste Gruppe holen: <code>proxkube gitops follow falco on</code>.</p>
+<h2 id="etwas-ändern">Etwas ändern</h2>
+<p>Auf der Seite <strong>GitOps</strong> unter <strong>Werte</strong>, in Gitea im Repository <code>proxkube/cluster</code> oder mit deinem eigenen Git-Programm.</p>
+<blockquote class="warning"><p>Schreib nie ein Passwort in eine Datei in Git. Es bliebe für immer im Verlauf. proxkube speichert eine solche Datei nicht, Gitea schon.</p>
+</blockquote>
+<h2 id="zurücknehmen">Zurücknehmen</h2>
+<pre><code>proxkube gitops history homepage
+proxkube gitops rollback homepage --id 1a2b3c4d5e
+</code></pre>
+<p>Der frühere Stand wird als neue Änderung geschrieben, der Verlauf bleibt also vollständig. Die Daten der App ändern sich dadurch nicht.</p>
+<h2 id="aktualisieren">Aktualisieren</h2>
+<p>Add-ons aktualisierst du wie bisher mit proxkube. Es schreibt den neuen Stand nach Git. Was du dort selbst geändert hast, bleibt erhalten.</p>
+<h2 id="argo-cd-nicht-den-löschknopf-benutzen">Argo CD: nicht den Löschknopf benutzen</h2>
+<p>Er entfernt die App aus dem Cluster. proxkube sperrt den Knopf, sobald Argo CD mit Version 1.6.71 oder neuer aktualisiert wurde. Willst du GitOps beenden, nimm stattdessen das hier. Alle Apps laufen weiter:</p>
+<pre><code>proxkube gitops off
+</code></pre>
+<p>Um zwischen Argo CD und Flux zu wechseln, schaltest du es ab und richtest es mit dem anderen wieder ein.</p>
+
+<div class="next"><a href="/docs/de/backup" rel="prev"><span>Zurück</span>Sicherungen</a><a href="/docs/de/upkeep" rel="next"><span>Weiter</span>Am Laufen halten</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/gitops.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

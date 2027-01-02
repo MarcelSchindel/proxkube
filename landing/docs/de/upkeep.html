@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Am Laufen halten – proxkube</title>
+<meta name="description" content="Updates, Wartung und mehr Platz.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/upkeep">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/upkeep">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/upkeep">
+<meta property="og:title" content="Am Laufen halten – proxkube">
+<meta property="og:description" content="Updates, Wartung und mehr Platz.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/upkeep" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep" aria-current="page">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Am Laufen halten</h1><p class="lead">Updates, Wartung und mehr Platz.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#proxkube-selbst">proxkube selbst</a></li><li><a href="#kubernetes">Kubernetes</a></li><li><a href="#das-betriebssystem">Das Betriebssystem</a></li><li><a href="#einmal-pro-woche-von-selbst">Einmal pro Woche von selbst</a></li><li><a href="#arbeiten-an-einem-server">Arbeiten an einem Server</a></li><li><a href="#mehr-worker">Mehr Worker</a></li><li><a href="#mehr-speicher-oder-cpu">Mehr Speicher oder CPU</a></li><li><a href="#zertifikate-von-kubernetes">Zertifikate von Kubernetes</a></li><li><a href="#den-cluster-l%c3%b6schen">Den Cluster löschen</a></li></ul></details>
+<h2 id="proxkube-selbst">proxkube selbst</h2>
+<p>Die Windows-App aktualisiert sich unter <strong>Updates</strong>. Im Terminal: <code>proxkube update</code>.</p>
+<h2 id="kubernetes">Kubernetes</h2>
+<pre><code>proxkube upgrade --plan            # was passieren würde
+proxkube upgrade --to v1.38.0
+</code></pre>
+<p>Ein Node nach dem anderen wird geleert und aktualisiert. Apps ziehen dabei um und sind kurz weg. Mach vorher einen <a href="/docs/de/backup#vm-snapshots">Snapshot</a>.</p>
+<h2 id="das-betriebssystem">Das Betriebssystem</h2>
+<pre><code>proxkube os-upgrade
+</code></pre>
+<p>Installiert die neuesten Pakete, Node für Node, und startet neu, wo es nötig ist.</p>
+<h2 id="einmal-pro-woche-von-selbst">Einmal pro Woche von selbst</h2>
+<pre><code>proxkube maintenance on --day 0 --hour 3
+</code></pre>
+<p>Jeden Sonntag um 3 Uhr: ein Snapshot, eine geprüfte Sicherung und die Zertifikate. Mit <code>--updates</code> auch Updates der Add-ons.</p>
+<h2 id="arbeiten-an-einem-server">Arbeiten an einem Server</h2>
+<pre><code>proxkube node drain worker-1       # alle Apps umziehen
+proxkube node uncordon worker-1    # wieder freigeben
+</code></pre>
+<h2 id="mehr-worker">Mehr Worker</h2>
+<pre><code>proxkube scale add 1
+proxkube scale remove worker-3
+</code></pre>
+<p>Auch ein Raspberry Pi oder Mini-PC ohne Proxmox kann mitmachen, mit Ubuntu oder Debian:</p>
+<pre><code>proxkube node-join --host 192.168.1.50 --user pi --name pi1
+</code></pre>
+<h2 id="mehr-speicher-oder-cpu">Mehr Speicher oder CPU</h2>
+<pre><code>proxkube vm-resize --list
+proxkube vm-resize worker-1 --memory 8192 --cores 4
+</code></pre>
+<h2 id="zertifikate-von-kubernetes">Zertifikate von Kubernetes</h2>
+<p>Sie gelten ein Jahr. Die wöchentliche Wartung erneuert sie. Von Hand: <code>proxkube cert-rotate</code>.</p>
+<h2 id="den-cluster-löschen">Den Cluster löschen</h2>
+<pre><code>proxkube destroy
+</code></pre>
+<p>Das löscht alle VMs des Clusters <strong>mit allen Daten</strong>. Du bestätigst es mit seinem Namen. Gemietete Server laufen weiter und kosten Geld, bis du sie kündigst.</p>
+
+<div class="next"><a href="/docs/de/gitops" rel="prev"><span>Zurück</span>GitOps</a><a href="/docs/de/high-availability" rel="next"><span>Weiter</span>Hochverfügbarkeit</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/upkeep.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

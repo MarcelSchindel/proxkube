@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First steps – proxkube</title>
+<meta name="description" content="The cluster runs. What now?">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/first-steps">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/first-steps">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/first-steps">
+<meta property="og:title" content="First steps – proxkube">
+<meta property="og:description" content="The cluster runs. What now?">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/first-steps" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps" aria-current="page">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>First steps</h1><p class="lead">The cluster runs. What now?</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#see-how-it-is-doing">See how it is doing</a></li><li><a href="#a-good-basis">A good basis</a></li><li><a href="#addresses-and-passwords">Addresses and passwords</a></li><li><a href="#make-a-backup-now">Make a backup now</a></li><li><a href="#the-iphone-app">The iPhone app</a></li><li><a href="#several-clusters">Several clusters</a></li></ul></details>
+<h2 id="see-how-it-is-doing">See how it is doing</h2>
+<p>In the Windows app the <strong>Overview</strong> shows all nodes, apps and problems. In the terminal:</p>
+<pre><code>proxkube status      # nodes and what runs on them
+proxkube health      # are all add-ons fine?
+</code></pre>
+<h2 id="a-good-basis">A good basis</h2>
+<p>These add-ons make sense for almost every cluster. Install them in this order, proxkube tells you if something is missing:</p>
+<ol>
+<li><strong>longhorn</strong> – storage that is copied to several nodes. On a single node, <code>local-path</code> is lighter.</li>
+<li><strong>metallb</strong> – gives the cluster an address in your home network. Not needed on rented servers.</li>
+<li><strong>traefik</strong> – brings visitors to the right app.</li>
+<li><strong>homepage</strong> – a start page with all your apps.</li>
+<li><strong>uptime-kuma</strong> – tells you when something is not reachable.</li>
+</ol>
+<pre><code>proxkube addon install longhorn
+</code></pre>
+<p>Then choose your first <a href="/docs/apps">app</a>.</p>
+<h2 id="addresses-and-passwords">Addresses and passwords</h2>
+<p>proxkube generates passwords that you do not set. You find them in the Windows app under <strong>Access</strong>, or with:</p>
+<pre><code>proxkube secrets
+</code></pre>
+<h2 id="make-a-backup-now">Make a backup now</h2>
+<p>Set up the <a href="/docs/backup">backup of your apps</a> before you put real data into them, not after.</p>
+<h2 id="the-iphone-app">The iPhone app</h2>
+<pre><code>proxkube addon install mobile
+</code></pre>
+<p>This puts an app on your home screen with status, logs and notifications. It is private, over Tailscale, or under your domain behind the login. <code>proxkube mobile</code> shows the QR code and the access code again. <code>proxkube mobile new-code</code> logs out all devices.</p>
+<h2 id="several-clusters">Several clusters</h2>
+<p>Every cluster has a configuration of its own. In the Windows app you switch on the overview, in the terminal with <code>--config</code>:</p>
+<pre><code>proxkube --config test.env status
+</code></pre>
+
+<div class="next"><a href="/docs/install" rel="prev"><span>Back</span>Installation</a><a href="/docs/apps" rel="next"><span>Next</span>Apps</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/first-steps.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

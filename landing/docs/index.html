@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What proxkube is – proxkube</title>
+<meta name="description" content="Kubernetes on your own Proxmox server, with apps, addresses and backups.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/">
+<meta property="og:title" content="What proxkube is – proxkube">
+<meta property="og:description" content="Kubernetes on your own Proxmox server, with apps, addresses and backups.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/" aria-current="page">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>What proxkube is</h1><p class="lead">Kubernetes on your own Proxmox server, with apps, addresses and backups.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#where-to-start">Where to start</a></li><li><a href="#some-words">Some words</a></li><li><a href="#how-mature-it-is">How mature it is</a></li></ul></details>
+<p>proxkube creates the VMs on your Proxmox server, builds a Kubernetes cluster out of them and installs your apps. You do not need to know Kubernetes for that. Nothing but VMs is added to your server, and no account or cloud service sits in between.</p>
+<p>You use it in one of two ways. Both can do the same:</p>
+<ul>
+<li>as a <strong>Windows app</strong></li>
+<li>in the <strong>terminal on Linux</strong>, with menus or with single commands</li>
+</ul>
+<p>An <a href="/docs/first-steps#the-iphone-app">iPhone app</a> shows you on the way how the cluster is doing.</p>
+<h2 id="where-to-start">Where to start</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>You want to …</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>set up your first cluster</td>
+<td><a href="/docs/install">Installation</a></td>
+</tr>
+<tr>
+<td>know what to do after that</td>
+<td><a href="/docs/first-steps">First steps</a></td>
+</tr>
+<tr>
+<td>install Jellyfin, Immich or your own container</td>
+<td><a href="/docs/apps">Apps</a></td>
+</tr>
+<tr>
+<td>reach your apps under your own domain</td>
+<td><a href="/docs/domain">Domain and login</a></td>
+</tr>
+<tr>
+<td>be sure that nothing gets lost</td>
+<td><a href="/docs/backup">Backups</a></td>
+</tr>
+<tr>
+<td>survive the failure of a server</td>
+<td><a href="/docs/high-availability">High availability</a></td>
+</tr>
+<tr>
+<td>solve a problem</td>
+<td><a href="/docs/troubleshooting">If something does not work</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="some-words">Some words</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Node</strong></td>
+<td>one of the VMs the cluster runs on</td>
+</tr>
+<tr>
+<td><strong>Control plane</strong></td>
+<td>the node that runs Kubernetes itself</td>
+</tr>
+<tr>
+<td><strong>Worker</strong></td>
+<td>a node that runs your apps</td>
+</tr>
+<tr>
+<td><strong>Pod</strong></td>
+<td>a running app, or a part of one</td>
+</tr>
+<tr>
+<td><strong>Add-on</strong></td>
+<td>what the cluster gets on top, such as storage, certificates or monitoring</td>
+</tr>
+<tr>
+<td><strong>App</strong></td>
+<td>what you actually want to use, such as Nextcloud</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="how-mature-it-is">How mature it is</h2>
+<p>proxkube is a private project. What has been tested on real servers, and what has not, is always in the <a href="https://github.com/MarcelSchindel/proxkube#what-is-this">README</a>. Keep <a href="/docs/backup">backups</a> of everything you cannot lose.</p>
+
+<div class="next"><a href="/docs/install" rel="next"><span>Next</span>Installation</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/index.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

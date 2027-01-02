@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domain und Anmeldung – proxkube</title>
+<meta name="description" content="Deine Apps unter einem Namen, mit Zertifikat und einer Anmeldung für alle.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/domain">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/domain">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/domain">
+<meta property="og:title" content="Domain und Anmeldung – proxkube">
+<meta property="og:description" content="Deine Apps unter einem Namen, mit Zertifikat und einer Anmeldung für alle.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/domain" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain" aria-current="page">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Domain und Anmeldung</h1><p class="lead">Deine Apps unter einem Namen, mit Zertifikat und einer Anmeldung für alle.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#was-du-brauchst">Was du brauchst</a></li><li><a href="#einrichten">Einrichten</a></li><li><a href="#aus-dem-internet-oder-nur-zu-hause">Aus dem Internet oder nur zu Hause</a></li><li><a href="#eine-anmeldung-f%c3%bcr-alle">Eine Anmeldung für alle</a></li><li><a href="#eine-neue-adresse-%c3%b6ffnet-sich-nicht">Eine neue Adresse öffnet sich nicht</a></li></ul></details>
+<p>Deine Apps funktionieren auch ohne Domain. Mit einer bekommen sie Adressen wie <code>fotos.example.com</code>, und der Browser warnt nicht.</p>
+<h2 id="was-du-brauchst">Was du brauchst</h2>
+<ul>
+<li>Eine Domain, deren DNS bei <strong>Cloudflare</strong> liegt</li>
+<li>Einen API-Token von Cloudflare mit zwei Rechten: <strong>Zone → DNS → Bearbeiten</strong> und <strong>Zone → Zone → Lesen</strong>, nur für diese eine Zone</li>
+</ul>
+<p>Eine Unterdomain wie <code>k8s.example.com</code> ist eine gute Wahl. So kommt der Cluster deiner Website nicht in die Quere.</p>
+<h2 id="einrichten">Einrichten</h2>
+<ol>
+<li>Trag Domain und Token in der Konfiguration ein.</li>
+<li>Installiere die Add-ons <code>cert-manager</code>, <code>external-dns</code> und <code>traefik</code>.</li>
+<li>Jede App, die du ab jetzt installierst, bekommt ihre Adresse und ihr Zertifikat von selbst.</li>
+</ol>
+<blockquote class="warning"><p>Behandle den Token wie ein Passwort. Wer ihn hat, kann deine DNS-Einträge ändern.</p>
+</blockquote>
+<h2 id="aus-dem-internet-oder-nur-zu-hause">Aus dem Internet oder nur zu Hause</h2>
+<p>Ein Eintrag im DNS macht eine App noch nicht aus dem Internet erreichbar. Zu Hause muss dein Router zusätzlich die Ports 80 und 443 zum Cluster weiterleiten. Ohne das funktionieren die Adressen nur in deinem eigenen Netz.</p>
+<p>Willst du eine App unterwegs erreichen, ohne einen Port zu öffnen, nimm <strong>Tailscale</strong>:</p>
+<pre><code>proxkube addon install tailscale
+proxkube addon expose monitoring tailnet    # nur für deine eigenen Geräte
+proxkube addon expose monitoring public     # wie vorher
+</code></pre>
+<p>Verwaltungsseiten wie Longhorn oder Grafana gehören ins Tailnet oder hinter die Anmeldung.</p>
+<h2 id="eine-anmeldung-für-alle">Eine Anmeldung für alle</h2>
+<pre><code>proxkube addon install authentik
+</code></pre>
+<p>Authentik verbindet sich von selbst mit Grafana, Gitea, Argo CD und Harbor. Longhorn und andere ohne eigene Anmeldung werden davon geschützt. Mitglieder der Gruppe <code>k8s-admins</code> sind in den Apps Admin.</p>
+<p>Hat dich Gitea oder Argo CD schon als normalen Benutzer angezeigt, melde dich nach der Aufnahme in die Gruppe einmal ab und wieder an.</p>
+<h2 id="eine-neue-adresse-öffnet-sich-nicht">Eine neue Adresse öffnet sich nicht</h2>
+<p>Warte ein paar Minuten. Hast du sie zu früh geöffnet, merken sich Router oder Computer manchmal bis zu einer halben Stunde, dass es den Namen nicht gab. Ein anderes Netz, zum Beispiel das deines Handys, zeigt, ob es daran liegt.</p>
+
+<div class="next"><a href="/docs/de/apps" rel="prev"><span>Zurück</span>Apps</a><a href="/docs/de/backup" rel="next"><span>Weiter</span>Sicherungen</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/domain.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

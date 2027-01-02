@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backups – proxkube</title>
+<meta name="description" content="Three kinds, for three kinds of trouble.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/backup">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/backup">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/backup">
+<meta property="og:title" content="Backups – proxkube">
+<meta property="og:description" content="Three kinds, for three kinds of trouble.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/backup" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup" aria-current="page">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Backups</h1><p class="lead">Three kinds, for three kinds of trouble.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#the-data-of-your-apps">The data of your apps</a></li><li><a href="#bring-an-app-back">Bring an app back</a></li><li><a href="#try-it-once">Try it once</a></li><li><a href="#the-cluster-state">The cluster state</a></li><li><a href="#vm-snapshots">VM snapshots</a></li></ul></details>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Helps when</th>
+<th>Where it goes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Data of the apps</strong></td>
+<td>photos, documents or a whole app are gone, or the servers are</td>
+<td>a NAS, a disk, S3 or a server with SSH, encrypted</td>
+</tr>
+<tr>
+<td><strong>Cluster state</strong></td>
+<td>settings in Kubernetes were lost</td>
+<td>the control planes, and a file on your computer</td>
+</tr>
+<tr>
+<td><strong>VM snapshots</strong></td>
+<td>an upgrade went wrong</td>
+<td>the same disks as the VMs</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first one is the most important. The other two do not help when your server is broken, as long as they are only on it.</p>
+<h2 id="the-data-of-your-apps">The data of your apps</h2>
+<p>Choose a target once. From then on it runs every night:</p>
+<pre><code>proxkube app-backup setup --nas 192.168.1.5:/volume1/backup
+proxkube app-backup setup --disk /mnt/usb
+proxkube app-backup setup --s3 https://fsn1.your-objectstorage.com/my-bucket
+proxkube app-backup setup --sftp user@host:/path
+</code></pre>
+<p>The apps are copied while they run. At the end each is stopped for some seconds, so that its database and files fit together.</p>
+<blockquote class="warning"><p>The backup is encrypted. Without its password nobody can read it, you neither. It is in the configuration on your computer. Keep a copy somewhere else, such as in a password manager.</p>
+</blockquote>
+<h2 id="bring-an-app-back">Bring an app back</h2>
+<pre><code>proxkube app-backup list
+proxkube app-backup restore immich
+</code></pre>
+<p>This replaces the data of the app with that of the backup. It works on a new cluster too.</p>
+<h2 id="try-it-once">Try it once</h2>
+<p>A backup you have never restored is only a hope. Create something in an app, save it with <code>proxkube app-backup run</code>, delete it and bring it back.</p>
+<h2 id="the-cluster-state">The cluster state</h2>
+<pre><code>proxkube etcd-snap create
+proxkube etcd-snap verify                 # can it be restored?
+proxkube etcd-snap download               # a copy on your computer
+proxkube backup-schedule enable-etcd      # every night
+</code></pre>
+<p>It contains what Kubernetes knows, such as apps, settings and passwords, but not the data in the volumes. Going back resets the whole cluster to that time.</p>
+<p>With the <a href="/docs/production">production template</a> the passwords in it are encrypted. Then you also need the key <code>SECRETS_ENCRYPTION_KEY</code> from the configuration.</p>
+<h2 id="vm-snapshots">VM snapshots</h2>
+<pre><code>proxkube vm-snap create before-upgrade
+proxkube vm-snap list
+</code></pre>
+<p>They are quick and good before an upgrade. Delete them afterwards, because they grow.</p>
+
+<div class="next"><a href="/docs/domain" rel="prev"><span>Back</span>Domain and login</a><a href="/docs/gitops" rel="next"><span>Next</span>GitOps</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/backup.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

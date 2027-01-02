@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemietete Server bei Hetzner – proxkube</title>
+<meta name="description" content="Vom leeren dedizierten Server zum Cluster.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/hetzner">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/hetzner">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/hetzner">
+<meta property="og:title" content="Gemietete Server bei Hetzner – proxkube">
+<meta property="og:description" content="Vom leeren dedizierten Server zum Cluster.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/hetzner" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner" aria-current="page">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Gemietete Server bei Hetzner</h1><p class="lead">Vom leeren dedizierten Server zum Cluster.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#zugang">Zugang</a></li><li><a href="#einen-server-einrichten">Einen Server einrichten</a></li><li><a href="#bestellen">Bestellen</a></li><li><a href="#kosten-und-k%c3%bcndigung">Kosten und Kündigung</a></li><li><a href="#was-aus-dem-internet-erreichbar-ist">Was aus dem Internet erreichbar ist</a></li></ul></details>
+<blockquote class="note"><p>proxkube ist ein unabhängiges Projekt und wird von der Hetzner Online GmbH weder hergestellt noch unterstützt. Bestellungen und ihre Kosten sind eine Sache zwischen dir und Hetzner.</p>
+</blockquote>
+<p>proxkube richtet dedizierte Server aus dem Rescue-System ein: Debian, Proxmox VE und den Cluster. In der Windows-App gehört das zur Einrichtung.</p>
+<h2 id="zugang">Zugang</h2>
+<p>Leg in Robot unter <strong>Einstellungen → Webservice- und App-Einstellungen</strong> einen Zugang an. Das ist nicht deine normale Anmeldung.</p>
+<pre><code>export HETZNER_ROBOT_USER='#ws+…' HETZNER_ROBOT_PASSWORD='…'
+proxkube hetzner servers
+</code></pre>
+<h2 id="einen-server-einrichten">Einen Server einrichten</h2>
+<pre><code>proxkube hetzner setup --server 1234567 --install
+</code></pre>
+<blockquote class="warning"><p>Das löscht alles auf dem Server. proxkube fragt vorher nach seiner Adresse.</p>
+</blockquote>
+<p>Für einen hochverfügbaren Cluster drei bis acht Server am <strong>selben Standort</strong>:</p>
+<pre><code>proxkube hetzner setup --servers 1234567,1234568,1234569 --install
+</code></pre>
+<p>Sie werden über ein privates Netz (vSwitch) verbunden, das nichts kostet.</p>
+<h2 id="bestellen">Bestellen</h2>
+<pre><code>proxkube hetzner offers --auction --min-ram 64 --ssd
+proxkube hetzner order --auction --product 2781001          # nur ein Test
+proxkube hetzner order --auction --product 2781001 --buy    # wirklich
+</code></pre>
+<p>Ohne <code>--buy</code> wird nichts bestellt. Mit <code>--buy</code> siehst du erst den Preis und bestätigst durch Eintippen.</p>
+<h2 id="kosten-und-kündigung">Kosten und Kündigung</h2>
+<blockquote class="warning"><p>Ein Server kostet Geld, bis er bei Hetzner gekündigt ist. <code>proxkube destroy</code> löscht nur den Cluster darauf.</p>
+</blockquote>
+<pre><code>proxkube hetzner costs
+</code></pre>
+<p>Kündige in Robot oder in der Windows-App auf der Seite <strong>Hetzner</strong>. Server aus der Börse werden stundengenau abgerechnet. Mit <code>--cancel-after 4</code> kündigt proxkube vier Stunden nach der Lieferung, dafür muss dein Computer aber an sein.</p>
+<p>Lösch danach die DNS-Einträge, die noch auf die Server zeigen. Ihre Adressen gehören irgendwann jemand anderem.</p>
+<h2 id="was-aus-dem-internet-erreichbar-ist">Was aus dem Internet erreichbar ist</h2>
+<ul>
+<li>Die Ports 80, 443 und 6443 führen zum Cluster.</li>
+<li>SSH nimmt nur Schlüssel an.</li>
+<li>Auch die Proxmox-Oberfläche auf Port 8006 ist erreichbar. Leg ein langes Passwort fest und <a href="/docs/de/security#proxmox-sch%C3%BCtzen">schränk sie ein</a>.</li>
+</ul>
+
+<div class="next"><a href="/docs/de/security" rel="prev"><span>Zurück</span>Sicherheit</a><a href="/docs/de/claude" rel="next"><span>Weiter</span>Mit Claude</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/hetzner.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alle Befehle – proxkube</title>
+<meta name="description" content="Fürs Terminal.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/de/commands">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/commands">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/commands">
+<meta property="og:title" content="Alle Befehle – proxkube">
+<meta property="og:description" content="Fürs Terminal.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Zum Text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Doku durchsuchen" aria-label="Doku durchsuchen" autocomplete="off" data-none="Nichts gefunden" data-index="/docs/de/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/commands" hreflang="en" lang="en">English</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Inhalt</summary><nav aria-label="Inhalt"><h2>Start</h2><ul><li><a href="/docs/de/">Was proxkube ist</a></li><li><a href="/docs/de/install">Installation</a></li><li><a href="/docs/de/first-steps">Erste Schritte</a></li></ul><h2>Benutzen</h2><ul><li><a href="/docs/de/apps">Apps</a></li><li><a href="/docs/de/domain">Domain und Anmeldung</a></li><li><a href="/docs/de/backup">Sicherungen</a></li><li><a href="/docs/de/gitops">GitOps</a></li><li><a href="/docs/de/upkeep">Am Laufen halten</a></li></ul><h2>Ausbauen</h2><ul><li><a href="/docs/de/high-availability">Hochverfügbarkeit</a></li><li><a href="/docs/de/production">Vorlage für den produktiven Einsatz</a></li><li><a href="/docs/de/security">Sicherheit</a></li><li><a href="/docs/de/hetzner">Gemietete Server bei Hetzner</a></li><li><a href="/docs/de/claude">Mit Claude</a></li></ul><h2>Nachschlagen</h2><ul><li><a href="/docs/de/troubleshooting">Wenn etwas nicht klappt</a></li><li><a href="/docs/de/addons">Alle Add-ons</a></li><li><a href="/docs/de/commands" aria-current="page">Alle Befehle</a></li><li><a href="/docs/de/settings">Alle Einstellungen</a></li></ul></nav></details>
+<main id="text"><h1>Alle Befehle</h1><p class="lead">Fürs Terminal.</p>
+<details class="toc"><summary>Auf dieser Seite</summary><ul><li><a href="#usage">Usage</a></li><li><a href="#cluster-management">Cluster Management</a></li><li><a href="#monitoring">Monitoring</a></li><li><a href="#sicherheit">Sicherheit</a></li><li><a href="#diagnose">Diagnose</a></li><li><a href="#wartung">Wartung</a></li><li><a href="#anwendungen">Anwendungen</a></li><li><a href="#gitops">GitOps</a></li><li><a href="#sonstige">Sonstige</a></li><li><a href="#im-einzelnen">Im Einzelnen</a></li></ul></details>
+<p>Ohne einen Befehl öffnet <code>proxkube</code> die Menüs. <code>--config &lt;Datei&gt;</code> wählt einen anderen Cluster. Befehle antworten auf Englisch, deshalb ist auch diese Liste englisch. Optionen stehen unter der Beschreibung.</p>
+<h2 id="usage">Usage</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>proxkube</code></td>
+<td>open the interactive interface</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="cluster-management">Cluster Management</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init</code></td>
+<td>Create a commented config</td>
+</tr>
+<tr>
+<td><code>install</code></td>
+<td>Create a new cluster<br><code>--reinstall deletes the old one first</code></td>
+</tr>
+<tr>
+<td><code>destroy</code></td>
+<td>Delete all cluster VMs</td>
+</tr>
+<tr>
+<td><code>scale</code></td>
+<td>Add or remove worker nodes<br><code>add &lt;n&gt; | remove &lt;name&gt; [--force] | prune [--dry-run] [--yes]</code></td>
+</tr>
+<tr>
+<td><code>upgrade</code></td>
+<td>Kubernetes upgrade, node by node<br><code>--plan [--json] | --to v1.38.0 [--yes]</code></td>
+</tr>
+<tr>
+<td><code>os-upgrade</code></td>
+<td>Newest packages for all nodes, one after the other<br><code>[--yes]</code></td>
+</tr>
+<tr>
+<td><code>upgrade-preflight</code></td>
+<td>Scan for deprecated APIs, node readiness, kubelet version skew</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="monitoring">Monitoring</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>Show node and workload overview</td>
+</tr>
+<tr>
+<td><code>health</code></td>
+<td>Run health checks</td>
+</tr>
+<tr>
+<td><code>audit</code></td>
+<td>Non-destructive cluster audit<br><code>--json | --out &lt;dir&gt;</code></td>
+</tr>
+<tr>
+<td><code>cost</code></td>
+<td>Show Proxmox CPU / memory / disk usage per VM</td>
+</tr>
+<tr>
+<td><code>cluster-info</code></td>
+<td>Kubernetes version, API endpoint, nodes</td>
+</tr>
+<tr>
+<td><code>list</code></td>
+<td>List known clusters</td>
+</tr>
+<tr>
+<td><code>secrets</code></td>
+<td>Show generated secrets (passwords, URLs, tokens)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sicherheit">Sicherheit</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>security</code></td>
+<td>Show Security Overview — PSA, TLS, Kyverno, backups (see SECURITY.md)</td>
+</tr>
+<tr>
+<td><code>oidc</code></td>
+<td>Log in to Kubernetes with Authentik or another service<br><code>status [--json] | setup --issuer &lt;https://…&gt; [--client-id &lt;id&gt;]</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="diagnose">Diagnose</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>doctor</code></td>
+<td>Pre-flight checks — Proxmox API, template, storage, VMID/IP, DNS</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="wartung">Wartung</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>etcd-snap</code></td>
+<td>Manage etcd snapshots<br><code>create | list | verify [name] | download [name] [--to &lt;file&gt;] | import &lt;file&gt; | delete &lt;name&gt; | restore &lt;name&gt; [--yes]</code></td>
+</tr>
+<tr>
+<td><code>vm-snap</code></td>
+<td>Manage VM snapshots<br><code>list | create [name]</code></td>
+</tr>
+<tr>
+<td><code>cert-rotate</code></td>
+<td>Renew kubeadm certificates on all control planes<br><code>[--yes]  (alias: cert-renew)</code></td>
+</tr>
+<tr>
+<td><code>maintenance</code></td>
+<td>Snapshot, tested backup and certificates, now or once a week<br><code>[--updates] | on --day &lt;0-6&gt; --hour &lt;0-23&gt; [--updates] | off | status [--json]</code></td>
+</tr>
+<tr>
+<td><code>node</code></td>
+<td>Close a node for new apps or empty it<br><code>cordon | uncordon | drain &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>backup-schedule</code></td>
+<td>Schedule etcd + VM snapshots via cron<br><code>status | enable-etcd | disable-etcd | enable-vm | disable-vm</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="anwendungen">Anwendungen</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>addon</code></td>
+<td>Manage addons<br><code>install | remove | upgrade | values | list &lt;addon&gt; | expose &lt;addon&gt; &lt;public|tailnet&gt;</code></td>
+</tr>
+<tr>
+<td><code>mobile</code></td>
+<td>iPhone app: address, QR code and access code<br><code>new-code = log out all devices</code></td>
+</tr>
+<tr>
+<td><code>nautik</code></td>
+<td>Connect the app Nautik, with full access</td>
+</tr>
+<tr>
+<td><code>vault</code></td>
+<td>HashiCorp Vault bootstrap / unseal<br><code>init [--export &lt;file&gt;] | unseal [--from &lt;file&gt;] | status | auto-unseal &lt;enable|disable&gt; [--schedule &quot;*/1 * * * *&quot;]</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gitops">GitOps</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gitops</code></td>
+<td>Apps follow Git, with Argo CD or Flux<br><code>status | plan | setup | off | sync | follow | auto | history | rollback | values</code></td>
+</tr>
+<tr>
+<td><code>logs</code></td>
+<td>Stream addon logs</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sonstige">Sonstige</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Befehl</th>
+<th>Was er macht</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>diagram</code></td>
+<td>Print ASCII cluster diagram</td>
+</tr>
+<tr>
+<td><code>check-urls</code></td>
+<td>Validate addon ingress URLs</td>
+</tr>
+<tr>
+<td><code>setup-update-cron</code></td>
+<td>Run check-updates weekly via cron on this machine (writes /etc/cron.d, needs root)</td>
+</tr>
+<tr>
+<td><code>completion</code></td>
+<td>Generate shell completion<br><code>bash | zsh | fish</code></td>
+</tr>
+<tr>
+<td><code>addon-deps</code></td>
+<td>Print the addon dependency graph as JSON</td>
+</tr>
+<tr>
+<td><code>vm-resize</code></td>
+<td>Change RAM/vCPUs of a cluster VM<br><code>&lt;node&gt; --memory MB --cores N  | --list --json</code></td>
+</tr>
+<tr>
+<td><code>node-join</code></td>
+<td>Add a non-Proxmox machine (Ubuntu/Debian) as worker<br><code>--host &lt;ip&gt; --user &lt;u&gt; --name &lt;node&gt;</code></td>
+</tr>
+<tr>
+<td><code>ha</code></td>
+<td>High availability over several Proxmox hosts: discover | suggest | check | status | qdevice | test</td>
+</tr>
+<tr>
+<td><code>production</code></td>
+<td>A hardened cluster from one template, with policies, monitoring and backups: plan | setup [--first-ip <address>] [--domain k8s.example.net] | up</td>
+</tr>
+<tr>
+<td><code>hetzner</code></td>
+<td>Turn a Hetzner dedicated server into a Proxmox host, or order one: servers | setup | offers | order | orders | costs</td>
+</tr>
+<tr>
+<td><code>mcp</code></td>
+<td>Let Claude look at the cluster (Model Context Protocol on stdin/stdout)<br><code>[--config &lt;file&gt;], reads only</code></td>
+</tr>
+<tr>
+<td><code>app-backup</code></td>
+<td>The data of the apps, every night to a NAS, a disk or S3, encrypted: setup | disks | status | run | list | restore <app> | off</td>
+</tr>
+<tr>
+<td><code>app-catalog</code></td>
+<td>App catalog and bundles as JSON (no cluster needed)</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>Homelab apps: list | install <name> | deploy --image/--compose | login <name> | remove <name></td>
+</tr>
+<tr>
+<td><code>cert-status</code></td>
+<td>Certificate expiry (kubeadm + cluster TLS secrets) as JSON</td>
+</tr>
+<tr>
+<td><code>help</code></td>
+<td>Show this help</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td>Update proxkube binary to latest release</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Print version</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="im-einzelnen">Im Einzelnen</h2>
+<h3 id="app">app</h3>
+<pre><code>proxkube app list [--json]
+  proxkube app install &lt;name&gt; [--yes]
+  proxkube app deploy --name &lt;name&gt; --image &lt;image&gt; [--port 80]... [--volume /data[=5Gi]]... [--env KEY=VALUE]... [--yes]
+  proxkube app deploy --name &lt;name&gt; --compose docker-compose.yml [--size 5Gi] [--yes]
+  proxkube app updates [--json]              apps with a newer version
+  proxkube app update &lt;name&gt; [--without-backup]   saves it first and goes back if the new version does not work
+  proxkube app login &lt;name&gt; [--json]
+  proxkube app remove &lt;name&gt; [--keep-data]
+</code></pre>
+<h3 id="app-backup">app-backup</h3>
+<pre><code>proxkube app-backup setup [--disk /mnt/usb | --disk pve2:/mnt/usb | --nas 192.168.1.5:/volume1/backup | --sftp user@host:/path | --s3 https://host/bucket] [--at 02:30]
+  proxkube app-backup disks [--json]         disks in the Proxmox servers that can be used
+  proxkube app-backup status [--json]
+  proxkube app-backup run [app…]             back up now
+  proxkube app-backup list [app] [--json]    what can be brought back
+  proxkube app-backup restore &lt;app&gt; [run] [--yes]
+  proxkube app-backup off                    no more backups; the ones that exist stay
+What is set is kept in the configuration: APP_BACKUP_…
+</code></pre>
+<h3 id="gitops-1">gitops</h3>
+<pre><code>proxkube gitops status [--json]
+  proxkube gitops plan [--with argocd|flux] [--json]   what &quot;setup&quot; would do, changes nothing
+  proxkube gitops setup [--with argocd|flux]  writes the add-ons into Git and connects Argo CD or Flux
+  proxkube gitops off                         disconnects it, all apps keep running
+  proxkube gitops sync &lt;addon&gt; | --all        compare with Git now instead of within three minutes
+  proxkube gitops follow &lt;addon&gt; on|off       follow Git by itself, or be compared only
+  proxkube gitops auto &lt;addon&gt; on|off         off: changes in Git wait
+  proxkube gitops history &lt;addon&gt; [--json]
+  proxkube gitops rollback &lt;addon&gt; --id &lt;rev&gt; bring its files back to an earlier state
+  proxkube gitops values &lt;addon&gt; [--file f] [--json]
+  proxkube gitops values &lt;addon&gt; --file &lt;f&gt; --save - --sha &lt;sha&gt;   new content on stdin
+</code></pre>
+<h3 id="ha">ha</h3>
+<pre><code>proxkube ha discover [--json]
+  proxkube ha suggest --workers N [--external 0|1] [--cp-mem MB] [--worker-mem MB] [--lb-mem MB] [--lb-count 1|2] [--hosts a,b] [--json]
+  proxkube ha check [--json]
+  proxkube ha status [--json]
+  proxkube ha qdevice --host &lt;ip&gt; --user &lt;ssh-user&gt;
+  proxkube ha test --all --yes
+  proxkube ha test --node &lt;proxmox-node&gt; [--yes]
+</code></pre>
+<h3 id="production">production</h3>
+<pre><code>proxkube production plan [--json]
+  proxkube production setup [--first-ip &lt;address&gt;] [--domain k8s.example.net]
+                            the Cloudflare token for the domain comes from CLOUDFLARE_API_TOKEN
+  proxkube production up
+</code></pre>
+<h3 id="hetzner">hetzner</h3>
+<pre><code>proxkube hetzner servers [--json]
+  proxkube hetzner details --server &lt;number&gt; [--json]   hardware, network cards, addresses
+  proxkube hetzner setup  --server &lt;number&gt; | --order &lt;id&gt;  [--name &lt;cluster&gt;] [--confirm &lt;ip&gt;] [--reinstall] [--install]
+  proxkube hetzner setup  --servers &lt;n1,n2,n3&gt; | --orders &lt;id1,id2,id3&gt;  [--confirm &lt;ip1,ip2,ip3&gt;] …
+                          one highly available cluster over 3 to 8 servers at one location
+  proxkube hetzner offers [--auction] [--min-ram GB] [--max-hourly EUR] [--max-price EUR] [--ssd] [--no-setup-fee] [--country DE|FI] [--limit N] [--json]
+  proxkube hetzner order  --product &lt;id&gt; [--auction] [--location FSN1] [--buy] [--another] [--cancel-after HOURS] [--json]
+                          several servers with one confirmation: --product &lt;id1,id2,id3&gt;
+                          without --buy the order is only a test and costs nothing
+  proxkube hetzner orders [--json]
+  proxkube hetzner costs  [--json]
+  proxkube hetzner cancel --order &lt;id&gt; --after HOURS | --keep      plan the cancellation / withdraw the plan
+  proxkube hetzner cancel --server &lt;number&gt; --now --confirm &lt;ip&gt;   cancel immediately, all data is lost
+  proxkube hetzner cancel-due                                      carry out planned cancellations (run it from cron)
+  proxkube hetzner wait   --order &lt;id&gt;
+
+Login: HETZNER_ROBOT_USER and HETZNER_ROBOT_PASSWORD (environment or config), created in
+Robot → Settings → Web service and app settings
+</code></pre>
+
+<div class="next"><a href="/docs/de/addons" rel="prev"><span>Zurück</span>Alle Add-ons</a><a href="/docs/de/settings" rel="next"><span>Weiter</span>Alle Einstellungen</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/de/commands.md">Diese Seite verbessern</a><a href="/impressum">Impressum</a></footer></main>
+</div>
+</body>
+</html>

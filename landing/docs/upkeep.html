@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep it running – proxkube</title>
+<meta name="description" content="Updates, maintenance and more room.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/upkeep">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/upkeep">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/upkeep">
+<meta property="og:title" content="Keep it running – proxkube">
+<meta property="og:description" content="Updates, maintenance and more room.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css">
+<script src="/docs/docs.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/upkeep" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep" aria-current="page">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Keep it running</h1><p class="lead">Updates, maintenance and more room.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#proxkube-itself">proxkube itself</a></li><li><a href="#kubernetes">Kubernetes</a></li><li><a href="#the-operating-system">The operating system</a></li><li><a href="#once-a-week-by-itself">Once a week by itself</a></li><li><a href="#work-on-a-server">Work on a server</a></li><li><a href="#more-workers">More workers</a></li><li><a href="#more-memory-or-cpu">More memory or CPU</a></li><li><a href="#certificates-of-kubernetes">Certificates of Kubernetes</a></li><li><a href="#delete-the-cluster">Delete the cluster</a></li></ul></details>
+<h2 id="proxkube-itself">proxkube itself</h2>
+<p>The Windows app updates itself under <strong>Updates</strong>. In the terminal: <code>proxkube update</code>.</p>
+<h2 id="kubernetes">Kubernetes</h2>
+<pre><code>proxkube upgrade --plan            # what would happen
+proxkube upgrade --to v1.38.0
+</code></pre>
+<p>One node after the other is emptied and updated, so apps move and are gone for a short time. Make a <a href="/docs/backup#vm-snapshots">snapshot</a> first.</p>
+<h2 id="the-operating-system">The operating system</h2>
+<pre><code>proxkube os-upgrade
+</code></pre>
+<p>Installs the newest packages, node by node, and restarts where it is needed.</p>
+<h2 id="once-a-week-by-itself">Once a week by itself</h2>
+<pre><code>proxkube maintenance on --day 0 --hour 3
+</code></pre>
+<p>Every Sunday at 3: a snapshot, a tested backup and the certificates. With <code>--updates</code> also updates of the add-ons.</p>
+<h2 id="work-on-a-server">Work on a server</h2>
+<pre><code>proxkube node drain worker-1       # move all apps away
+proxkube node uncordon worker-1    # open it again
+</code></pre>
+<h2 id="more-workers">More workers</h2>
+<pre><code>proxkube scale add 1
+proxkube scale remove worker-3
+</code></pre>
+<p>A Raspberry Pi or mini PC without Proxmox can join too, with Ubuntu or Debian:</p>
+<pre><code>proxkube node-join --host 192.168.1.50 --user pi --name pi1
+</code></pre>
+<h2 id="more-memory-or-cpu">More memory or CPU</h2>
+<pre><code>proxkube vm-resize --list
+proxkube vm-resize worker-1 --memory 8192 --cores 4
+</code></pre>
+<h2 id="certificates-of-kubernetes">Certificates of Kubernetes</h2>
+<p>They are valid for a year. The weekly maintenance renews them. By hand: <code>proxkube cert-rotate</code>.</p>
+<h2 id="delete-the-cluster">Delete the cluster</h2>
+<pre><code>proxkube destroy
+</code></pre>
+<p>This deletes all VMs of the cluster <strong>with all data</strong>. You confirm it with its name. Rented servers keep running and cost money until you cancel them.</p>
+
+<div class="next"><a href="/docs/gitops" rel="prev"><span>Back</span>GitOps</a><a href="/docs/high-availability" rel="next"><span>Next</span>High availability</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/upkeep.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>
