@@ -10,7 +10,6 @@ on:
       - '*.md'          # docs/site is checked: its pages must be up to date
       - 'desktop/**.md'
       - 'docs/images/**'
-      - 'landing/*'
       - 'landing/img/**'
       - '.github/workflows/desktop.yml'
   pull_request:
@@ -21,7 +20,6 @@ on:
       - '*.md'          # docs/site is checked: its pages must be up to date
       - 'desktop/**.md'
       - 'docs/images/**'
-      - 'landing/*'
       - 'landing/img/**'
       - '.github/workflows/desktop.yml'
 
