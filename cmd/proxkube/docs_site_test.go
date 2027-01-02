@@ -8,6 +8,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -277,8 +278,8 @@ var docsTemplate = template.Must(template.New("").Parse(`<!doctype html>
 <meta property="og:image" content="https://proxkube.dev/img/og.png">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/docs/docs.css">
-<script src="/docs/docs.js" defer></script>
+<link rel="stylesheet" href="/docs/docs.css?v={{.CSS}}">
+<script src="/docs/docs.js?v={{.JS}}" defer></script>
 </head>
 <body>
 <a class="skip" href="#text">{{.T.skip}}</a>
@@ -302,6 +303,19 @@ var docsWords = map[string]map[string]string{
 	"de": {"skip": "Zum Text", "search": "Doku durchsuchen", "none": "Nichts gefunden", "contents": "Inhalt", "onPage": "Auf dieser Seite", "prev": "Zurück", "next": "Weiter", "edit": "Diese Seite verbessern", "about": "Impressum", "other": "English", "otherLang": "en"},
 }
 
+// A browser keeps styles and scripts for hours. With their content in the
+// address it never mixes an old one with a new page.
+var docsAsset = regexp.MustCompile(`(href|src)="([a-z]+\.(?:css|js))(?:\?v=[0-9a-f]*)?"`)
+
+func fileVersion(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(b))[:8]
+}
+
 func TestDocsSite(t *testing.T) {
 	const root = "../../landing/docs"
 	want := map[string][]byte{}
@@ -320,7 +334,7 @@ func TestDocsSite(t *testing.T) {
 		index := make([]map[string]any, len(all))
 		for i, p := range all {
 			data := map[string]any{"Lang": lang, "T": docsWords[lang], "Page": p, "Groups": groups, "Links": links, "URL": docsURL(lang, p.Name), "EN": docsURL("en", p.Name),
-				"DE": docsURL("de", p.Name), "Other": docsURL(docsWords[lang]["otherLang"], p.Name), "Index": "/docs/" + dir + "search.json"}
+				"DE": docsURL("de", p.Name), "Other": docsURL(docsWords[lang]["otherLang"], p.Name), "Index": "/docs/" + dir + "search.json", "CSS": fileVersion(t, root+"/docs.css"), "JS": fileVersion(t, root+"/docs.js")}
 			if i > 0 {
 				data["Prev"] = all[i-1]
 			}
@@ -348,6 +362,16 @@ func TestDocsSite(t *testing.T) {
 		b.WriteString("  <url><loc>" + u + "</loc></url>\n")
 	}
 	want["../sitemap.xml"] = []byte(b.String() + "</urlset>\n")
+	for _, name := range []string{"../index.html", "../impressum.html"} {
+		text, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[name] = docsAsset.ReplaceAllFunc(text, func(b []byte) []byte {
+			m := docsAsset.FindSubmatch(b)
+			return fmt.Appendf(nil, `%s="%s?v=%s"`, m[1], m[2], fileVersion(t, filepath.Join(root, "..", string(m[2]))))
+		})
+	}
 	for name, text := range want {
 		path := filepath.Join(root, name)
 		if *updateDocs {
