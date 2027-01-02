@@ -933,6 +933,14 @@ func headlampValuesYAML(cfg core.Config) string {
 `
 }
 
+// argocdKeep gives the admins their rights, but takes the delete button from the applications of proxkube:
+// it would delete the app itself. What they are for is in Git, and
+// proxkube gitops off lets go of them without harm.
+const argocdKeep = `      g, k8s-admins, role:admin
+      p, role:admin, applications, delete, proxkube-base/*, deny
+      p, role:admin, applications, delete, proxkube-apps/*, deny
+`
+
 // argocdValuesYAML emits helm values for the argo/argo-cd chart that include:
 //   - the public URL (so login redirects to https://argocd.<domain> work)
 //   - server.insecure=true (TLS terminated at Traefik Ingress)
@@ -947,10 +955,8 @@ func headlampValuesYAML(cfg core.Config) string {
 // values, and the credential Secret is not chart-managed.
 func argocdValuesYAML(cfg core.Config) string {
 	domain := clusterDomain(cfg)
-	if domain == "" {
-		// No public domain — nothing OIDC-related to wire. Return empty to
-		// fall back to chart defaults.
-		return ""
+	if domain == "" { // nothing to wire for a login
+		return "configs:\n  rbac:\n    policy.csv: |\n" + argocdKeep
 	}
 	argocdFQDN := "argocd." + domain
 	authentikInstalled := envBool(cfg, "ADDON_AUTHENTIK", false)
@@ -975,11 +981,9 @@ func argocdValuesYAML(cfg core.Config) string {
 	b.WriteString(`  params:
     server.insecure: "true"
 `)
+	b.WriteString("  rbac:\n    policy.csv: |\n" + argocdKeep)
 	if authentikInstalled {
-		b.WriteString(`  rbac:
-    policy.csv: |
-      g, k8s-admins, role:admin
-    policy.default: role:readonly
+		b.WriteString(`    policy.default: role:readonly
     scopes: "[groups, email]"
 `)
 	}

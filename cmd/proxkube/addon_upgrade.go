@@ -32,6 +32,9 @@ func upgradeValues(cfg runtimeConfig, addon string) (string, error) {
 	if addon == "homepage" {
 		return homepageUpgradeValues(cfg)
 	}
+	if addon == "argocd" { // earlier versions let you delete an app of proxkube there
+		return argocdValuesYAML(cfg), nil
+	}
 	if addon == "gitea" { // earlier versions left the registration open
 		return values.ToYAML(pi.GiteaUpgradeValues(cfg))
 	}

@@ -14,6 +14,7 @@ func TestUpgradeBringsNeededValues(t *testing.T) {
 		"external-dns": {"EXTERNAL_DNS_ANNOTATION_PREFIX", "external-dns.alpha.kubernetes.io/", "CF_API_TOKEN", "cloudflare-api-token"},
 		"monitoring":   {"default_home_dashboard_path: /tmp/dashboards/proxkube.json"},
 		"gitea":        {"_REGISTRATION: true", "postgresql:\n  primary:\n    networkPolicy:\n      enabled: false", "valkey:\n  networkPolicy:\n    enabled: false"},
+		"argocd":       {"g, k8s-admins, role:admin", "delete, proxkube-base/*, deny", "delete, proxkube-apps/*, deny", "https://argocd.k8s.example.com"},
 		"traefik":      nil,
 	} {
 		got, err := upgradeValues(cfg, addon)
