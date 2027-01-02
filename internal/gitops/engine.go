@@ -266,6 +266,12 @@ Written by proxkube, applied by Argo CD or Flux. There is a directory for every 
 An earlier state is an older commit: GitOps → History in proxkube, or git revert.
 `
 
+// Messages of changes that proxkube made by itself, not for somebody.
+const (
+	wholeState = "State of the cluster: "
+	recorded   = ": changed with proxkube"
+)
+
 // write brings the files up to date. What an app that follows Git has there
 // counts more than the cluster.
 func (e *engine) write(ctx context.Context, items []Item) error {
@@ -288,7 +294,7 @@ func (e *engine) write(ctx context.Context, items []Item) error {
 		e.d.Say("  ✓ everything is there already")
 		return nil
 	}
-	if err := e.git.commit(ctx, "State of the cluster: "+strings.Join(names, ", "), list); err != nil {
+	if err := e.git.commit(ctx, wholeState+strings.Join(names, ", "), list); err != nil {
 		return err
 	}
 	e.d.Say(fmt.Sprintf("  ✓ %d files for %d add-ons", len(list), len(names)))
@@ -674,16 +680,24 @@ func clean(content string, pw known) error {
 	return nil
 }
 
+// Values are what an add-on has in Git, for an update. What somebody has changed
+// there counts more than what proxkube brings, the rest may be renewed.
+type Values struct {
+	In      bool   // it follows Git and has a chart
+	Ours    string // as proxkube wrote them
+	Changed string // what was changed since
+}
+
 // Around runs something that changes an add-on directly, such as an update.
 // GitOps would undo it, so it waits, and afterwards the new state is in Git.
-func Around(ctx context.Context, cfg core.Config, d Deps, name string, do func(values string) error) error {
+func Around(ctx context.Context, cfg core.Config, d Deps, name string, do func(v Values) error) error {
 	e, err := open(cfg, d)
 	if err != nil {
 		return err
 	}
 	on, err := e.pick(ctx, "")
 	if errors.As(err, new(errMissing)) || err == nil && !on { // GitOps is off
-		return do("")
+		return do(Values{})
 	}
 	if err == nil {
 		e.apps, err = e.tool.list(ctx)
@@ -695,7 +709,7 @@ func Around(ctx context.Context, cfg core.Config, d Deps, name string, do func(v
 	git := e.login(ctx)
 	if !in || app.Group != Apps {
 		// not being in Git is no reason to fail: it may be Gitea that is repaired
-		if err := do(""); err != nil {
+		if err := do(Values{}); err != nil {
 			return err
 		}
 		if git == nil {
@@ -712,7 +726,7 @@ func Around(ctx context.Context, cfg core.Config, d Deps, name string, do func(v
 	return e.aroundFollower(ctx, name, app.Auto, do)
 }
 
-func (e *engine) aroundFollower(ctx context.Context, name string, auto bool, do func(values string) error) error {
+func (e *engine) aroundFollower(ctx context.Context, name string, auto bool, do func(v Values) error) error {
 	vals, err := e.valuesInGit(ctx, name)
 	if err != nil {
 		return fmt.Errorf("values of %s in Git: %w", name, err)
@@ -770,22 +784,70 @@ func (e *engine) helmDone(ctx context.Context, name string) error {
 	return nil
 }
 
-// valuesInGit are the values of the chart, "" for an add-on without one.
-func (e *engine) valuesInGit(ctx context.Context, name string) (string, error) {
-	var err error
-	if e.have, err = e.git.tree(ctx, branch); err != nil {
-		return "", err
+// valuesInGit splits the values of the chart into what proxkube wrote and what
+// was changed since.
+func (e *engine) valuesInGit(ctx context.Context, name string) (v Values, err error) {
+	now, ok, err := e.chartAt(ctx, name, branch)
+	if err != nil || !ok {
+		return v, err
 	}
-	files, err := e.filesInGit(ctx, name)
+	list, err := e.git.history(ctx, name)
 	if err != nil {
-		return "", err
+		return v, err
 	}
-	c, ok := readChart(files)
-	if !ok {
-		return "", nil
+	was := map[string]any{} // without a state of proxkube all of it is from somebody
+	for _, h := range list {
+		if h.Message == name+recorded || strings.HasPrefix(h.Message, wholeState) {
+			if c, ok, err := e.chartAt(ctx, name, h.Rev); err != nil {
+				return v, err
+			} else if ok {
+				was = c.values
+			}
+			break
+		}
 	}
-	b, err := yaml.Marshal(c.values)
-	return string(b), err
+	ours, changed := split(was, now.values)
+	a, err1 := yaml.Marshal(ours)
+	b, err2 := yaml.Marshal(changed)
+	return Values{In: true, Ours: string(a), Changed: string(b)}, errors.Join(err1, err2)
+}
+
+func (e *engine) chartAt(ctx context.Context, name, rev string) (c chartState, ok bool, err error) {
+	if e.have, err = e.git.tree(ctx, rev); err != nil {
+		return c, false, err
+	}
+	files, err := e.filesInGit(ctx, name, rev)
+	if err != nil {
+		return c, false, err
+	}
+	c, ok = readChart(files)
+	return c, ok, nil
+}
+
+// split divides now into what is still as it was, and what is different or new.
+// What is gone is in neither: then the default of the chart counts again.
+func split(was, now map[string]any) (same, changed map[string]any) {
+	same, changed = map[string]any{}, map[string]any{}
+	for k, n := range now {
+		w, there := was[k]
+		wm, ok1 := w.(map[string]any)
+		nm, ok2 := n.(map[string]any)
+		switch {
+		case there && ok1 && ok2 && len(nm) > 0:
+			s, c := split(wm, nm)
+			if len(s) > 0 {
+				same[k] = s
+			}
+			if len(c) > 0 {
+				changed[k] = c
+			}
+		case there && equal(map[string]any{"": w}, map[string]any{"": n}):
+			same[k] = n
+		default:
+			changed[k] = n
+		}
+	}
+	return same, changed
 }
 
 // record writes the state an add-on has now. One that is new is taken in.
@@ -811,7 +873,7 @@ func (e *engine) record(name string, in bool) error {
 		return err
 	}
 	if list := diff(e.have, name, it.Files); len(list) > 0 {
-		if err := e.git.commit(ctx, name+": changed with proxkube", list); err != nil {
+		if err := e.git.commit(ctx, name+recorded, list); err != nil {
 			return err
 		}
 		e.d.Say("  gitops: the new state of " + name + " is in Git")

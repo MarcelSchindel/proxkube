@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	gitopspkg "github.com/MarcelSchindel/proxkube/internal/gitops"
+
 	addonpkg "github.com/MarcelSchindel/proxkube/internal/addon"
 	lc "github.com/MarcelSchindel/proxkube/internal/addon/lifecycle"
 	pi "github.com/MarcelSchindel/proxkube/internal/addon/postinstall"
@@ -29,7 +31,7 @@ func runAddonInstall(cfg runtimeConfig, addonName string, hasAddon bool) error {
 		checkAddonKeys(cfg, addonName)
 	}
 	approvePendingKubeletCSRs(cfg)
-	if err := inGit(cfg, addonName, func(string) error {
+	if err := inGit(cfg, addonName, func(gitopspkg.Values) error {
 		return lc.RunAddonInstall(buildLifecycleDeps(), cfg, addonName, hasAddon)
 	}); err != nil {
 		return err

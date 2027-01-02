@@ -228,3 +228,13 @@ func TestFluxState(t *testing.T) {
 		}
 	}
 }
+
+// An update may renew what proxkube wrote, and nothing that somebody changed.
+func TestSplit(t *testing.T) {
+	was := map[string]any{"title": "a", "links": []any{"x"}, "web": map[string]any{"host": "h", "tls": true}, "gone": 1}
+	now := map[string]any{"title": "mine", "links": []any{"x"}, "web": map[string]any{"host": "h", "tls": false}, "new": 2}
+	same, changed := split(was, now)
+	if got, want := fmt.Sprint(same, changed), "map[links:[x] web:map[host:h]] map[new:2 title:mine web:map[tls:false]]"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
