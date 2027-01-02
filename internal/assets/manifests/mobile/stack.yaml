@@ -31,6 +31,10 @@ rules:
 - apiGroups: [velero.io]
   resources: [backups]
   verbs: [list]
+- apiGroups: [batch]
+  resources: [cronjobs]
+  resourceNames: [app-backup]
+  verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

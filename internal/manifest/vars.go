@@ -150,6 +150,7 @@ type IngressVars struct {
 	ServiceName      string `manifest:"required"`
 	ServicePort      int    `manifest:"required"`
 	IngressClassName string `manifest:"required"`
+	Path             string // "" is /
 	IssuerAnnotation string
 	EDNSAnnotation   string
 	AuthAnnotation   string

@@ -69,6 +69,10 @@ It is a homelab tool, not a certified baseline. Check a running cluster with
 - Never commit `*.env` files, they contain tokens.
 - Renew the Proxmox API token now and then.
 
+## Status API
+
+Off by default (`proxkube mobile api on`). Its key can only read the state and opens nothing else of the iPhone app. The cluster keeps a checksum of the key, not the key. With `MOBILE_ACCESS=domain` it is the one address that is reachable without Authentik in front, so treat the key like a password.
+
 ## Claude (MCP)
 
 Off by default. The levels and limits are described in the [README](README.md#with-claude).

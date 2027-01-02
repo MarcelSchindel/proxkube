@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/MarcelSchindel/proxkube/internal/core"
 	"github.com/MarcelSchindel/proxkube/internal/manifest"
+	"github.com/MarcelSchindel/proxkube/internal/mobile"
 )
 
 const (
@@ -31,6 +33,8 @@ const (
 	mobileImage        = "ghcr.io/marcelschindel/proxkube-mobile:latest"
 	mobileTailnetIng   = "proxkube-mobile-tailnet"
 	mobileDomainIng    = "proxkube-mobile"
+	mobileAPIIng       = "proxkube-mobile-api"
+	mobileAPIHash      = "API_KEY_HASH"
 	mobileDomainPrefix = "app."
 )
 
@@ -61,6 +65,9 @@ func MobileInstall(deps *Deps, cfg core.Config, engineVersion string) error {
 	if access["ACCESS_CODE"] == "" {
 		access["ACCESS_CODE"] = newAccessCode()
 	}
+	if h := existingSecretValue(cfg, MobileNamespace, mobileAccessSecret, mobileAPIHash); h != "" {
+		access[mobileAPIHash] = h
+	}
 	fmt.Println("  mobile: creating a read-only Proxmox user for the app")
 	if token, ca, err := mobileProxmoxAccess(deps, cfg, actions); err != nil {
 		fmt.Printf("  mobile: warn: no Proxmox access, the app will show the cluster only: %v\n", err)
@@ -71,24 +78,105 @@ func MobileInstall(deps *Deps, cfg core.Config, engineVersion string) error {
 		return fmt.Errorf("mobile: access secret: %w", err)
 	}
 
-	image := strings.TrimSpace(envString(cfg, "MOBILE_IMAGE"))
-	if image == "" {
-		image = mobileImage
-	}
 	fmt.Println("  mobile: applying deployment, service and read-only role")
-	if err := manifestApply(cfg, manifest.MobileStack, manifest.MobileVars{
-		Image: image, Actions: actions, ConfigHash: mobileHash(engineVersion, access),
-	}); err != nil {
-		return fmt.Errorf("mobile: %w", err)
+	if err := mobileStack(cfg, engineVersion, access); err != nil {
+		return err
 	}
 
 	if err := mobileExpose(deps, cfg, hostname); err != nil {
+		return err
+	}
+	if err := mobileExposeAPI(deps, cfg, access[mobileAPIHash] != ""); err != nil {
 		return err
 	}
 	if err := waitForDeploymentReady(cfg, MobileNamespace, "proxkube-mobile", 3*time.Minute); err != nil {
 		return fmt.Errorf("mobile: %w", err)
 	}
 	fmt.Println("  mobile: ready – `proxkube mobile` shows the address and the access code (Desktop: Zugänge)")
+	return nil
+}
+
+func mobileStack(cfg core.Config, engineVersion string, access map[string]string) error {
+	image := strings.TrimSpace(envString(cfg, "MOBILE_IMAGE"))
+	if image == "" {
+		image = mobileImage
+	}
+	if err := manifestApply(cfg, manifest.MobileStack, manifest.MobileVars{
+		Image: image, Actions: envBool(cfg, "MOBILE_ACTIONS", false), ConfigHash: mobileHash(engineVersion, access),
+	}); err != nil {
+		return fmt.Errorf("mobile: %w", err)
+	}
+	return nil
+}
+
+// ── status API ────────────────────────────────────────────────────────────────
+
+// MobileAPIAddress is where the status API answers, "" while it is off.
+func MobileAPIAddress(cfg core.Config) string {
+	if existingSecretValue(cfg, MobileNamespace, mobileAccessSecret, mobileAPIHash) == "" {
+		return ""
+	}
+	return MobileURL(cfg) + "/api/v1/status"
+}
+
+// MobileAPI switches the status API on with a new key, which it returns, or off.
+// Only a checksum of the key stays in the cluster.
+func MobileAPI(deps *Deps, cfg core.Config, engineVersion string, on bool) (key string, err error) {
+	client, err := core.NewK8sClient(cfg)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	sec, err := client.CoreV1().Secrets(MobileNamespace).Get(ctx, mobileAccessSecret, metav1.GetOptions{})
+	if err != nil {
+		return "", err
+	}
+	if sec.Data == nil {
+		sec.Data = map[string][]byte{}
+	}
+	delete(sec.Data, mobileAPIHash)
+	if on {
+		b := make([]byte, 24)
+		if _, err := rand.Read(b); err != nil {
+			return "", err
+		}
+		key = "pk_" + hex.EncodeToString(b)
+		sec.Data[mobileAPIHash] = []byte(mobile.HashKey(key))
+	}
+	if _, err := client.CoreV1().Secrets(MobileNamespace).Update(ctx, sec, metav1.UpdateOptions{}); err != nil {
+		return "", err
+	}
+	access := map[string]string{}
+	for k, v := range sec.Data {
+		access[k] = string(v)
+	}
+	if err := mobileStack(cfg, engineVersion, access); err != nil { // the checksum in it restarts the app
+		return "", err
+	}
+	if err := mobileExposeAPI(deps, cfg, on); err != nil {
+		return "", err
+	}
+	return key, waitForDeploymentReady(cfg, MobileNamespace, "proxkube-mobile", 3*time.Minute)
+}
+
+// mobileExposeAPI lets programs past Authentik, which would send them to a login
+// page. Only the status API is reachable this way, and it asks for its key. In
+// the tailnet there is nothing in front.
+func mobileExposeAPI(deps *Deps, cfg core.Config, on bool) error {
+	if !on || !MobileUsesDomain(cfg) {
+		_, err := kubectlRun(cfg, "delete", "ingress", mobileAPIIng, "-n", MobileNamespace, "--ignore-not-found")
+		return err
+	}
+	fqdn := mobileDomainPrefix + clusterDomain(cfg)
+	if err := manifestApply(cfg, manifest.SimpleIngress, manifest.IngressVars{
+		Name: mobileAPIIng, Namespace: MobileNamespace, FQDN: fqdn, Path: "/api/v1/",
+		ServiceName: "proxkube-mobile", ServicePort: 80,
+		IngressClassName: deps.AddonIngressClass(cfg, "mobile"),
+		TLSSection:       tlsSection(cfg, fqdn),
+	}); err != nil {
+		return fmt.Errorf("mobile: ingress of the status API: %w", err)
+	}
 	return nil
 }
 

@@ -75,6 +75,7 @@ var openMobile = report("iPhone app", "Looking for its address …", func(cfg ru
 		first = "Scan the code and log in with Authentik when asked"
 	}
 	return reportData{sub: "Scan it with the camera", plain: true, keys: []rowAction{
+		{key: "a", label: "status API", do: func() tea.Cmd { return open("mobile-api", openStatusAPI) }},
 		{key: "c", label: "copy the address", do: func() tea.Cmd { return copyText("Address", url) }},
 		{key: "n", label: "new access code", do: func() tea.Cmd {
 			return openJob(jobSpec{title: "New access code", args: []string{"mobile", "new-code"}, danger: true, ask: "All phones that use the app are logged out and need the new code."})
@@ -85,6 +86,55 @@ var openMobile = report("iPhone app", "Looking for its address …", func(cfg ru
 		})
 	}}, nil
 })
+
+var openStatusAPI = report("Status API", "Looking at the app …", func(cfg runtimeConfig, _ string) (reportData, error) {
+	url := pi.MobileAPIAddress(cfg)
+	change := func(key, label string, on bool, title, doing string) rowAction {
+		return rowAction{key: key, label: label, do: func() tea.Cmd {
+			var done *reportData
+			return open("mobile-api", report(title, doing, func(cfg runtimeConfig, _ string) (reportData, error) {
+				if done != nil { // refreshing the page must not make another key
+					return *done, nil
+				}
+				secret, err := pi.MobileAPI(buildPostInstallDeps(), cfg, versionString(), on)
+				if err != nil {
+					return reportData{}, err
+				}
+				d := statusAPIKey(pi.MobileAPIAddress(cfg), secret)
+				done = &d
+				return d, nil
+			}))
+		}}
+	}
+	d := reportData{sub: "The state of the cluster for other programs", draw: func(w int) []string {
+		out := ui.Wrap("Home Assistant and others can ask how the cluster is doing. Their key can only read, and gets no passwords.", w)
+		if url == "" {
+			return append(out, "", ui.C(ui.Dim, "It is off."))
+		}
+		return append(out, "", ui.C(ui.Dim, "Address"), ui.Raw(ui.White, url), "", ui.C(ui.Dim, "How to use it: proxkube.dev/docs/status-api"))
+	}}
+	if url == "" {
+		d.keys = []rowAction{change("o", "switch on", true, "Switch on the status API", "Creating a key …")}
+		return d, nil
+	}
+	d.keys = []rowAction{change("n", "new key, the old one stops working", true, "New key", "Creating a key …"), change("x", "switch off", false, "Switch off the status API", "Switching off …")}
+	return d, nil
+})
+
+func statusAPIKey(url, secret string) reportData {
+	if secret == "" {
+		return reportData{sub: "Switched off", draw: func(w int) []string {
+			return ui.Wrap("The address no longer answers, and the key is gone.", w)
+		}}
+	}
+	return reportData{sub: "The key is shown only now", plain: true, keys: []rowAction{
+		{key: "c", label: "copy the key", do: func() tea.Cmd { return copyText("Key", secret) }},
+		{key: "u", label: "copy the address", do: func() tea.Cmd { return copyText("Address", url) }},
+	}, draw: func(w int) []string {
+		return append([]string{ui.C(ui.Dim, "Address"), ui.Raw(ui.White, url), "", ui.C(ui.Dim, "Key"), ui.Raw(ui.White, secret), ""},
+			ui.Wrap("Keep it where the other program keeps its passwords. If it gets lost, make a new one.", w)...)
+	}}
+}
 
 // ── login for kubectl ─────────────────────────────────────────────────────────
 

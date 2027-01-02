@@ -40,7 +40,7 @@ func run() error {
 	}
 	s, err := mobile.New(ctx, mobile.Config{
 		Cluster: os.Getenv("CLUSTER_NAME"), Version: version, Namespace: os.Getenv("NAMESPACE"),
-		AccessCode: os.Getenv("ACCESS_CODE"), Actions: os.Getenv("ACTIONS") == "true",
+		AccessCode: os.Getenv("ACCESS_CODE"), APIKeyHash: os.Getenv("API_KEY_HASH"), Actions: os.Getenv("ACTIONS") == "true",
 		PVEURL: os.Getenv("PVE_URL"), PVEToken: os.Getenv("PVE_TOKEN"), PVECA: os.Getenv("PVE_CA"),
 	}, rc)
 	if err != nil {

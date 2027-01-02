@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status API – proxkube</title>
+<meta name="description" content="Let other programs ask how your cluster is doing.">
+<meta name="theme-color" content="#4a3fd0">
+<link rel="canonical" href="https://proxkube.dev/docs/status-api">
+<link rel="alternate" hreflang="en" href="https://proxkube.dev/docs/status-api">
+<link rel="alternate" hreflang="de" href="https://proxkube.dev/docs/de/status-api">
+<meta property="og:title" content="Status API – proxkube">
+<meta property="og:description" content="Let other programs ask how your cluster is doing.">
+<meta property="og:image" content="https://proxkube.dev/img/og.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/docs/docs.css?v=22aa0239">
+<script src="/docs/docs.js?v=226e61cf" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">To the text</a>
+<header><a class="logo" href="/"><svg width="28" height="30" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 2 27.5 9v14L15 30 2.5 23V9zM2.5 9 15 16l12.5-7M15 16v14"/></svg>proxkube</a>
+<form role="search"><input type="search" id="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" data-none="Nothing found" data-index="/docs/search.json"><div id="hits" hidden></div></form>
+<a href="/docs/de/status-api" hreflang="de" lang="de">Deutsch</a><a href="https://github.com/MarcelSchindel/proxkube">GitHub</a></header>
+<div class="cols">
+<details class="nav" open><summary>Contents</summary><nav aria-label="Contents"><h2>Start</h2><ul><li><a href="/docs/">What proxkube is</a></li><li><a href="/docs/install">Installation</a></li><li><a href="/docs/first-steps">First steps</a></li></ul><h2>Use</h2><ul><li><a href="/docs/apps">Apps</a></li><li><a href="/docs/domain">Domain and login</a></li><li><a href="/docs/backup">Backups</a></li><li><a href="/docs/gitops">GitOps</a></li><li><a href="/docs/upkeep">Keep it running</a></li></ul><h2>Grow</h2><ul><li><a href="/docs/high-availability">High availability</a></li><li><a href="/docs/production">Production template</a></li><li><a href="/docs/security">Security</a></li><li><a href="/docs/hetzner">Rented servers at Hetzner</a></li><li><a href="/docs/claude">With Claude</a></li><li><a href="/docs/status-api" aria-current="page">Status API</a></li></ul><h2>Look up</h2><ul><li><a href="/docs/troubleshooting">If something does not work</a></li><li><a href="/docs/addons">All add-ons</a></li><li><a href="/docs/commands">All commands</a></li><li><a href="/docs/settings">All settings</a></li></ul></nav></details>
+<main id="text"><h1>Status API</h1><p class="lead">Let other programs ask how your cluster is doing.</p>
+<details class="toc"><summary>On this page</summary><ul><li><a href="#switch-it-on">Switch it on</a></li><li><a href="#try-it">Try it</a></li><li><a href="#what-the-fields-mean">What the fields mean</a></li><li><a href="#only-good-or-bad">Only good or bad</a></li><li><a href="#home-assistant">Home Assistant</a></li><li><a href="#lost-the-key-or-no-longer-needed">Lost the key, or no longer needed</a></li><li><a href="#what-you-can-rely-on">What you can rely on</a></li></ul></details>
+<p>Home Assistant, a display on the wall or your own script can ask for the state of the cluster. The key for it can <strong>only read</strong>. It gets no passwords and cannot change anything. The API runs in the cluster, so your computer may be off.</p>
+<h2 id="switch-it-on">Switch it on</h2>
+<p>It belongs to the <a href="/docs/first-steps#the-iphone-app">iPhone app</a>, so that add-on has to be installed:</p>
+<pre><code>proxkube addon install mobile
+proxkube mobile api on
+</code></pre>
+<p>In the Windows app: <strong>Access</strong> → <strong>proxkube Mobile</strong> → <strong>Status API</strong>.</p>
+<p>You get an address and a key. The key is shown only once. If it gets lost, make a new one.</p>
+<blockquote class="note"><p>The address is the one of the iPhone app. If that is in your tailnet, the other program needs Tailscale too. With your own domain the status API is reachable without the login of Authentik, protected by its key.</p>
+</blockquote>
+<h2 id="try-it">Try it</h2>
+<pre><code>curl -H 'Authorization: Bearer pk_…' https://proxkube.example.ts.net/api/v1/status
+</code></pre>
+<p>The answer, shortened:</p>
+<pre><code>{
+  &quot;ok&quot;: false,
+  &quot;stale&quot;: false,
+  &quot;time&quot;: &quot;2027-01-02T12:00:00Z&quot;,
+  &quot;cluster&quot;: &quot;homelab&quot;,
+  &quot;problems&quot;: [{&quot;id&quot;: &quot;k8s:app:media/Deployment/jellyfin&quot;, &quot;critical&quot;: true, &quot;text&quot;: &quot;jellyfin is not running&quot;, &quot;since&quot;: &quot;2027-01-02T11:40:00Z&quot;}],
+  &quot;nodes&quot;: [{&quot;name&quot;: &quot;worker-1&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;ready&quot;: true, &quot;cpu_percent&quot;: 12, &quot;memory_percent&quot;: 48, &quot;pods&quot;: 31}],
+  &quot;apps&quot;: [{&quot;namespace&quot;: &quot;media&quot;, &quot;name&quot;: &quot;jellyfin&quot;, &quot;ok&quot;: false, &quot;ready&quot;: 0, &quot;want&quot;: 1}],
+  &quot;certificates&quot;: [{&quot;name&quot;: &quot;traefik/wildcard&quot;, &quot;expires&quot;: &quot;2027-03-20T08:00:00Z&quot;, &quot;days&quot;: 76}],
+  &quot;backup&quot;: {&quot;ok&quot;: true, &quot;last_run&quot;: &quot;2027-01-02T01:30:00Z&quot;, &quot;last_success&quot;: &quot;2027-01-02T01:41:00Z&quot;},
+  &quot;updates&quot;: [{&quot;addon&quot;: &quot;traefik&quot;, &quot;installed&quot;: &quot;43.0.0&quot;, &quot;latest&quot;: &quot;43.4.0&quot;}],
+  &quot;hosts&quot;: [{&quot;name&quot;: &quot;pve1&quot;, &quot;online&quot;: true, &quot;cpu_percent&quot;: 9, &quot;memory_percent&quot;: 61}]
+}
+</code></pre>
+<h2 id="what-the-fields-mean">What the fields mean</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td><code>true</code> if there is no problem and the data is fresh. Usually this one is enough</td>
+</tr>
+<tr>
+<td><code>stale</code></td>
+<td><code>true</code> if the cluster has not answered for more than three minutes. The rest is old then</td>
+</tr>
+<tr>
+<td><code>problems</code></td>
+<td>what needs attention, and since when. An app that restarts for an update is not in it</td>
+</tr>
+<tr>
+<td><code>apps</code></td>
+<td><code>ready</code> are the running pods, <code>want</code> is how many there should be</td>
+</tr>
+<tr>
+<td><code>backup</code></td>
+<td>the nightly <a href="/docs/backup">backup of the apps</a>. <code>null</code> if it is not set up, and empty times before the first run</td>
+</tr>
+<tr>
+<td><code>certificates</code></td>
+<td>the one that expires first comes first</td>
+</tr>
+<tr>
+<td><code>updates</code></td>
+<td>add-ons with a newer version</td>
+</tr>
+<tr>
+<td><code>hosts</code></td>
+<td>the Proxmox servers</td>
+</tr>
+</tbody>
+</table></div>
+<p>A value is <code>null</code> if it is not known, such as the memory without the add-on <code>metrics-server</code>. Backups of the cluster state and VM snapshots are not included.</p>
+<p>With <code>?lang=de</code> the texts are in German.</p>
+<h2 id="only-good-or-bad">Only good or bad</h2>
+<p><code>/api/v1/health</code> answers with <strong>200</strong> if all is well and with <strong>503</strong> if not. That suits programs that only look at this number. In Uptime Kuma create a monitor of the type HTTP and enter this under <strong>Headers</strong>:</p>
+<pre><code>{&quot;Authorization&quot;: &quot;Bearer pk_…&quot;}
+</code></pre>
+<p>Use an Uptime Kuma outside of the cluster for it. One inside fails together with it.</p>
+<h2 id="home-assistant">Home Assistant</h2>
+<p>In <code>secrets.yaml</code>:</p>
+<pre><code>proxkube_key: &quot;Bearer pk_…&quot;
+</code></pre>
+<p>In <code>configuration.yaml</code>:</p>
+<pre><code>rest:
+  - resource: https://proxkube.example.ts.net/api/v1/status
+    scan_interval: 60
+    headers:
+      Authorization: !secret proxkube_key
+    binary_sensor:
+      - name: &quot;Cluster problem&quot;
+        device_class: problem
+        value_template: &quot;{{ not value_json.ok }}&quot;
+      - name: &quot;Cluster backup problem&quot;
+        device_class: problem
+        value_template: &quot;{{ value_json.backup is not none and not value_json.backup.ok }}&quot;
+    sensor:
+      - name: &quot;Cluster problems&quot;
+        value_template: &quot;{{ value_json.problems | count }}&quot;
+        json_attributes:
+          - problems
+</code></pre>
+<p>Restart Home Assistant. Then you can show the values, or get a message when &quot;Cluster problem&quot; switches on.</p>
+<h2 id="lost-the-key-or-no-longer-needed">Lost the key, or no longer needed</h2>
+<pre><code>proxkube mobile api new-key    # the old one stops working
+proxkube mobile api off
+</code></pre>
+<h2 id="what-you-can-rely-on">What you can rely on</h2>
+<p>Fields may be added under <code>/api/v1</code>, but none goes away or changes its meaning. If that is ever necessary, there will be a <code>/api/v2</code> next to it.</p>
+
+<div class="next"><a href="/docs/claude" rel="prev"><span>Back</span>With Claude</a><a href="/docs/troubleshooting" rel="next"><span>Next</span>If something does not work</a></div>
+<footer><a href="https://github.com/MarcelSchindel/proxkube/edit/main/docs/site/en/status-api.md">Improve this page</a><a href="/impressum">About</a></footer></main>
+</div>
+</body>
+</html>

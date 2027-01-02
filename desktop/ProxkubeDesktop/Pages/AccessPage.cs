@@ -121,7 +121,7 @@ namespace ProxkubeDesktop.Pages
                     try { Tools.OpenUrl(await Task.Run(() => WebUi.StartService(app, service, port))); }
                     catch (Exception ex) { AppState.Toast($"{title}: {ex.Message}", InfoBarSeverity.Error); }
                 }, true));
-            if (addon == "mobile") body.Children.Add(Ui.Btn("QR-Code fürs iPhone", "\uED14", (_, _) => MobileQr.Show(XamlRoot)));
+            if (addon == "mobile") body.Children.Add(Ui.Row(Ui.Btn("QR-Code fürs iPhone", "\uED14", (_, _) => MobileQr.Show(XamlRoot)), Ui.Btn("Status-API …", "\uE943", (_, _) => StatusApi.Show(XamlRoot))));
             var icon = app.Length > 0 ? app : addon;
             if (icon == null || !AppIcons.Has(icon)) return Ui.Card(title, null, body);
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { AppIcons.Tile(icon, 32), new TextBlock { Text = title, Style = Ui.St("CardTitle"), Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center } } };
