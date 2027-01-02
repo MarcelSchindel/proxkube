@@ -15,7 +15,7 @@ import (
 func TestFindSecrets(t *testing.T) {
 	v := map[string]any{
 		"adminPassword": "hunter2",
-		"auth":          map[string]any{"token": "abc", "existingSecret": "my-secret", "secretName": "tls", "userKey": "admin-user", "passwordKey": "admin-password"},
+		"auth":          map[string]any{"token": "abc", "existingSecret": "my-secret", "secretName": "tls", "envFromSecret": "grafana-oidc", "userKey": "admin-user", "passwordKey": "admin-password"},
 		"env":           []any{map[string]any{"name": "DB_PASSWORD", "value": "x"}, map[string]any{"name": "DB_HOST", "value": "db"}},
 		"apiKey":        "k", "client_secret": "s", "empty": map[string]any{"password": ""},
 		"tmpl": map[string]any{"password": "{{HOMEPAGE_VAR_X}}"}, "secretKeyRef": map[string]any{"name": "a", "key": "b"},
